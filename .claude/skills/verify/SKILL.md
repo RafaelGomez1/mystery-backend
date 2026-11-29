@@ -12,6 +12,10 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Mocking libraries: `import org.mockito`, `import io.mockk`, `@MockBean`, `@MockitoBean`, and `mockito`/`mockk` in `build.gradle.kts`.
 - Framework leaks: `import org.springframework`, `import org.bson`, `import org.springframework.data`, `import tools.jackson` under any `*/domain/*` or `*/application/*` path in `src/main/kotlin`.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
+- Under `infrastructure/persistence`: any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
+  domain sealed hierarchy (adapters let failures bubble up), and any `*Mapper` class (conversions are extension functions).
+- Real JPA: `import jakarta.persistence`, `import org.hibernate`, `JpaRepository`, `@Entity` (persistence is Spring Data MongoDB only).
+- Spring Data repositories used outside `infrastructure/persistence`: `CoroutineCrudRepository`/`Jpa*Repository` imports elsewhere.
 - Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`
   (a hit is a finding unless it rethrows `CancellationException`).
 - Controllers (`*Controller.kt`): any `try`, `catch`, `runCatching`, `ResponseEntity<*>` or `ResponseEntity<Any>`.

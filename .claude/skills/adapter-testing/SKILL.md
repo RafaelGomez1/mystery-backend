@@ -9,8 +9,10 @@ Read `.claude/rules/testing.md`.
 - Subclass the port's abstract contract test from `src/test` (the `integrationTest` source set sees the compiled `src/test` output).
 - `MongoDBContainer` with a pinned tag (match production), one shared container per run
   (static/`companion object` or a shared `@TestConfiguration` with `@ServiceConnection`).
-- Wire the adapter with `ReactiveMongoTemplate` from the container; clean collections between tests.
-- Add adapter-specific tests: document shape, mapper round-trip, unique indexes, concurrent writes.
+- Use a Spring Data MongoDB slice (`@DataMongoTest`) with the Testcontainers `@ServiceConnection` container and
+  `@Import` the adapter, so the real `Jpa<Aggregate>Repository` is created; clean collections between tests.
+  (Verify the slice picks up the coroutine repositories on first use.)
+- Add adapter-specific tests: document shape, `toDocument()`/`toDomain()` round trip, driver failures surfacing unchanged (no domain exception), unique indexes, concurrent writes.
 
 **Outbound HTTP (WireMock)**
 - Start WireMock on a random port, build the adapter's `WebClient` with that base URL.

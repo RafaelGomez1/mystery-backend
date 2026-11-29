@@ -20,23 +20,25 @@ paths:
 - Every driven port gets a **Fake**: a small in-memory class that behaves like the real thing.
 - Assert on **outcomes** (state in the fake, returned values, events captured), not on interactions
   ("was `save` called once").
-- Simulate failures with explicit hooks on the fake, e.g. `repository.failNextSaveWith(...)`,
-  not with stubbing.
+- Simulate failures with the fake's own hook, e.g. `repository.shouldFailWith(...)` on a
+  `FakeRepository`, not with stubbing.
 
 ## Fakes
 
-- Live in `src/test/kotlin/.../<context>/fakes/` (existing: `shared/fakes`), named `InMemory<Port>`
-  for stateful stores (`InMemoryUserRepository`) and `Fake<Port>` for others (`FakeClock`,
-  `FakeIdGenerator`, `RecordingEventPublisher`, `FakeNotificationSender`). Test mothers live in
-  `<context>/mother` (existing: `shared/mother/ClockMother`).
+- Live in `src/test/kotlin/.../<context>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
+  aggregate repositories are `Fake<Aggregate>Repository` and implement the port **and**
+  `FakeRepository<ID, T>` (`shared/fakes/FakeRepository.kt`); others are standalone (`FakeClock`,
+  `FakeIdGenerator`, `FakeDomainEventPublisher`, `FakeNotificationSender`). Test mothers live in
+  `<context>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
 - Deterministic: no real clock, no random ids, no sleeping. `FakeClock` and `FakeIdGenerator` are
   queue-style: the test declares the values first (`clock.willReturn(...)`, `ids.generateIds(...)` or
   `ids.willReturnRandomIds()`), and an undeclared call fails loudly. Call `resetFake()` to clear.
-- **Every Fake ships its own assertion functions** and tests assert through them, not by reaching
-  into internal collections: `users.assertSaved(id)`, `users.assertNothingSaved()`,
-  `events.assertPublished(UserCreated(id))`, `events.assertNothingPublished()`, `sender.assertSentTo(email)`.
-  They are built on `kotlin.test` assertions, state the expectation and print the actual state on
-  failure. They check outcomes only (what the fake now holds), never call counts or order of calls.
+- **Tests assert through the fake's assertion functions**, not by reaching into its internals.
+  Repository fakes inherit them from `FakeRepository`: `assertContains`, `assertContainsId`,
+  `assertDoesNotContain`, `assertDoesNotContainId`, `assertEmpty` (note: the `assertContains*` pair
+  passes if **any** argument matches, so assert one element per call). Non-repository fakes ship their
+  own (`events.assertPublished(UserCreated(id))`, `events.assertNothingPublished()`). They check
+  outcomes only (what the fake now holds), never call counts or order of calls.
   Keep the port contract itself identical to the real adapter's.
 - A Fake must pass the same **contract test** as the real adapter. Add behavior to the contract first,
   then make both implementations pass it.
@@ -46,8 +48,10 @@ paths:
 - One test class per use-case behavior area (`CreateUserTest`), exercising **everything below the
   use case**: aggregates, value objects, events, domain services. Do not unit-test those in
   isolation for ordinary behavior; cover them through the use case.
-- Build the system under test with a shared `<Context>TestApp`/fixture that wires real use cases to
-  fresh fakes per test. No Spring context, no Docker, runs in milliseconds.
+- **Class structure (required):** each test class declares one private fake per port, builds the service
+  under test directly from those fakes (real code everywhere below it), and has a `@BeforeEach setUp()`
+  that calls `resetFake()` on every fake, then the tests. No shared `TestApp`, base class or fixture.
+  See the example in the `testing-with-fakes` skill. No Spring context, no Docker, runs in milliseconds.
 - Pure domain unit tests are allowed only for intricate invariants or value-object parsing that is
   clumsy to reach through a use case.
 - Cover: happy path, each business-rule rejection (assert the domain exception type), idempotency,

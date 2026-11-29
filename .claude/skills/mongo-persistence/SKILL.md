@@ -1,19 +1,97 @@
 ---
 name: mongo-persistence
-description: Reactive MongoDB persistence adapters: documents, mappers, repository adapters, indexes. Use when adding or changing a repository implementation or a stored document.
+description: Persistence adapters on Spring Data MongoDB (reactive, coroutines): the Jpa document with its conversion extension functions, the CoroutineCrudRepository interface, the port adapter that lets failures bubble up, and indexes. Use when adding or changing a repository implementation or a stored document.
 ---
 
-- The adapter implements a port from `application/port` and lives in `<context>/infrastructure/persistence`.
-- `@Document` classes (`<Aggregate>Document`) are persistence models, separate from the domain
-  aggregate, with explicit `toDomain()` / `toDocument()` mappers. Use the aggregate's
-  `restore(...)` factory to rehydrate: it must not emit events or re-run creation rules.
-- Prefer `ReactiveMongoTemplate`/`ReactiveMongoRepository` wrapped by the adapter; expose
-  `suspend` functions to the application layer (`awaitSingleOrNull`, `awaitFirst`, `asFlow`).
-- Use the domain id as `_id` where it is naturally unique; store times as UTC instants.
-- Declare indexes explicitly (`@Indexed`/`@CompoundIndex` or `IndexOperations`) and test them.
-  Uniqueness is enforced by an index; translate duplicate-key errors into the domain exception.
-- Idempotent writes: `upsert` by id or a unique index plus handling the duplicate; never
-  read-then-write without considering concurrency.
-- Translate infrastructure exceptions at the adapter boundary into the application/domain
-  failure types; never leak Mongo exceptions inward.
-- Test via the port's contract test with Testcontainers (see `adapter-testing`).
+> Naming: despite the `Jpa` prefix, nothing here is JPA. These are **Spring Data MongoDB** classes
+> (`org.springframework.data.mongodb...`). Never add `jakarta.persistence`/Hibernate, `@Entity` or `JpaRepository`.
+
+## The three pieces per aggregate
+All in `<context>/infrastructure/persistence/`. The application layer sees only the port.
+
+| Piece | Name | Role |
+| --- | --- | --- |
+| Document + conversions | `Jpa<Aggregate>` (one file) | the stored shape (`@Document`) and the extension functions `toDocument()` / `toDomain()` |
+| Spring Data repository | `Jpa<Aggregate>Repository` | interface extending `CoroutineCrudRepository` |
+| Adapter | `Mongo<Aggregate>Repository` | implements the port from `application/port`, delegating to the Spring Data interface |
+
+There is **no mapper class**: conversions are extension functions in the document's file.
+
+### 1. Document and conversions
+An immutable Kotlin data class. Fields are strings, numbers, booleans, `Instant`/`OffsetDateTime` and nested
+document classes only: no domain types, no domain annotations.
+```kotlin
+@Document(collection = "sessions")
+data class JpaSession(
+    @Id val id: String,
+    @Indexed(unique = true) val code: String,
+    val status: String,             // sealed state is stored as a discriminator + the variant's own fields
+    val solvedBy: String?,
+    val solvedAt: Instant?,
+    @Version val version: Long?,    // optimistic locking, when concurrent updates are possible
+)
+
+fun Session.toDocument(): JpaSession = JpaSession(/* ... */)
+
+fun JpaSession.toDomain(): Session =
+    Session.restore(                // restore, not create: no events, no creation rules
+        id = SessionId.createOrElse(id) { IllegalStateException("Stored session has an invalid id: $id") },
+        /* ... */
+    )
+```
+Sealed domain types are stored as a `type`/`status` string plus the fields of the variant; `toDomain()` rebuilds the
+exact subtype. Never persist `_class` of a domain type.
+
+When `toDomain()` rebuilds value objects with `createOrElse`, the error lambda returns a **non-domain** exception
+(`IllegalStateException`): stored data that violates a domain rule is a data/programming problem, not a business
+failure, and it ends as a `500`. The persistence layer never throws a domain exception.
+
+### 2. Spring Data repository (the interface that extends `CoroutineCrudRepository`)
+```kotlin
+interface JpaSessionRepository : CoroutineCrudRepository<JpaSession, String> {
+    suspend fun findByCode(code: String): JpaSession?
+    fun findAllByStatus(status: String): Flow<JpaSession>
+}
+```
+Declare only the queries a port function needs. Use derived queries or `@Query`; for anything more complex inject
+`ReactiveMongoTemplate` into the adapter. Never expose this interface or `JpaSession` outside `persistence`.
+
+### 3. Adapter: no error handling
+```kotlin
+@Component
+class MongoSessionRepository(
+    private val repository: JpaSessionRepository,
+) : SessionRepository {
+
+    override suspend fun save(session: Session) {
+        repository.save(session.toDocument())
+    }
+
+    override suspend fun findById(id: SessionId): Session? = repository.findById(id.value)?.toDomain()
+}
+```
+
+## Errors: let everything bubble up
+- **Database adapters never throw domain exceptions and never catch or translate anything.** Whatever the driver or
+  Spring Data throws (`DuplicateKeyException`, optimistic locking failure, timeouts, connection errors) propagates
+  unchanged to `GlobalExceptionHandler`, which answers `500` "Unexpected error" and logs the cause. No `try/catch`.
+- Business rules that depend on stored state are enforced **before** saving, in the use case and domain: for example
+  check uniqueness with a port query and throw the model's sealed exception there. The unique index is only a safety
+  net. Consequence to accept: two concurrent requests that both pass the check will make the second save fail with a `500`,
+  not a `409`.
+- This follows `.claude/rules/error-handling.md`.
+
+## Rules
+- The port keeps domain language and criteria objects (`find(criteria)`); the adapter turns each criteria into a
+  Spring Data call with an exhaustive `when`.
+- Idempotent writes: save by id (upsert); do not rely on catching duplicates.
+- Indexes: declare with `@Indexed`/`@CompoundIndex`. Index auto-creation may be off by default in Spring Data MongoDB, so
+  verify in the integration test that each index really exists, and enable
+  `spring.data.mongodb.auto-index-creation` or create indexes explicitly if it does not.
+- Store times as UTC instants.
+
+## Testing
+Run the port's contract test against the adapter with Testcontainers (see `adapter-testing`), plus tests for the
+document shape, the `toDocument()`/`toDomain()` round trip, and indexes. A failure test asserts that a driver
+failure (for example inserting a duplicate on a unique index) surfaces unchanged from the adapter, not wrapped in
+a domain exception. The in-memory `Fake<Aggregate>Repository` passes the same contract test.

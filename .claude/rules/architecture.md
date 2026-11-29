@@ -69,8 +69,14 @@ live in `application/port`; the application layer never names an adapter.
   Controllers have no error handling and no business rules. Errors are handled by one
   `<Model>ExceptionHandler` per sealed exception plus one `GlobalExceptionHandler`
   (see `error-handling.md`).
-- `persistence`: Mongo `@Document` classes are **persistence models, separate from domain objects**,
-  with explicit mappers. Never annotate domain classes for Mongo or Jackson.
+- `persistence`: Spring Data MongoDB, three pieces per aggregate: a `Jpa<Aggregate>` `@Document` class
+  (a **persistence model, separate from the domain object**) whose file also holds the `toDocument()`/`toDomain()`
+  extension functions (no mapper class), a `Jpa<Aggregate>Repository` interface extending
+  `CoroutineCrudRepository`, and a `Mongo<Aggregate>Repository` adapter that implements the port by delegating
+  to that interface and **lets every exception bubble up** (no catching, no domain exceptions;
+  see the `mongo-persistence` skill). The `Jpa` prefix is only a name:
+  there is no JPA/Hibernate. Never annotate domain classes for Mongo or Jackson, and never expose the Spring
+  Data interface or the documents outside `persistence`.
 - `client`: outbound adapters over `WebClient`, with timeouts, mapping external DTOs to domain
   concepts at the boundary. External models never leak inward.
 - `config`: `@Configuration` classes create use cases and wire ports to adapters.
@@ -92,7 +98,8 @@ live in `application/port`; the application layer never names an adapter.
 - An enum plus nullable fields, or boolean flags, where a sealed type would model the variants.
 - A `when` over a sealed type with an `else` branch.
 - A use case calling another use case instead of sharing a domain service or a port.
-- Persistence document returned from a use case or controller.
+- Persistence document returned from a use case or controller, or a use case/controller depending on a Spring Data repository instead of the port.
+- `jakarta.persistence`, Hibernate, `@Entity` or `JpaRepository` anywhere: persistence is Spring Data MongoDB only.
 - Exception message returned to the client; business failure thrown as anything but the model's sealed exception.
 - A hand-written API request/response DTO, or a controller that does not implement a generated interface.
 - A new endpoint or error code without the matching `openapi.yaml` change.

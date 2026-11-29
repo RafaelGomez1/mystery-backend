@@ -21,8 +21,16 @@ Templates are in the `web-api` skill.
   business rule. `require`/`check` are for programmer errors and surface as `500`.
 - The exception message is technical (ids, values, cause). It is for logs, never for clients.
 - No HTTP types and no client-facing text in domain or application.
-- Adapters translate *expected* infrastructure outcomes (for example a duplicate-key error) into the
-  model's exception. Every other infrastructure failure propagates and becomes `500`.
+- **Database (persistence) adapters never throw domain exceptions and never catch or translate anything.**
+  Whatever they throw (duplicate key, locking failure, timeout, connection error) bubbles up unchanged and
+  becomes `500` through `GlobalExceptionHandler`. Rules that depend on stored state (uniqueness, existence)
+  are checked in the use case/domain before saving; a unique index is only a safety net, so a concurrent
+  duplicate surfaces as `500`, not `409`. Stored data that violates a domain rule is a data error
+  (`IllegalStateException` from the adapter's `toDomain()`), not a business failure.
+- **Outbound client adapters follow the same default: let failures bubble up** (no catching, no domain
+  exceptions). Exception, decided per use case: when a use case needs to react to a specific remote outcome, the
+  adapter returns it through the port's type (`T?` or a sealed result) and the use case raises the model's
+  sealed exception. See the `outbound-client` skill.
 
 ## Handling (web adapter only)
 

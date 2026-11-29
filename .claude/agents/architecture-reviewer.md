@@ -25,6 +25,12 @@ Check, with evidence (file and line) for each finding:
   suspend code; any `try/catch` or `ResponseEntity<*>` in a controller; a `<Model>ExceptionHandler`
   whose `when` has `else` or misses a subclass, that is not `HIGHEST_PRECEDENCE`, or a global handler
   that is not `LOWEST_PRECEDENCE`; a sealed subclass whose error code is not in `openapi.yaml`.
+- Persistence: a mapper class instead of `toDocument()`/`toDomain()` extension functions; any `try/catch`
+  in a database adapter; a database adapter throwing a domain exception or translating a driver error;
+  uniqueness or existence rules left to the database instead of checked before saving.
+- Outbound clients: an adapter that catches broad exceptions, throws a domain exception, or lets a raw
+  `WebClientResponseException` surface through a port that models that outcome; a handled outcome that is not
+  expressed in the port's return type or not justified in its KDoc.
 - OpenAPI-first: hand-written API DTOs or endpoint interfaces; a controller not implementing a
   generated interface; generated types leaking into application or domain; an endpoint or error
   response changed in code without the matching `openapi.yaml` change.
@@ -38,6 +44,9 @@ Check, with evidence (file and line) for each finding:
 - Tests reaching into a Fake's internals instead of using its assertion functions; a Fake without them.
 - A new or changed port without a Fake and a contract test run against both Fake and real adapter.
 - Application tests that test one class in isolation instead of spanning use case, domain and fakes.
+- Application test classes that do not follow the required structure: private fake per port, service under
+  test built from them, `@BeforeEach` calling `resetFake()` on every fake (a missing reset, a shared
+  `TestApp`/base class, a fake for something that should be real code).
 - Missing cases: each business-rule rejection, idempotency, emitted events, failure paths.
 - Adapters without Testcontainers (persistence) or WireMock (HTTP) coverage; `latest` image tags.
 

@@ -33,7 +33,7 @@ mystery.game.backend.<context>/
     port/          driven (outbound) ports: repositories, gateways, publishers, Clock, IdGenerator
   infrastructure/
     web/           driving adapters: controllers implementing generated OpenAPI interfaces, mappers, exception handlers
-    persistence/   Mongo documents, repository adapters, mappers
+    persistence/   Spring Data MongoDB: Jpa* documents + conversion extension functions, CoroutineCrudRepository interfaces, port adapters
     client/        outbound HTTP adapters (WebClient)
     config/        Spring @Configuration that wires use cases and adapters
 mystery.game.backend.shared/   cross-cutting: shared kernel types, error handling, observability, security config

@@ -13,6 +13,11 @@ stop and report it instead of editing `domain` or `application`.
 
 For each adapter:
 
+- **Persistence**: follow the `mongo-persistence` skill: `Jpa<Aggregate>` document with `toDocument()`/`toDomain()`
+  extension functions (no mapper class), a `CoroutineCrudRepository` interface, and an adapter with **no
+  try/catch** that never throws domain exceptions: let every database exception bubble up.
+- **Outbound clients**: let failures bubble up by default; handle a specific remote outcome only when the
+  use case needs it, and return it through the port's type, never as a domain exception (`outbound-client` skill).
 - **Driven (persistence, client)**: implement the port from `application/port`. Keep documents and
   external DTOs private to the adapter with explicit mappers to and from domain types.
   Write the real-adapter test by extending the port's contract test from `src/test` (visible to `integrationTest`):

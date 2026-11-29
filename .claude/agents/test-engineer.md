@@ -12,9 +12,11 @@ fakes (`<context>/fakes`) and test mothers (`<context>/mother`) under `src/test/
 For every driven port you touch:
 
 1. Write or update the **Fake** in `src/test/kotlin/.../<context>/fakes/` (deterministic, in-memory,
-   with failure hooks where failure paths matter) **and its assertion functions**
-   (`assertSaved`, `assertNothingSaved`, `assertPublished`, ...). Tests assert through those
-   functions, never through the Fake's internal collections. See the `testing-with-fakes` skill.
+   with failure hooks where failure paths matter). Aggregate repositories are
+   `Fake<Aggregate>Repository : <Port>, FakeRepository<ID, T>` (read `shared/fakes/FakeRepository.kt`,
+   wrap every port function in `willFailWith`); other Fakes are standalone and ship their own
+   assertion functions. Tests assert through those functions, never through the Fake's internal
+   collections. See the `testing-with-fakes` skill.
 2. Write or update the abstract **contract test** for the port in `src/test/kotlin` (next to the
    Fake), then a concrete test class there that runs it against the Fake.
 3. Do not write the Testcontainers/WireMock subclass yourself unless asked: that is the
@@ -22,9 +24,11 @@ For every driven port you touch:
 
 For each use case:
 
-- Write behavior tests in `src/test/kotlin` that go through the use case public API with a
-  shared `<Context>TestApp` fixture wiring real use cases to fresh fakes. Let the test cover
-  the aggregates, value objects, events and domain services below it.
+- Write behavior tests in `src/test/kotlin` that go through the use case public API. Each test class
+  follows the required structure from the `testing-with-fakes` skill: one private fake per port, the
+  service under test constructed from them, and a `@BeforeEach setUp()` calling `resetFake()` on every
+  fake. No shared fixture or base class. Let the test cover the aggregates, value objects, events and
+  domain services below it.
 - Cover happy path, every business-rule rejection (assert the exact subclass of the model's sealed exception), idempotency,
   emitted events, and failure paths via fake hooks.
 - Use `runTest` for suspend code. Name tests by behavior.

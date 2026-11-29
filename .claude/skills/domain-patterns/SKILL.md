@@ -14,7 +14,7 @@ class EmailAlreadyTaken(email: String) : UserException("Email already taken: $em
 
 ## Value object with `createOrElse`
 The constructor is private. The caller supplies the error to throw, so the same value object can
-be used by a use case (business error) and by persistence mapping (corrupt-data error).
+be used by a use case (business error) and by persistence `toDomain()` (a non-domain `IllegalStateException` for corrupt data).
 ```kotlin
 @JvmInline
 value class Email private constructor(val value: String) {
