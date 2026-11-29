@@ -60,7 +60,7 @@ paths:
 
 ## Adapter integration tests (`src/integrationTest/kotlin`)
 
-- **Persistence**: exercise the adapter through its port (save, read back, every criteria, update, delete)
+- **Persistence**: exercise the adapter through its port (`save`, then `find`/`search`/`delete` for every criteria variant)
   against a real MongoDB with Testcontainers (`MongoDBContainer`, pinned image tag, never `latest` in committed tests).
   Share one container per test run. Also assert the document shape and indexes the adapter owns.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,

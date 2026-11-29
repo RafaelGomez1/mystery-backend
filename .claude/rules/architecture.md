@@ -50,15 +50,23 @@ live in `application/port`; the application layer never names an adapter.
   (`UserRepository.save(user)`, not `insertDocument`). Include infrastructure concerns that must be
   deterministic in tests: `Clock`, `IdGenerator`, `DomainEventPublisher`.
 - **Keep ports minimal.** A port function must pass all of these tests:
-  1. a use case needs it today (no speculative `findAll`, `delete`, `update`);
+  1. a use case needs it today (no speculative functions);
   2. it cannot be expressed with the other functions already on the port;
-  3. it is named for domain intent and returns domain types, never technology types;
-  4. every use case that depends on the port needs all its functions: if a use case needs only a
-     subset, split the port by role (`CaseReader`/`CaseWriter`) instead of growing one wide port.
-  Prefer one function taking a small criteria/query object over a family of `findByX` functions.
-- Repository naming: `save`, `findById`, `findPaginated`. Return the domain type, `T?` for optional,
-  `List`/`Page` for collections. Absence is `null` or a domain exception raised in the use case,
-  never a framework exception.
+  3. it is named for domain intent and returns domain types, never technology types.
+- **Repository ports have exactly four allowed method names** (`<Aggregate>Repository`, one per aggregate root):
+  - `save(aggregate)`: persists one **fully built aggregate** and returns nothing (`Unit`). It never receives
+    loose value objects, primitives or partial data for the adapter to assemble: the use case builds the
+    aggregate through its domain factory first, then saves it.
+  - `find(criteria): T?`: returns one aggregate or `null`, taking a `Find<Aggregate>Criteria`.
+  - `search(criteria): List<T>`: returns many aggregates (empty list when none), taking a
+    `Search<Aggregate>Criteria`.
+  - `delete(criteria)`: removes the aggregate(s) matching a `Delete<Aggregate>Criteria` and returns nothing.
+  - `find`, `search` and `delete` each have **their own criteria type**: a `sealed interface` whose variants carry
+    value objects (`ById`, `ByCode`, ...) and that every implementation (adapter and Fake) handles with an
+    exhaustive `when`. A port has at most one of each. Paging, sorting and limits go in the search criteria.
+  - No other names: no `findById`, `findAll`, `findBy*`, `update`, `exists`, `count`. If a need does
+    not fit, raise it instead of adding a method. Absence is `null` from `find`; the use case raises the
+    model's sealed exception when absence is a business failure. Never a framework exception.
 
 ## Infrastructure layer (`<context>/infrastructure`)
 
@@ -93,7 +101,9 @@ live in `application/port`; the application layer never names an adapter.
 - Anemic domain: aggregates are bags of getters/setters and the use case holds the rules.
 - Framework annotation or type in `domain` or `application`.
 - A port named after its technology (`MongoUserRepository` in `application/port`).
-- A port function no use case calls, or a port that grew wide instead of being split by role.
+- A port function no use case calls.
+- A repository port method named anything but `save`/`find`/`search`/`delete`; `save` returning a value or taking loose
+  value objects/primitives instead of the aggregate; `find`/`search`/`delete` without their own sealed criteria, or sharing one criteria type.
 - A public value-object constructor, or validation outside `createOrElse`.
 - An enum plus nullable fields, or boolean flags, where a sealed type would model the variants.
 - A `when` over a sealed type with an `else` branch.

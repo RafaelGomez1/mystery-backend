@@ -53,17 +53,33 @@ fun solve(by: PlayerId, at: Instant): Case = when (status) {
 
 ## Minimal ports
 Before adding a function to a port, answer: which use case needs it today? Can existing functions
-express it? Is it named for domain intent with domain types? Does every dependent use case need it?
+express it? Is it named for domain intent with domain types?
 ```kotlin
-// good: exactly what use cases need, one criteria object instead of findByX family
+// repository ports: only save / find / search / delete
 interface CaseRepository {
-    suspend fun save(case: Case)
-    suspend fun findById(id: CaseId): Case?
-    suspend fun find(criteria: CaseCriteria): List<Case>
+    suspend fun save(case: Case)                                       // one fully built aggregate, returns nothing
+    suspend fun find(criteria: FindCaseCriteria): Case?                // one or null
+    suspend fun search(criteria: SearchCasesCriteria): List<Case>      // many (empty when none)
+    suspend fun delete(criteria: DeleteCaseCriteria)                   // returns nothing
 }
 
-// split by role when a use case needs only part of it
-interface CaseReader { suspend fun findById(id: CaseId): Case? }
-interface CaseWriter { suspend fun save(case: Case) }
+// find, search and delete each have their own sealed criteria, whose variants carry value objects
+sealed interface DeleteCaseCriteria {
+    data class ById(val id: CaseId) : DeleteCaseCriteria
+}
+sealed interface FindCaseCriteria {
+    data class ById(val id: CaseId) : FindCaseCriteria
+    data class ByCode(val code: CaseCode) : FindCaseCriteria
+}
+sealed interface SearchCasesCriteria {
+    data class ByInvestigator(val investigatorId: InvestigatorId) : SearchCasesCriteria
+    data object Open : SearchCasesCriteria
+}
 ```
+`save` always receives the aggregate, never loose value objects: build it with the domain factory first.
+```kotlin
+val case = Case.open(id, code, investigatorId, at)   // the domain builds the aggregate and its events
+caseRepository.save(case)                            // never save(id, code, investigatorId, ...)
+```
+No other repository method names (`findById`, `findAll`, `update`, `exists`, `count`).
 Every new port also needs a Fake (see `testing-with-fakes`).

@@ -36,8 +36,11 @@ Check, with evidence (file and line) for each finding:
   response changed in code without the matching `openapi.yaml` change.
 - Domain patterns per `domain-patterns`: public value-object constructors or validation outside
   `createOrElse`; enum plus nullable fields or boolean flags instead of a sealed type; ports with
-  functions no use case calls, wide ports that should be split by role, `findByX` families that
-  should be a criteria object.
+  functions no use case calls.
+- Repository ports: any method named other than `save`/`find`/`search`/`delete`; `save` or `delete` returning a value;
+  `save` taking loose value objects/primitives instead of the aggregate; `find`/`search`/`delete` without their own
+  sealed criteria (or sharing one); a `find` returning a list or a `search` returning one element; an adapter or Fake
+  `when` over criteria with `else`.
 
 **Testing**
 - Any `mockito`/`mockk` import or dependency; interaction verification instead of outcome assertions.

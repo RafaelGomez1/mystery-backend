@@ -24,8 +24,11 @@ Produce, in this order, and keep it short:
    `<Model>ErrorCode`, HTTP status and operations that will document it in `openapi.yaml`.
 6. **Use cases**: commands/queries, result type, and the sequence (load, behavior, save, publish).
 7. **Driven ports**: signatures in domain language. For each function state which use case needs it
-   and why existing functions cannot express it; split by role if a use case needs only a subset;
-   prefer a criteria object to a family of `findByX`. Include `Clock`/`IdGenerator` if needed.
+   and why existing functions cannot express it.
+   Repository ports use only `save(aggregate)`, `find(criteria): T?`, `search(criteria): List<T>` and
+   `delete(criteria)`, each of `find`/`search`/`delete` with its own sealed criteria carrying value objects
+   (`.claude/rules/architecture.md`).
+   Include `Clock`/`IdGenerator` if needed.
 8. **Fakes needed** for each new port (repositories implement `FakeRepository`), including assertion functions for non-repository fakes.
 9. **Open questions** that change the model. Ask, do not guess.
 

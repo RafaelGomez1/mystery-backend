@@ -6,7 +6,7 @@ description: Integration tests for adapters using Testcontainers (MongoDB) and W
 Read `.claude/rules/testing.md`.
 
 **Persistence (Testcontainers)**
-- Test the adapter through its port: save and read back, every criteria, update, delete. The `integrationTest`
+- Test the adapter through its port: `save`, then `find`/`search`/`delete` for every criteria variant. The `integrationTest`
   source set sees the compiled `src/test` output, so it can reuse Fakes and test mothers.
 - `MongoDBContainer` with a pinned tag (match production), one shared container per run
   (static/`companion object` or a shared `@TestConfiguration` with `@ServiceConnection`).

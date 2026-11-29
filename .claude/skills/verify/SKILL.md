@@ -14,6 +14,8 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
 - Under `infrastructure/persistence`: any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
   domain sealed hierarchy (adapters let failures bubble up), and any `*Mapper` class (conversions are extension functions).
+- Repository ports: in `*Repository.kt` interfaces under `application/port`, any `fun` whose name is not `save`, `find`,
+  `search` or `delete` (for example `findById`, `findAll`, `update`); any `save` that does not take a single aggregate.
 - Real JPA: `import jakarta.persistence`, `import org.hibernate`, `JpaRepository`, `@Entity` (persistence is Spring Data MongoDB only).
 - Spring Data repositories used outside `infrastructure/persistence`: `CoroutineCrudRepository`/`Jpa*Repository` imports elsewhere.
 - Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`

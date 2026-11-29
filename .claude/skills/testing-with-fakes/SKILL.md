@@ -47,13 +47,20 @@ class FakeUserRepository :
         willFailWith { elements.saveOrUpdate(user, user.id) }
     }
 
-    override suspend fun findById(id: UserId): User? = willFailWith { elements[id] }
-
-    // ports use criteria objects instead of findByX families; the fake handles each criteria exhaustively
-    override suspend fun find(criteria: FindUsersCriteria): List<User> =
+    // a repository port has only save / find / search / delete; find, search and delete each take their own sealed criteria
+    // and the fake handles every variant with an exhaustive `when`
+    override suspend fun find(criteria: FindUserCriteria): User? =
         willFailWith {
             when (criteria) {
-                is FindUsersCriteria.ByEmail -> elements.values.filter { it.email == criteria.email }
+                is FindUserCriteria.ById -> elements[criteria.id]
+                is FindUserCriteria.ByEmail -> elements.values.find { it.email == criteria.email }
+            }
+        }
+
+    override suspend fun search(criteria: SearchUsersCriteria): List<User> =
+        willFailWith {
+            when (criteria) {
+                is SearchUsersCriteria.ByName -> elements.values.filter { it.name == criteria.name }
             }
         }
 

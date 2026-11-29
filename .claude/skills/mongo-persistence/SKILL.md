@@ -67,7 +67,22 @@ class MongoSessionRepository(
         repository.save(session.toDocument())
     }
 
-    override suspend fun findById(id: SessionId): Session? = repository.findById(id.value)?.toDomain()
+    override suspend fun find(criteria: FindSessionCriteria): Session? =
+        when (criteria) {
+            is FindSessionCriteria.ById -> repository.findById(criteria.id.value)
+            is FindSessionCriteria.ByCode -> repository.findByCode(criteria.code.value)
+        }?.toDomain()
+
+    override suspend fun search(criteria: SearchSessionsCriteria): List<Session> =
+        when (criteria) {
+            is SearchSessionsCriteria.ByStatus -> repository.findAllByStatus(criteria.status.name).toList()
+        }.map { it.toDomain() }
+
+    override suspend fun delete(criteria: DeleteSessionCriteria) {
+        when (criteria) {
+            is DeleteSessionCriteria.ById -> repository.deleteById(criteria.id.value)
+        }
+    }
 }
 ```
 
@@ -82,8 +97,9 @@ class MongoSessionRepository(
 - This follows `.claude/rules/error-handling.md`.
 
 ## Rules
-- The port keeps domain language and criteria objects (`find(criteria)`); the adapter turns each criteria into a
-  Spring Data call with an exhaustive `when`.
+- The port has only `save(aggregate)`, `find(criteria): T?`, `search(criteria): List<T>` and `delete(criteria)` (see `architecture.md`);
+  the adapter turns each criteria variant into a Spring Data call with an exhaustive `when`. The Spring Data
+  interface keeps its own method names (`findByCode`, ...); the naming rule applies to the port.
 - Idempotent writes: save by id (upsert); do not rely on catching duplicates.
 - Indexes: declare with `@Indexed`/`@CompoundIndex`. Index auto-creation may be off by default in Spring Data MongoDB, so
   verify in the integration test that each index really exists, and enable
@@ -92,6 +108,6 @@ class MongoSessionRepository(
 
 ## Testing
 Test the adapter through its port against a real MongoDB with Testcontainers (see `adapter-testing`): save and read
-back, every criteria, update and delete, plus the document shape, the `toDocument()`/`toDomain()` round trip, and
+back (including saving an existing aggregate again), every `find`, `search` and `delete` criteria, plus the document shape, the `toDocument()`/`toDomain()` round trip, and
 indexes. A failure test asserts that a driver failure (for example inserting a duplicate on a unique index)
 surfaces unchanged from the adapter, not wrapped in a domain exception.
