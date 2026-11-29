@@ -70,9 +70,10 @@ saying anything is done. A person reviews and merges.
 ## Hard rules
 
 - Never read, print or commit secrets (`.env*`, keys, tokens, connection strings).
-- Local config: `application-local.properties` (profile `local`, active by default when no profile is set)
-  holds **dummy** values only, such as the New Relic key and account id. Real values never go in
-  tracked files; real environments set `spring.profiles.active` and provide secrets externally.
+- Profiles hold **dummy** values only, never real secrets: `application-local.properties` (profile `local`,
+  must be activated explicitly when running locally: `spring.profiles.active=local`) and
+  `src/test/resources/application-test.properties` (profile `test`, set automatically for all Gradle
+  test tasks). Real environments set `spring.profiles.active` and provide secrets externally.
 - Domain and application code must not import `org.springframework.*`, `org.springframework.data.*`,
   `tools.jackson.*`, `org.mongodb.*` or `org.bson.*`.
 - Do not add `org.mockito` or `io.mockk` dependencies or imports.

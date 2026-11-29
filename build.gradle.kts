@@ -129,4 +129,6 @@ kotlin {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Tests (test and integrationTest) run with the `test` profile: src/test/resources/application-test.properties.
+    systemProperty("spring.profiles.active", "test")
 }

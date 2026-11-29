@@ -25,15 +25,16 @@ Error rules are in `.claude/rules/error-handling.md`. The contract is `openapi.y
   `scalar.url=/openapi.yaml` (in `application.properties`) makes it render **our spec**, which WebFlux
   serves from `static/`. No spec is derived from code, so never add documentation annotations
   (`@Operation`, `@Schema`, `@ApiResponse`) to controllers or DTOs; change `openapi.yaml`.
-- Scalar's telemetry, agent and MCP integration are disabled in `application.properties`
-  (`scalar.telemetry=false`, `scalar.agent.disabled=true`, `scalar.mcp.disabled=true`), and the test-request
-  and client buttons are hidden. Keep them off; do not re-enable without asking.
+- Scalar's UI is locked down in `application.properties` (telemetry off, developer tools hidden, test-request
+  and client buttons hidden). Read the `scalar.*` lines there before changing them, and do not re-enable
+  anything without asking.
 - The docs are public in every environment. `SecurityConfiguration`
   (`mystery.game.backend.shared.security`) permits `/scalar`, `/scalar/**` and `/openapi.yaml` and requires a
   valid JWT for everything else. Because defining one `SecurityWebFilterChain` makes Boot's default
   chain back off, keep the final `anyExchange().authenticated()`; never remove it.
 - The JWT decoder needs a key source: set `spring.security.oauth2.resourceserver.jwt.jwk-set-uri` (or
-  `issuer-uri`) per environment. The `local` profile holds a placeholder.
+  `issuer-uri`) per environment. The `local` and `test` profiles hold a placeholder. In web tests use
+  `mockJwt()` rather than real tokens.
 - Scalar documents Spring Boot 3.x support only; verify behavior on Boot 4 when upgrading the module.
 
 ## Spec conventions
