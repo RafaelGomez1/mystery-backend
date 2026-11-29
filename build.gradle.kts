@@ -1,6 +1,7 @@
 plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.spring") version "2.4.21"
+    `java-test-fixtures`
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
 }
@@ -45,6 +46,39 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-mongodb")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+    // Fakes, test mothers and port contract tests (shared by test and integrationTest)
+    testFixturesImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testFixturesImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
+}
+
+// Adapter integration tests: Testcontainers, WireMock, WebFlux slices. Requires Docker.
+val integrationTest: SourceSet = sourceSets.create("integrationTest") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+
+configurations[integrationTest.implementationConfigurationName]
+    .extendsFrom(configurations.testImplementation.get())
+configurations[integrationTest.runtimeOnlyConfigurationName]
+    .extendsFrom(configurations.testRuntimeOnly.get())
+
+dependencies {
+    integrationTest.implementationConfigurationName(testFixtures(project(":")))
+    // Latest stable as of 2026-11-29 (4.0.0-beta.44 is newer but a beta)
+    integrationTest.implementationConfigurationName("org.wiremock:wiremock-standalone:3.13.2")
+}
+
+val integrationTestTask = tasks.register<Test>("integrationTest") {
+    description = "Runs adapter integration tests (Testcontainers, WireMock, WebFlux slices)."
+    group = "verification"
+    testClassesDirs = integrationTest.output.classesDirs
+    classpath = integrationTest.runtimeClasspath
+    shouldRunAfter(tasks.test)
+}
+
+tasks.check {
+    dependsOn(integrationTestTask)
 }
 
 kotlin {

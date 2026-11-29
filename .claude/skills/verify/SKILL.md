@@ -1,0 +1,24 @@
+---
+name: verify
+description: Run the project checks (static architecture and testing-rule checks, unit/application tests, integration tests) and report results honestly. Use before saying a change is done.
+argument-hint: [scope|full]
+---
+
+Verify: ${ARGUMENTS:-targeted}
+
+Run, read the output, and report. Never say "passing" without having run it.
+
+**1. Static rule checks** (use Grep; each must return nothing):
+- Mocking libraries: `import org.mockito`, `import io.mockk`, `@MockBean`, `@MockitoBean`, and `mockito`/`mockk` in `build.gradle.kts`.
+- Framework leaks: `import org.springframework`, `import org.bson`, `import org.springframework.data`, `import tools.jackson` under any `*/domain/*` or `*/application/*` path in `src/main/kotlin`.
+- Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
+
+**2. Tests**
+- Targeted: `./gradlew test --tests '<pattern>'` for the affected area.
+- Full: `./gradlew test`, then `./gradlew integrationTest` (needs Docker; check `docker info` first).
+- If the `integrationTest` task does not exist yet, say so; do not substitute another claim.
+
+**3. Report**
+- Table of check, command, result. Quote failing output.
+- What you did not run and why (Docker unavailable, task missing, scope).
+- Failures are stated plainly; do not weaken or skip a test to get green.
