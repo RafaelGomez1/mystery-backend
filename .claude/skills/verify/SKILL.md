@@ -14,7 +14,9 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
 - Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`
   (a hit is a finding unless it rethrows `CancellationException`).
-- Mapper `when` with `else` in `*ErrorMapper` files; more than one `@RestControllerAdvice`.
+- Controllers (`*Controller.kt`): any `try`, `catch`, `runCatching`, `ResponseEntity<*>` or `ResponseEntity<Any>`.
+- `else ->` in `*ExceptionHandler.kt` files.
+- `@RestControllerAdvice` classes lacking an `@Order` (model handlers must be `HIGHEST_PRECEDENCE`, the global one `LOWEST_PRECEDENCE`).
 
 **2. Tests**
 - Targeted: `./gradlew test --tests '<pattern>'` for the affected area.

@@ -20,7 +20,8 @@ Produce, in this order, and keep it short:
 4. **State and choices**: for every status, outcome or multi-variant concept, the sealed type with one
    subtype per variant and the data each carries. Reject enum-plus-nullable-fields designs.
 5. **Behaviors and domain events**: aggregate methods, the event each emits, and for each rule
-   violation the subclass of the model's sealed `<Model>Exception` (one hierarchy per model).
+   violation the subclass of the model's sealed `<Model>Exception` (one hierarchy per model) and the
+   `<Model>ErrorCode`, HTTP status and operations that will document it in `openapi.yaml`.
 6. **Use cases**: commands/queries, result type, and the sequence (load, behavior, save, publish).
 7. **Driven ports**: signatures in domain language. For each function state which use case needs it
    and why existing functions cannot express it; split by role if a use case needs only a subset;

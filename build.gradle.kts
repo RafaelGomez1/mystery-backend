@@ -3,6 +3,7 @@ plugins {
     kotlin("plugin.spring") version "2.4.21"
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
+    id("org.openapi.generator") version "7.28.0"
 }
 
 group = "mystery.game"
@@ -30,6 +31,10 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
     implementation("tools.jackson.module:jackson-module-kotlin")
+
+    implementation("io.kotest:kotest-assertions-core:5.8.1")
+
+    implementation("com.scalar.maven:scalar-webflux:0.11.0")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     runtimeOnly("io.micrometer:micrometer-registry-new-relic")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
@@ -45,6 +50,45 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-mongodb")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// OpenAPI-first: endpoint interfaces and request/response DTOs are generated from
+// src/main/resources/static/openapi.yaml into build/generated/openapi (never committed, never hand-edited).
+val openApiOutputDir = layout.buildDirectory.dir("generated/openapi")
+
+openApiGenerate {
+    generatorName.set("kotlin-spring")
+    inputSpec.set(layout.projectDirectory.file("src/main/resources/static/openapi.yaml").asFile.path)
+    outputDir.set(openApiOutputDir.get().asFile.path)
+    apiPackage.set("mystery.game.backend.infrastructure.api")
+    modelPackage.set("mystery.game.backend.infrastructure.contract")
+    // Generate only API interfaces and models (no supporting files, docs or tests).
+    globalProperties.set(mapOf("apis" to "", "models" to ""))
+    configOptions.set(
+        mapOf(
+            "useSpringBoot4" to "true",       // Jakarta + Jackson 3 (tools.jackson) by default
+            "reactive" to "true",             // suspend functions
+            "interfaceOnly" to "true",        // we write the controllers
+            "useTags" to "true",              // one interface per tag; tag each operation uniquely
+            "useResponseEntity" to "false",   // return the plain success type; errors go through exception handlers
+            "skipDefaultInterface" to "true", // controllers must implement every operation
+            "documentationProvider" to "none",
+            "annotationLibrary" to "none",
+            "useSwaggerUI" to "false",
+            "useBeanValidation" to "true",
+            // Keep the pre-7.24 output: the global JsonMapper owns inclusion and null handling.
+            "generateJsonIncludeAnnotations" to "false",
+            "generateJsonSetterNullsAnnotations" to "false",
+        ),
+    )
+}
+
+sourceSets.main {
+    kotlin.srcDir(openApiOutputDir.map { it.dir("src/main/kotlin") })
+}
+
+tasks.named("compileKotlin") {
+    dependsOn(tasks.openApiGenerate)
 }
 
 // Adapter integration tests: Testcontainers, WireMock, WebFlux slices. Requires Docker.

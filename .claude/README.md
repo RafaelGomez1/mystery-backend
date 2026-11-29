@@ -58,7 +58,16 @@ Done in `build.gradle.kts` (written but not yet run, see status below):
 Still to do:
 
 1. WireMock `wiremock-standalone:3.13.2` is added to the integration test classpath (stable; a 4.0 beta exists).
-2. Confirm the build with `./gradlew test integrationTest`.
+2. Confirm the build with `./gradlew test integrationTest` (done before OpenAPI was added).
+   OpenAPI generation is wired in `build.gradle.kts` (plugin `org.openapi.generator` 7.28.0, generator
+   `kotlin-spring`, Spring Boot 4 / Jackson 3, coroutines, interfaces only, plain return types,
+   output in `build/generated/openapi`) with a starter `openapi.yaml` that has only `ErrorResponse`.
+   Generation is verified to build; the first real operation will show the interface signatures,
+   which still need checking against the `web-api` skill templates.
+3. API docs UI: `com.scalar.maven:scalar-webflux:0.11.0` (standalone, no springdoc) serves Scalar at
+   `/scalar`, pointed at `/openapi.yaml` with `scalar.url`. `SecurityConfiguration` permits the docs
+   paths and requires a JWT elsewhere. **Not yet run.** Scalar documents Spring Boot 3.x only; if 0.11.0
+   fails on Boot 4, try 0.6.60. The `local` profile holds dummy values (New Relic, JWK set URI).
 3. Spring's test starters may bring Mockito transitively; `/verify` checks imports, so
    the rule is enforced on code, not on the classpath. Optionally exclude it.
 4. Optional: add ArchUnit tests under `src/test` to enforce the layer rules in CI.

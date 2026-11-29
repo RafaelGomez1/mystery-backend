@@ -62,10 +62,13 @@ live in `application/port`; the application layer never names an adapter.
 
 ## Infrastructure layer (`<context>/infrastructure`)
 
-- `web`: WebFlux controllers (one per operation: `Create*Controller`, `Get*Controller`),
-  request/response DTOs, mappers to commands/queries. Validate request shape here.
-  The only error handling in a controller is `respondCatching<<Model>Exception>` with the model's
-  `<Model>ErrorMapper` (see `error-handling.md`). No business rules.
+- `web`: **OpenAPI-first.** `openapi.yaml` is the source of truth; request/response DTOs and endpoint
+  interfaces are generated from it and never hand-written. WebFlux controllers (one per operation:
+  `Create*Controller`, `Get*Controller`) implement the generated interfaces and map generated types
+  to commands/queries with explicit mappers; generated types never enter application or domain.
+  Controllers have no error handling and no business rules. Errors are handled by one
+  `<Model>ExceptionHandler` per sealed exception plus one `GlobalExceptionHandler`
+  (see `error-handling.md`).
 - `persistence`: Mongo `@Document` classes are **persistence models, separate from domain objects**,
   with explicit mappers. Never annotate domain classes for Mongo or Jackson.
 - `client`: outbound adapters over `WebClient`, with timeouts, mapping external DTOs to domain
@@ -91,4 +94,10 @@ live in `application/port`; the application layer never names an adapter.
 - A use case calling another use case instead of sharing a domain service or a port.
 - Persistence document returned from a use case or controller.
 - Exception message returned to the client; business failure thrown as anything but the model's sealed exception.
+- A hand-written API request/response DTO, or a controller that does not implement a generated interface.
+- A new endpoint or error code without the matching `openapi.yaml` change.
+- OpenAPI documentation annotations (`@Operation`, `@Schema`, `@ApiResponse`) on controllers or DTOs: the spec, not the code, documents the API.
+- Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths.
+- `try/catch`, `runCatching` or `ResponseEntity<*>`/`ResponseEntity<Any>` in a controller.
+- An `<Model>ExceptionHandler` missing a subclass, using `else`, or lacking highest precedence over the global handler.
 - Stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code.

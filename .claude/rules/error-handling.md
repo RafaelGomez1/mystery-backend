@@ -5,10 +5,11 @@ paths:
 
 # Error handling
 
-Flow: an aggregate, value object or use case throws a subclass of the model's sealed exception
--> the controller catches **only that sealed type** with `respondCatching` -> the model's
-`<Model>ErrorMapper` turns it into an HTTP response. Anything else is unexpected and goes to the
-global fallback (`500`). Code templates are in the `web-api` skill.
+Flow: an aggregate, value object or use case throws a subclass of the model's sealed exception ->
+it propagates untouched through the use case and the controller -> the model's
+`<Model>ExceptionHandler` (`@RestControllerAdvice`) maps it to the generated
+`<Model>ErrorResponse` -> anything else reaches `GlobalExceptionHandler` (`500`).
+Templates are in the `web-api` skill.
 
 ## Throwing (domain and application)
 
@@ -23,26 +24,44 @@ global fallback (`500`). Code templates are in the `web-api` skill.
 - Adapters translate *expected* infrastructure outcomes (for example a duplicate-key error) into the
   model's exception. Every other infrastructure failure propagates and becomes `500`.
 
-## Catching (web adapter only)
+## Handling (web adapter only)
 
-- Controllers use `respondCatching<<Model>Exception>(block, onSuccess, onError)`. It catches only
-  the given type and rethrows everything else.
-- **Never** use stdlib `runCatching`, `catch (e: Throwable)` or `catch (e: Exception)` in suspend
-  code: they swallow `CancellationException` and break structured concurrency and timeouts.
-- For `Mono`/`Flux` code (if any appears), use `onErrorMap`/`onErrorResume` on the specific type.
-- One `<Model>ErrorMapper` per sealed hierarchy in `infrastructure/web`: an **exhaustive `when`
-  with no `else`** returning status, stable error code and a short stable message. Adding a
+- **Controllers handle no errors.** No `try/catch`, no `runCatching`, no error mapping. They
+  return the generated success type, so they never need `ResponseEntity<*>`.
+- **One `<Model>ExceptionHandler` per sealed exception**, a `@RestControllerAdvice` in
+  `<context>/infrastructure/web` with a single `@ExceptionHandler(<Model>Exception::class)`
+  function. It maps with an **exhaustive `when` and no `else`** and returns the generated
+  `ResponseEntity<<Model>ErrorResponse>` (status, `code`, short `error` message). Adding a
   subclass must fail compilation until it is mapped.
-- Client messages are short constants. Never return `exception.message`.
-- Log the exception (with its technical message) once, where it is mapped.
+- **The contract is the OpenAPI spec.** `ErrorResponse` (`timestamp`, `code`, `error`) covers
+  request-level and unexpected failures; `<Model>ErrorResponse` with its own `<Model>ErrorCode`
+  enum covers model failures. A new sealed subclass means: add the enum value and document the
+  response on the operations that can raise it in `openapi.yaml`, regenerate, then map it.
+- Client messages are short stable constants. Never return `exception.message`. Log the technical
+  detail once, in the handler (`warn` for business failures, `error` with stack trace for unexpected).
+- `timestamp` comes from the `Clock` port, so web tests stay deterministic.
+- **Precedence matters.** Spring uses the first advice (by order) that has any matching handler, so
+  `<Model>ExceptionHandler` is `@Order(Ordered.HIGHEST_PRECEDENCE)` and `GlobalExceptionHandler` is
+  `@Order(Ordered.LOWEST_PRECEDENCE)`, otherwise the global `Exception` handler would shadow
+  the model handlers. Model handlers need no scoping: each only handles its own sealed type.
 
 ## Global fallback
 
-One `GlobalExceptionHandler` (`@RestControllerAdvice`) for request validation (`400`), security
-(`401`/`403`) and anything unexpected (`500`, "Unexpected error"). No other advice classes.
+One `GlobalExceptionHandler` (`@RestControllerAdvice`, lowest precedence) for request validation
+(`WebExchangeBindException`, `ServerWebInputException`, constraint violations -> `400` with
+`ErrorResponse`) and `Exception` -> `500` "Unexpected error". Authentication and authorization
+failures (`401`/`403`) are written by the security configuration (entry point and access-denied
+handler) using the same `ErrorResponse` shape.
+
+## Coroutines
+
+Never use stdlib `runCatching` or `catch (e: Throwable/Exception)` in suspend code: they swallow
+`CancellationException`. If a use case or adapter must catch, catch the specific type and rethrow
+anything else.
 
 ## Tests
 
 - Application tests assert the exact subclass: `assertFailsWith<EmailAlreadyTaken> { ... }`.
-- Each mapper has a test that covers every subclass (status, code, message).
-- Web slice tests assert status and error body for each business failure and for the fallback.
+- Each `<Model>ExceptionHandler` has a test covering every subclass (status, code, message).
+- A web slice test proves precedence: a model failure is answered by its model handler (not the
+  global one), and an unexpected exception returns `500` "Unexpected error".

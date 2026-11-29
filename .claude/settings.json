@@ -10,7 +10,8 @@
       "Bash(java -version)",
       "Bash(docker info)",
       "Bash(./gradlew test)",
-      "Bash(./gradlew integrationTest)"
+      "Bash(./gradlew integrationTest)",
+      "Bash(./gradlew openApiGenerate)"
     ],
     "deny": [
       "Read(./.env)",

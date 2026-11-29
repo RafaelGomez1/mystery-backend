@@ -22,8 +22,12 @@ Check, with evidence (file and line) for each finding:
 - Blocking calls (`runBlocking`, `.block()`) in main code; exception messages in responses.
 - Error handling per `.claude/rules/error-handling.md`: business failures thrown as anything other than
   a subclass of the model's sealed exception; stdlib `runCatching` or `catch (Throwable/Exception)` in
-  suspend code; controller error handling other than `respondCatching`; a mapper `when` with `else` or
-  missing a subclass; more than one `@RestControllerAdvice`.
+  suspend code; any `try/catch` or `ResponseEntity<*>` in a controller; a `<Model>ExceptionHandler`
+  whose `when` has `else` or misses a subclass, that is not `HIGHEST_PRECEDENCE`, or a global handler
+  that is not `LOWEST_PRECEDENCE`; a sealed subclass whose error code is not in `openapi.yaml`.
+- OpenAPI-first: hand-written API DTOs or endpoint interfaces; a controller not implementing a
+  generated interface; generated types leaking into application or domain; an endpoint or error
+  response changed in code without the matching `openapi.yaml` change.
 - Domain patterns per `domain-patterns`: public value-object constructors or validation outside
   `createOrElse`; enum plus nullable fields or boolean flags instead of a sealed type; ports with
   functions no use case calls, wide ports that should be split by role, `findByX` families that

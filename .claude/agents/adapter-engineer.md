@@ -17,10 +17,14 @@ For each adapter:
   external DTOs private to the adapter with explicit mappers to and from domain types.
   Write the real-adapter test by extending the port's contract test from `src/test` (visible to `integrationTest`):
   Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP.
-- **Driving (web)**: one controller per operation, request/response DTOs and mappers, validation of
-  request shape, errors through `respondCatching<<Model>Exception>` and the model's
-  `<Model>ErrorMapper` (exhaustive `when`; see `.claude/rules/error-handling.md` and the `web-api`
-  skill). Test with `WebTestClient` and use cases built on fakes, covering every mapped subclass.
+- **Driving (web)**: OpenAPI-first. Update `openapi.yaml` first (operation, schemas, error codes),
+  regenerate, then write one controller per operation implementing the generated interface, with
+  explicit mappers to commands/queries. Controllers handle no errors. Add or update the model's
+  `<Model>ExceptionHandler` (exhaustive `when`, highest precedence) and keep `GlobalExceptionHandler`
+  as the lowest-precedence fallback (see `.claude/rules/error-handling.md` and the `web-api` skill).
+  Test with `WebTestClient` and use cases built on fakes: success, validation, every mapped subclass,
+  the `500` fallback and handler precedence. If OpenAPI generation is not configured in the build,
+  stop and report it; never hand-write DTOs instead.
 - **Wiring**: add `@Configuration` in `infrastructure/config` creating use cases with adapters.
 
 Hard rules: no stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code, no business rules in adapters, no domain annotations for Mongo/Jackson, no blocking

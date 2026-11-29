@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Mystery API
+  version: 0.0.1
+  description: >
+    Source of truth for the mystery game HTTP API. Endpoints, requests, responses and error codes
+    are generated from this file (`./gradlew openApiGenerate`). Never hand-write API DTOs.
+paths: {}
+components:
+  schemas:
+    ErrorCode:
+      type: string
+      description: Stable codes for request-level and unexpected failures.
+      enum:
+        - INVALID_REQUEST
+        - INTERNAL_SERVER_ERROR
+    ErrorResponse:
+      type: object
+      description: >
+        Error body for request-level and unexpected failures. Each model adds its own
+        `<Model>ErrorResponse` with a `<Model>ErrorCode` enum for its business failures.
+      required:
+        - timestamp
+        - code
+        - error
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        error:
+          type: string
+          description: Short, stable, client-safe message.

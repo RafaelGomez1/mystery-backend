@@ -20,7 +20,7 @@ Read `.claude/rules/testing.md`.
 - Reset stubs between tests.
 
 **Web (WebFlux slice)**
-- `@WebFluxTest` + `WebTestClient` with real controllers, real `GlobalExceptionHandler`,
+- `@WebFluxTest` + `WebTestClient` with real controllers, real `<Model>ExceptionHandler`s, real `GlobalExceptionHandler`,
   real security config; use cases built on fakes and exposed as beans.
 - Assert status code, body, stable error code/message, validation errors, and 401/403 with
   `mockJwt()`.

@@ -32,7 +32,7 @@ mystery.game.backend.<context>/
   application/     use cases + driven ports (interfaces); pure Kotlin
     port/          driven (outbound) ports: repositories, gateways, publishers, Clock, IdGenerator
   infrastructure/
-    web/           driving adapters: WebFlux controllers/handlers, request/response DTOs, mappers
+    web/           driving adapters: controllers implementing generated OpenAPI interfaces, mappers, exception handlers
     persistence/   Mongo documents, repository adapters, mappers
     client/        outbound HTTP adapters (WebClient)
     config/        Spring @Configuration that wires use cases and adapters
@@ -50,6 +50,7 @@ Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/e
 | `src/main/kotlin` | production code | `./gradlew build` |
 | `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker), plus the shared test support: Fakes (`<context>/fakes`), test mothers (`<context>/mother`) and abstract port **contract tests** | `./gradlew test` |
 | `src/integrationTest/kotlin` | adapter tests: Testcontainers, WireMock, WebFlux slices | `./gradlew integrationTest` |
+| `src/main/resources/static/openapi.yaml` | API contract; generates interfaces and DTOs into `build/generated/openapi`; rendered by Scalar at `/scalar` | `./gradlew openApiGenerate` (also runs before `compileKotlin`) |
 
 `integrationTest` sees `main` and the compiled `src/test` output, so adapter tests reuse the Fakes,
 mothers and contract tests. Integration tests need Docker. Existing baseline: `FakeClock`,
@@ -69,14 +70,20 @@ saying anything is done. A person reviews and merges.
 ## Hard rules
 
 - Never read, print or commit secrets (`.env*`, keys, tokens, connection strings).
+- Local config: `application-local.properties` (profile `local`, active by default when no profile is set)
+  holds **dummy** values only, such as the New Relic key and account id. Real values never go in
+  tracked files; real environments set `spring.profiles.active` and provide secrets externally.
 - Domain and application code must not import `org.springframework.*`, `org.springframework.data.*`,
   `tools.jackson.*`, `org.mongodb.*` or `org.bson.*`.
 - Do not add `org.mockito` or `io.mockk` dependencies or imports.
-- Business failures are thrown only as a subclass of the model's sealed `<Model>Exception`; the
-  controller catches that type with `respondCatching` and a `<Model>ErrorMapper`
+- Business failures are thrown only as a subclass of the model's sealed `<Model>Exception`.
+  Controllers handle no errors: one `<Model>ExceptionHandler` per sealed exception maps it to the
+  generated error response, and one `GlobalExceptionHandler` covers everything else
   (`.claude/rules/error-handling.md`). Client messages are short and stable; technical detail goes to logs.
 - Use `suspend` functions and `Flow` for async code. Never block (`runBlocking`, `.block()`) in main code.
   Never use stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code: it swallows cancellation.
 - Value objects have private constructors and a `createOrElse(raw) { error }` factory; variants with
   different data are sealed types (`.claude/skills/domain-patterns`).
-- Web is a driving adapter only: controllers contain no business rules.
+- OpenAPI-first: `src/main/resources/static/openapi.yaml` defines endpoints, requests, responses and
+  error codes. Update it before the code; never hand-write API DTOs or endpoint interfaces.
+- Web is a driving adapter only: controllers implement generated interfaces and contain no business rules.
