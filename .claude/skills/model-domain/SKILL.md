@@ -8,4 +8,4 @@ Model: $ARGUMENTS
 
 Read-only. Delegate to the `domain-modeler` agent with the request and any relevant existing
 files, then present its model to the user. Highlight invariants and open questions.
-Do not write code. If the model implies new ports, list the Fake and contract test each needs.
+Do not write code. If the model implies new ports, list the Fake each needs.

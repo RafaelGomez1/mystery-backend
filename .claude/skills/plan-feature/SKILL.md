@@ -14,8 +14,8 @@ Read-only. Do not edit files or run builds.
 3. Produce:
    - **Goal** in one or two lines, and what is explicitly out of scope.
    - **Layers touched**: domain, application, ports, adapters, config. List exact paths, new and changed.
-   - **New or changed ports** and their Fakes and contract tests.
-   - **Tests**: application behavior tests (cases listed), contract tests, adapter integration tests
+   - **New or changed ports** and their Fakes.
+   - **Tests**: application behavior tests (cases listed), adapter integration tests
      (Testcontainers/WireMock/WebTestClient).
    - **Risks**: what could break, migrations or index changes, security impact, API compatibility.
    - **Acceptance criteria** as checkable statements, and the commands that prove them.

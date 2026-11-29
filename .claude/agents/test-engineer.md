@@ -1,6 +1,6 @@
 ---
 name: test-engineer
-description: Writes Fakes, test mothers, contract tests and application behavior tests that span use case and domain, with no mocking libraries. Use after the domain/application design is settled or when test coverage is missing.
+description: Writes Fakes, test mothers and application behavior tests that span use case and domain, with no mocking libraries. Use after the domain/application design is settled or when test coverage is missing.
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 
@@ -17,10 +17,8 @@ For every driven port you touch:
    wrap every port function in `willFailWith`); other Fakes are standalone and ship their own
    assertion functions. Tests assert through those functions, never through the Fake's internal
    collections. See the `testing-with-fakes` skill.
-2. Write or update the abstract **contract test** for the port in `src/test/kotlin` (next to the
-   Fake), then a concrete test class there that runs it against the Fake.
-3. Do not write the Testcontainers/WireMock subclass yourself unless asked: that is the
-   `adapter-engineer`'s job. Leave the real-adapter contract subclass listed as a follow-up.
+2. Do not write the Testcontainers/WireMock adapter integration tests yourself unless asked: that is the
+   `adapter-engineer`'s job. List them as a follow-up.
 
 For each use case:
 

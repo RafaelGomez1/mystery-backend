@@ -91,7 +91,7 @@ class MongoSessionRepository(
 - Store times as UTC instants.
 
 ## Testing
-Run the port's contract test against the adapter with Testcontainers (see `adapter-testing`), plus tests for the
-document shape, the `toDocument()`/`toDomain()` round trip, and indexes. A failure test asserts that a driver
-failure (for example inserting a duplicate on a unique index) surfaces unchanged from the adapter, not wrapped in
-a domain exception. The in-memory `Fake<Aggregate>Repository` passes the same contract test.
+Test the adapter through its port against a real MongoDB with Testcontainers (see `adapter-testing`): save and read
+back, every criteria, update and delete, plus the document shape, the `toDocument()`/`toDomain()` round trip, and
+indexes. A failure test asserts that a driver failure (for example inserting a duplicate on a unique index)
+surfaces unchanged from the adapter, not wrapped in a domain exception.

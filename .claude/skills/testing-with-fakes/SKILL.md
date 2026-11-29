@@ -1,6 +1,6 @@
 ---
 name: testing-with-fakes
-description: How to write repository Fakes on the FakeRepository interface, other Fakes, contract tests and application behavior tests without Mockito/MockK. Use when adding or changing a port, use case, or any unit/application test.
+description: How to write repository Fakes on the FakeRepository interface, other Fakes and application behavior tests without Mockito/MockK. Use when adding or changing a port, use case, or any unit/application test.
 ---
 
 Read `.claude/rules/testing.md`. Fakes live in `src/test/kotlin/.../<context>/fakes/`; the shared base
@@ -67,7 +67,7 @@ class FakeUserRepository :
 }
 ```
 A fake must behave like the real adapter (same ordering, same "not found" result, same overwrite
-semantics); the contract test enforces that.
+semantics); the adapter integration tests exercise the real one.
 
 ## Recording fake (non-repository), with its own assertions
 ```kotlin
@@ -81,21 +81,6 @@ class FakeDomainEventPublisher : DomainEventPublisher {
     fun assertNothingPublished() = assertTrue(published.isEmpty(), "Unexpected events: $published")
     fun resetFake() = published.clear()
 }
-```
-
-## Contract test (abstract, in `src/test`), run against the Fake and the real adapter
-```kotlin
-abstract class UserRepositoryContract {
-    abstract fun repository(): UserRepository
-
-    @Test fun `save then findById returns the same user`() = runTest {
-        val user = UserMother.user()
-        repository().save(user)
-        assertEquals(user, repository().findById(user.id))
-    }
-}
-// src/test:            class FakeUserRepositoryTest : UserRepositoryContract() { override fun repository() = FakeUserRepository() }
-// src/integrationTest: class MongoUserRepositoryIT : UserRepositoryContract() { ... Testcontainers ... }
 ```
 
 ## Application behavior test spanning use case + domain: required class structure

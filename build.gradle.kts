@@ -92,8 +92,8 @@ tasks.named("compileKotlin") {
 }
 
 // Adapter integration tests: Testcontainers, WireMock, WebFlux slices. Requires Docker.
-// They see main and the compiled src/test output, so they reuse the Fakes, test mothers and
-// abstract contract tests that live in src/test.
+// They see main and the compiled src/test output, so they reuse the Fakes and test
+// mothers that live in src/test.
 val integrationTest: SourceSet = sourceSets.create("integrationTest") {
     compileClasspath += sourceSets.main.get().output + sourceSets.test.get().output
     runtimeClasspath += sourceSets.main.get().output + sourceSets.test.get().output

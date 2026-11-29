@@ -20,7 +20,7 @@ For each adapter:
   use case needs it, and return it through the port's type, never as a domain exception (`outbound-client` skill).
 - **Driven (persistence, client)**: implement the port from `application/port`. Keep documents and
   external DTOs private to the adapter with explicit mappers to and from domain types.
-  Write the real-adapter test by extending the port's contract test from `src/test` (visible to `integrationTest`):
+  Write the adapter's integration test against the real dependency, through the port:
   Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP.
 - **Driving (web)**: OpenAPI-first. Update `openapi.yaml` first (operation, schemas, error codes),
   regenerate, then write one controller per operation implementing the generated interface, with

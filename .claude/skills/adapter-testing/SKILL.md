@@ -5,8 +5,9 @@ description: Integration tests for adapters using Testcontainers (MongoDB) and W
 
 Read `.claude/rules/testing.md`.
 
-**Persistence (Testcontainers + contract test)**
-- Subclass the port's abstract contract test from `src/test` (the `integrationTest` source set sees the compiled `src/test` output).
+**Persistence (Testcontainers)**
+- Test the adapter through its port: save and read back, every criteria, update, delete. The `integrationTest`
+  source set sees the compiled `src/test` output, so it can reuse Fakes and test mothers.
 - `MongoDBContainer` with a pinned tag (match production), one shared container per run
   (static/`companion object` or a shared `@TestConfiguration` with `@ServiceConnection`).
 - Use a Spring Data MongoDB slice (`@DataMongoTest`) with the Testcontainers `@ServiceConnection` container and

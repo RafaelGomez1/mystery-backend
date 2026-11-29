@@ -23,6 +23,6 @@ description: Outbound REST client adapters over WebClient (timeouts, error mappi
   is handled.
 - Observability: Micrometer timer/counter per client call; no PII in tags or logs.
 - Tests: WireMock covering success, 4xx, 5xx, timeout, malformed body and exact request shape
-  (assert unhandled failures surface unchanged, and any outcome the port models comes back as the declared return value),
-  plus the port's contract test if the port has stateful behavior (see `adapter-testing`).
+  (assert unhandled failures surface unchanged, and any outcome the port models comes back as the declared return value);
+  see `adapter-testing`.
 - Provide a `Fake<Port>` for application tests with hooks to simulate each failure.

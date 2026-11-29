@@ -42,7 +42,7 @@ Check, with evidence (file and line) for each finding:
 **Testing**
 - Any `mockito`/`mockk` import or dependency; interaction verification instead of outcome assertions.
 - Tests reaching into a Fake's internals instead of using its assertion functions; a Fake without them.
-- A new or changed port without a Fake and a contract test run against both Fake and real adapter.
+- A new or changed port without a Fake.
 - Application tests that test one class in isolation instead of spanning use case, domain and fakes.
 - Application test classes that do not follow the required structure: private fake per port, service under
   test built from them, `@BeforeEach` calling `resetFake()` on every fake (a missing reset, a shared

@@ -26,7 +26,7 @@ Produce, in this order, and keep it short:
 7. **Driven ports**: signatures in domain language. For each function state which use case needs it
    and why existing functions cannot express it; split by role if a use case needs only a subset;
    prefer a criteria object to a family of `findByX`. Include `Clock`/`IdGenerator` if needed.
-8. **Fakes and contract tests needed** for each new port, including the Fake's assertion functions.
+8. **Fakes needed** for each new port (repositories implement `FakeRepository`), including assertion functions for non-repository fakes.
 9. **Open questions** that change the model. Ask, do not guess.
 
 Rules: keep business rules in the domain, never design anemic aggregates, never reference

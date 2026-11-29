@@ -6,12 +6,11 @@ paths:
 
 # Testing rules
 
-## Three kinds of tests
+## Two kinds of tests
 
 | Kind | Location | Real infrastructure | Purpose |
 | --- | --- | --- | --- |
 | Application behavior tests | `src/test/kotlin` | none | Whole domain + application boundary through the use case public API, ports replaced by Fakes |
-| Contract tests | `src/test/kotlin` (abstract, next to the Fake; `integrationTest` reuses them) | none (fake) / real (adapter) | One behavior spec per port, run against the Fake and against the real adapter |
 | Adapter integration tests | `src/integrationTest/kotlin` | Testcontainers, WireMock | Prove each adapter really works against MongoDB, external HTTP APIs, and the web stack |
 
 ## No mocking libraries
@@ -39,9 +38,7 @@ paths:
   passes if **any** argument matches, so assert one element per call). Non-repository fakes ship their
   own (`events.assertPublished(UserCreated(id))`, `events.assertNothingPublished()`). They check
   outcomes only (what the fake now holds), never call counts or order of calls.
-  Keep the port contract itself identical to the real adapter's.
-- A Fake must pass the same **contract test** as the real adapter. Add behavior to the contract first,
-  then make both implementations pass it.
+  Keep each Fake faithful to the real adapter (same ordering, same "not found" result, same overwrite semantics).
 
 ## Application behavior tests
 
@@ -63,8 +60,8 @@ paths:
 
 ## Adapter integration tests (`src/integrationTest/kotlin`)
 
-- **Persistence**: extend the port's contract test and run it against the Mongo adapter with
-  Testcontainers (`MongoDBContainer`, pinned image tag, never `latest` in committed tests).
+- **Persistence**: exercise the adapter through its port (save, read back, every criteria, update, delete)
+  against a real MongoDB with Testcontainers (`MongoDBContainer`, pinned image tag, never `latest` in committed tests).
   Share one container per test run. Also assert the document shape and indexes the adapter owns.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,
   malformed body, and request shape (path, headers, auth, body).

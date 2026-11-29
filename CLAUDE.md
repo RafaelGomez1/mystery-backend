@@ -21,8 +21,7 @@ Base package: `mystery.game.backend`.
    outcomes. It exercises the use case, aggregates, value objects, domain events and domain
    services together, not one class in isolation.
 5. **Adapters are tested against real things.** Persistence adapters with Testcontainers,
-   outbound HTTP clients with WireMock. Fakes are kept honest by running the same contract
-   test against the fake and the real adapter.
+   outbound HTTP clients with WireMock.
 
 ## Package layout (feature-first)
 
@@ -48,12 +47,12 @@ Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/e
 | Source set | Contents | Command |
 | --- | --- | --- |
 | `src/main/kotlin` | production code | `./gradlew build` |
-| `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker), plus the shared test support: Fakes (`<context>/fakes`), test mothers (`<context>/mother`) and abstract port **contract tests** | `./gradlew test` |
+| `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker), plus the shared test support: Fakes (`<context>/fakes`), test mothers (`<context>/mother`) | `./gradlew test` |
 | `src/integrationTest/kotlin` | adapter tests: Testcontainers, WireMock, WebFlux slices | `./gradlew integrationTest` |
 | `src/main/resources/static/openapi.yaml` | API contract; generates interfaces and DTOs into `build/generated/openapi`; rendered by Scalar at `/scalar` | `./gradlew openApiGenerate` (also runs before `compileKotlin`) |
 
-`integrationTest` sees `main` and the compiled `src/test` output, so adapter tests reuse the Fakes,
-mothers and contract tests. Integration tests need Docker. Existing baseline: `FakeClock`,
+`integrationTest` sees `main` and the compiled `src/test` output, so adapter tests reuse the Fakes
+and mothers. Integration tests need Docker. Existing baseline: `FakeClock`,
 `FakeIdGenerator` (`shared/fakes`) and `ClockMother` (`shared/mother`).
 
 ## Workflow

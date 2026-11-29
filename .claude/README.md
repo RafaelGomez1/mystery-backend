@@ -7,7 +7,7 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 
 - DDD and hexagonal architecture (ports and adapters).
 - No Mockito/MockK: a Fake for every driven port; application tests span use case + domain.
-- Adapters tested with Testcontainers (MongoDB) and WireMock (HTTP); contract tests keep Fakes honest.
+- Adapters tested with Testcontainers (MongoDB) and WireMock (HTTP).
 
 ## Entry points
 
@@ -38,7 +38,7 @@ Focused skills load automatically when relevant: `domain-patterns`, `testing-wit
 | --- | --- | --- |
 | `domain-modeler` | no | Aggregates, value objects, invariants, events, use cases, ports |
 | `architecture-reviewer` | no | Tries to break the change against architecture and testing rules |
-| `test-engineer` | tests only | Fakes, test mothers, contract tests, application behavior tests |
+| `test-engineer` | tests only | Fakes, test mothers, application behavior tests |
 | `adapter-engineer` | `infrastructure/**`, `src/integrationTest/**` | Web, Mongo and HTTP adapters, wiring, integration tests |
 
 Domain and application code is written by the main session so design decisions stay in one
@@ -48,10 +48,10 @@ place. Subagents do not see the conversation: always pass them the files or diff
 
 Done in `build.gradle.kts` (written but not yet run, see status below):
 
-- Fakes, test mothers and abstract contract tests live in `src/test/kotlin` (`<context>/fakes`,
+- Fakes and test mothers live in `src/test/kotlin` (`<context>/fakes`,
   `<context>/mother`); there is no `testFixtures` source set.
 - `integrationTest` source set and task in `src/integrationTest/kotlin`; inherits the `test` dependencies,
-  sees `main` and the compiled `src/test` output (so it reuses the Fakes and contract tests);
+  sees `main` and the compiled `src/test` output (so it reuses the Fakes and test mothers);
   runs after `test` and is part of `check`.
 - Mongo image pinned to `mongo:8.0` in `TestcontainersConfiguration` (confirm it matches production).
 

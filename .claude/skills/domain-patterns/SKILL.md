@@ -66,4 +66,4 @@ interface CaseRepository {
 interface CaseReader { suspend fun findById(id: CaseId): Case? }
 interface CaseWriter { suspend fun save(case: Case) }
 ```
-Every new port also needs a Fake and a contract test (see `testing-with-fakes`).
+Every new port also needs a Fake (see `testing-with-fakes`).
