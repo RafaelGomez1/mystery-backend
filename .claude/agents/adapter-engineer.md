@@ -15,14 +15,15 @@ For each adapter:
 
 - **Driven (persistence, client)**: implement the port from `application/port`. Keep documents and
   external DTOs private to the adapter with explicit mappers to and from domain types.
-  Write the real-adapter test by extending the port's contract test from `testFixtures`:
+  Write the real-adapter test by extending the port's contract test from `src/test` (visible to `integrationTest`):
   Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP.
 - **Driving (web)**: one controller per operation, request/response DTOs and mappers, validation of
-  request shape, errors through the context's `ExceptionHandler`. Test with `WebTestClient`
-  and use cases built on fakes.
+  request shape, errors through `respondCatching<<Model>Exception>` and the model's
+  `<Model>ErrorMapper` (exhaustive `when`; see `.claude/rules/error-handling.md` and the `web-api`
+  skill). Test with `WebTestClient` and use cases built on fakes, covering every mapped subclass.
 - **Wiring**: add `@Configuration` in `infrastructure/config` creating use cases with adapters.
 
-Hard rules: no business rules in adapters, no domain annotations for Mongo/Jackson, no blocking
+Hard rules: no stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code, no business rules in adapters, no domain annotations for Mongo/Jackson, no blocking
 calls, no mocking libraries, constructor injection only, never log or return secrets.
 
 Run `./gradlew integrationTest` (needs Docker; if the task or Docker is unavailable, say so

@@ -12,6 +12,9 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Mocking libraries: `import org.mockito`, `import io.mockk`, `@MockBean`, `@MockitoBean`, and `mockito`/`mockk` in `build.gradle.kts`.
 - Framework leaks: `import org.springframework`, `import org.bson`, `import org.springframework.data`, `import tools.jackson` under any `*/domain/*` or `*/application/*` path in `src/main/kotlin`.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
+- Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`
+  (a hit is a finding unless it rethrows `CancellationException`).
+- Mapper `when` with `else` in `*ErrorMapper` files; more than one `@RestControllerAdvice`.
 
 **2. Tests**
 - Targeted: `./gradlew test --tests '<pattern>'` for the affected area.

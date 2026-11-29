@@ -1,7 +1,6 @@
 ---
 paths:
   - "src/test/**"
-  - "src/testFixtures/**"
   - "src/integrationTest/**"
 ---
 
@@ -12,7 +11,7 @@ paths:
 | Kind | Location | Real infrastructure | Purpose |
 | --- | --- | --- | --- |
 | Application behavior tests | `src/test/kotlin` | none | Whole domain + application boundary through the use case public API, ports replaced by Fakes |
-| Contract tests | `src/testFixtures/kotlin` (abstract) | none (fake) / real (adapter) | One behavior spec per port, run against the Fake and against the real adapter |
+| Contract tests | `src/test/kotlin` (abstract, next to the Fake; `integrationTest` reuses them) | none (fake) / real (adapter) | One behavior spec per port, run against the Fake and against the real adapter |
 | Adapter integration tests | `src/integrationTest/kotlin` | Testcontainers, WireMock | Prove each adapter really works against MongoDB, external HTTP APIs, and the web stack |
 
 ## No mocking libraries
@@ -26,12 +25,19 @@ paths:
 
 ## Fakes
 
-- Live in `src/testFixtures/kotlin/.../<context>/fake/`, named `InMemory<Port>` for stateful stores
-  (`InMemoryUserRepository`) and `Fake<Port>` for others (`FakeClock`, `SequentialIdGenerator`,
-  `RecordingEventPublisher`, `FakeNotificationSender`).
-- Deterministic: no real clock, no random ids, no sleeping. Ids come from a sequential generator,
-  time from a settable clock.
-- Expose test-friendly inspection (`all()`, `published`, `sent`) but keep the port contract identical.
+- Live in `src/test/kotlin/.../<context>/fakes/` (existing: `shared/fakes`), named `InMemory<Port>`
+  for stateful stores (`InMemoryUserRepository`) and `Fake<Port>` for others (`FakeClock`,
+  `FakeIdGenerator`, `RecordingEventPublisher`, `FakeNotificationSender`). Test mothers live in
+  `<context>/mother` (existing: `shared/mother/ClockMother`).
+- Deterministic: no real clock, no random ids, no sleeping. `FakeClock` and `FakeIdGenerator` are
+  queue-style: the test declares the values first (`clock.willReturn(...)`, `ids.generateIds(...)` or
+  `ids.willReturnRandomIds()`), and an undeclared call fails loudly. Call `resetFake()` to clear.
+- **Every Fake ships its own assertion functions** and tests assert through them, not by reaching
+  into internal collections: `users.assertSaved(id)`, `users.assertNothingSaved()`,
+  `events.assertPublished(UserCreated(id))`, `events.assertNothingPublished()`, `sender.assertSentTo(email)`.
+  They are built on `kotlin.test` assertions, state the expectation and print the actual state on
+  failure. They check outcomes only (what the fake now holds), never call counts or order of calls.
+  Keep the port contract itself identical to the real adapter's.
 - A Fake must pass the same **contract test** as the real adapter. Add behavior to the contract first,
   then make both implementations pass it.
 
@@ -46,7 +52,7 @@ paths:
   clumsy to reach through a use case.
 - Cover: happy path, each business-rule rejection (assert the domain exception type), idempotency,
   emitted domain events, and persistence outcome via the fake.
-- Use test mothers/builders from `testFixtures` (`aUser()`, `aCase()`), not repeated constructors.
+- Use test mothers/builders from `<context>/mother` (`UserMother`, `ClockMother`), not repeated constructors.
 - Coroutines: use `runTest` from `kotlinx-coroutines-test`.
 - Naming: `` `method_when<conditions>_should<result>` `` or plain-language backtick names that state
   the behavior. Be consistent within a context.

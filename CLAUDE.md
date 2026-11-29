@@ -39,20 +39,21 @@ mystery.game.backend.<context>/
 mystery.game.backend.shared/   cross-cutting: shared kernel types, error handling, observability, security config
 ```
 
-Details and examples are in `.claude/rules/architecture.md`.
+Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/error-handling.md`
+(exceptions and HTTP mapping) and `.claude/rules/testing.md`; code templates are in the
+`domain-patterns`, `web-api` and `testing-with-fakes` skills.
 
 ## Source sets and commands
 
 | Source set | Contents | Command |
 | --- | --- | --- |
 | `src/main/kotlin` | production code | `./gradlew build` |
-| `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker) | `./gradlew test` |
-| `src/testFixtures/kotlin` | Fakes, test mothers (builders), repository/gateway **contract tests** | n/a |
+| `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker), plus the shared test support: Fakes (`<context>/fakes`), test mothers (`<context>/mother`) and abstract port **contract tests** | `./gradlew test` |
 | `src/integrationTest/kotlin` | adapter tests: Testcontainers, WireMock, WebFlux slices | `./gradlew integrationTest` |
 
-`testFixtures` and `integrationTest` are **not configured in `build.gradle.kts` yet**. Set them
-up before relying on them (see `.claude/README.md`, "Build prerequisites"). Integration tests
-need Docker.
+`integrationTest` sees `main` and the compiled `src/test` output, so adapter tests reuse the Fakes,
+mothers and contract tests. Integration tests need Docker. Existing baseline: `FakeClock`,
+`FakeIdGenerator` (`shared/fakes`) and `ClockMother` (`shared/mother`).
 
 ## Workflow
 
@@ -71,6 +72,11 @@ saying anything is done. A person reviews and merges.
 - Domain and application code must not import `org.springframework.*`, `org.springframework.data.*`,
   `tools.jackson.*`, `org.mongodb.*` or `org.bson.*`.
 - Do not add `org.mockito` or `io.mockk` dependencies or imports.
-- Keep client-facing error messages short and stable. Technical detail goes to logs, never to the response.
+- Business failures are thrown only as a subclass of the model's sealed `<Model>Exception`; the
+  controller catches that type with `respondCatching` and a `<Model>ErrorMapper`
+  (`.claude/rules/error-handling.md`). Client messages are short and stable; technical detail goes to logs.
 - Use `suspend` functions and `Flow` for async code. Never block (`runBlocking`, `.block()`) in main code.
-- Web is a driving adapter only: controllers contain no business rules and no `try/catch`.
+  Never use stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code: it swallows cancellation.
+- Value objects have private constructors and a `createOrElse(raw) { error }` factory; variants with
+  different data are sealed types (`.claude/skills/domain-patterns`).
+- Web is a driving adapter only: controllers contain no business rules.

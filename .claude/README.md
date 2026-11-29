@@ -19,8 +19,18 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 | `/review [base ref]` | Read-only adversarial review via `architecture-reviewer` |
 | `/verify [scope\|full]` | Static rule checks plus unit and integration tests |
 
-Focused skills load automatically when relevant: `testing-with-fakes`, `adapter-testing`,
-`mongo-persistence`, `web-api`, `outbound-client`.
+Focused skills load automatically when relevant: `domain-patterns`, `testing-with-fakes`,
+`adapter-testing`, `mongo-persistence`, `web-api`, `outbound-client`.
+
+## Where conventions live
+
+| Kind of instruction | Location |
+| --- | --- |
+| Applies to every task, one or two lines | `CLAUDE.md` |
+| Convention for certain files (loads by path) | `.claude/rules/*.md` (`architecture`, `error-handling`, `testing`) |
+| Templates and how-to with code | `.claude/skills/*` |
+| Checklist for a specialist | `.claude/agents/*` |
+| Must be enforced mechanically | `/verify` greps, future ArchUnit tests or hooks |
 
 ## Agents
 
@@ -38,9 +48,11 @@ place. Subagents do not see the conversation: always pass them the files or diff
 
 Done in `build.gradle.kts` (written but not yet run, see status below):
 
-- `java-test-fixtures` plugin: Fakes, test mothers and contract tests in `src/testFixtures/kotlin`.
-- `integrationTest` source set and task in `src/integrationTest/kotlin`; inherits the `test` classpath,
-  sees `main` and `testFixtures`; runs after `test` and is part of `check`.
+- Fakes, test mothers and abstract contract tests live in `src/test/kotlin` (`<context>/fakes`,
+  `<context>/mother`); there is no `testFixtures` source set.
+- `integrationTest` source set and task in `src/integrationTest/kotlin`; inherits the `test` dependencies,
+  sees `main` and the compiled `src/test` output (so it reuses the Fakes and contract tests);
+  runs after `test` and is part of `check`.
 - Mongo image pinned to `mongo:8.0` in `TestcontainersConfiguration` (confirm it matches production).
 
 Still to do:

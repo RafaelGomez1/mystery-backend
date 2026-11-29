@@ -6,7 +6,7 @@ description: Integration tests for adapters using Testcontainers (MongoDB) and W
 Read `.claude/rules/testing.md`.
 
 **Persistence (Testcontainers + contract test)**
-- Subclass the port's abstract contract test from `testFixtures`.
+- Subclass the port's abstract contract test from `src/test` (the `integrationTest` source set sees the compiled `src/test` output).
 - `MongoDBContainer` with a pinned tag (match production), one shared container per run
   (static/`companion object` or a shared `@TestConfiguration` with `@ServiceConnection`).
 - Wire the adapter with `ReactiveMongoTemplate` from the container; clean collections between tests.

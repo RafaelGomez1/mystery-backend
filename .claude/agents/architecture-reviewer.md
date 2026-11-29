@@ -19,10 +19,19 @@ Check, with evidence (file and line) for each finding:
 - Business rules in a use case, controller, mapper or adapter (anemic domain).
 - Aggregates referencing other aggregates by object; setters that bypass invariants.
 - Persistence documents or external DTOs leaking inward; domain classes annotated for Mongo/Jackson.
-- Blocking calls (`runBlocking`, `.block()`) in main code; `try/catch` in controllers; exception messages in responses.
+- Blocking calls (`runBlocking`, `.block()`) in main code; exception messages in responses.
+- Error handling per `.claude/rules/error-handling.md`: business failures thrown as anything other than
+  a subclass of the model's sealed exception; stdlib `runCatching` or `catch (Throwable/Exception)` in
+  suspend code; controller error handling other than `respondCatching`; a mapper `when` with `else` or
+  missing a subclass; more than one `@RestControllerAdvice`.
+- Domain patterns per `domain-patterns`: public value-object constructors or validation outside
+  `createOrElse`; enum plus nullable fields or boolean flags instead of a sealed type; ports with
+  functions no use case calls, wide ports that should be split by role, `findByX` families that
+  should be a criteria object.
 
 **Testing**
 - Any `mockito`/`mockk` import or dependency; interaction verification instead of outcome assertions.
+- Tests reaching into a Fake's internals instead of using its assertion functions; a Fake without them.
 - A new or changed port without a Fake and a contract test run against both Fake and real adapter.
 - Application tests that test one class in isolation instead of spanning use case, domain and fakes.
 - Missing cases: each business-rule rejection, idempotency, emitted events, failure paths.
