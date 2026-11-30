@@ -19,7 +19,7 @@ For each adapter:
   try/catch** that never throws domain exceptions: let every database exception bubble up.
 - **Outbound clients**: let failures bubble up by default; handle a specific remote outcome only when the
   use case needs it, and return it through the port's type, never as a domain exception (`outbound-client` skill).
-- **Driven (persistence, client)**: implement the port from `domain/port`. Keep documents and
+- **Driven (persistence, client)**: implement the port from the `domain` package. Keep documents and
   external DTOs private to the adapter with explicit mappers to and from domain types.
   Write the adapter's integration test against the real dependency, through the port:
   Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP.

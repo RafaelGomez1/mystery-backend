@@ -31,6 +31,27 @@ value class Email private constructor(val value: String) {
 // in a use case
 val email = Email.createOrElse(command.email) { InvalidEmail(command.email) }
 ```
+## Id value objects: keep them simple
+Every id value object follows the same minimal shape: parse or check the raw value once, and throw `onInvalid()` on
+failure. No trimming, lowercasing, normalizing or format round-trips. A UUID id wraps `UUID`:
+```kotlin
+@JvmInline
+value class CaseId private constructor(val value: UUID) {
+    companion object {
+        fun createOrElse(raw: String, onInvalid: () -> Throwable): CaseId =
+            try {
+                CaseId(UUID.fromString(raw))
+            } catch (_: IllegalArgumentException) {
+                throw onInvalid()
+            }
+
+        fun from(uuid: UUID): CaseId = CaseId(uuid)
+    }
+}
+```
+An opaque string id (a reference this context does not interpret) only rejects blank values:
+`if (raw.isBlank()) throw onInvalid() else StageId(raw)`.
+
 Use a `data class` instead of a value class when the object has more than one field; keep the
 private constructor and `createOrElse`.
 
@@ -53,6 +74,7 @@ fun solve(by: PlayerId, at: Instant): Case = when (status) {
 ## Immutable aggregate
 All state in the primary constructor, behaviors return copies, events are constructor state. No `var`, no body properties.
 ```kotlin
+@ConsistentCopyVisibility
 data class Case private constructor(
     val id: CaseId,
     val status: CaseStatus,
@@ -72,8 +94,9 @@ val solved = case.solve(by, clock.now())
 caseRepository.save(solved)
 publisher.publish(solved.events)
 ```
-A data class with a private constructor still exposes a public `copy`; keep invariants in the behaviors, not in the
-constructor, or use a regular class with an explicit private copy function if `copy` would let callers bypass a rule.
+A data class with a private constructor must carry `@ConsistentCopyVisibility` so the generated `copy` is private too
+(otherwise Kotlin warns now and fails to compile from language version 2.5). Callers then build instances only through
+the factories and get changed instances only through the behaviors.
 
 ## Minimal ports
 Before adding a function to a port, answer: which use case needs it today? Can existing functions

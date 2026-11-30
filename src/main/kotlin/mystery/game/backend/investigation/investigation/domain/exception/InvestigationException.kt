@@ -1,16 +1,22 @@
 package mystery.game.backend.investigation.investigation.domain.exception
 
 import mystery.game.backend.investigation.investigation.domain.InvestigationId
+import java.time.OffsetDateTime
 
 sealed class InvestigationException(message: String) : RuntimeException(message)
 
-class InvalidInvestigationId(raw: String) : InvestigationException("Invalid investigation id: $raw")
+class InvalidInvestigationId(investigationId: String) : InvestigationException("Invalid investigation id: $investigationId")
 
-class InvalidCaseId(raw: String) : InvestigationException("Invalid case id: $raw")
+class InvalidCaseId(caseId: String) : InvestigationException("Invalid case id: $caseId")
 
-class InvalidUserId(raw: String) : InvestigationException("Invalid user id: $raw")
+class InvalidUserId(userId: String) : InvestigationException("Invalid user id: $userId")
 
-class InvalidStageId(raw: String) : InvestigationException("Invalid stage id: $raw")
+class InvalidStageId(stageId: String) : InvestigationException("Invalid stage id: $stageId")
+
+class InvalidDisplayCode(displayCode: String) : InvestigationException("Invalid display code: $displayCode")
+
+class DisplayCodeGenerationExhausted(attempts: Int) :
+    InvestigationException("Could not generate a unique display code after $attempts attempts")
 
 class InvestigationNotFound(id: InvestigationId) : InvestigationException("Investigation not found: ${id.value}")
 
@@ -21,3 +27,6 @@ class InvestigationAlreadyCanceled(id: InvestigationId) :
 
 class InvestigationAlreadyFinished(id: InvestigationId) :
     InvestigationException("Investigation is already finished: ${id.value}")
+
+class TransitionDateBeforeCurrentStatus(id: InvestigationId, at: OffsetDateTime, current: OffsetDateTime) :
+    InvestigationException("Transition date $at is before the current state date $current of investigation ${id.value}")

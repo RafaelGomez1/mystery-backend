@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.infrastructure.persistence
 
 import mystery.game.backend.investigation.investigation.domain.CaseId
+import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationId
@@ -15,17 +16,13 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
-/**
- * Stored shape of an [Investigation]. Null fields are not written (Spring Data MongoDB skips null properties).
- *
- * `status` + `statusAt` are the source of truth for the status. `finishedAt` (only when FINISHED) and `canceledAt`
- * (only when CANCELED) exist so that someone reading the collection sees when it ended; `toDomain()` ignores them.
- */
 @Document(collection = "investigations")
 data class JpaInvestigation(
     @Id val id: String,
     @Indexed val caseId: String,
     @Indexed val userId: String,
+    @Indexed(unique = true) val displayCode: String,
+    @Indexed(unique = true, sparse = true) val activeKey: String?,
     val status: String,
     val statusAt: Instant,
     val startedAt: Instant,
@@ -39,7 +36,11 @@ data class JpaProgress(
     val hintsUsed: Int,
 )
 
-// Discriminator values of the stored status. Private: only this file knows how the status is stored.
+internal fun activeKeyOf(
+    userId: UserId,
+    caseId: CaseId,
+): String = "${userId.value}:${caseId.value}"
+
 private enum class StoredStatus { ONGOING, PAUSED, CANCELED, FINISHED }
 
 fun Investigation.toDocument(): JpaInvestigation {
@@ -69,6 +70,8 @@ fun Investigation.toDocument(): JpaInvestigation {
         id = id.value.toString(),
         caseId = caseId.value.toString(),
         userId = userId.value.toString(),
+        displayCode = displayCode.value,
+        activeKey = if (isActive()) activeKeyOf(userId, caseId) else null,
         status = stored.name,
         statusAt = statusAt,
         startedAt = startedAt.toInstant(),
@@ -87,6 +90,10 @@ fun JpaInvestigation.toDomain(): Investigation {
         id = InvestigationId.createOrElse(id) { IllegalStateException("Stored investigation has an invalid id: $id") },
         caseId = CaseId.createOrElse(caseId) { IllegalStateException("Stored investigation $id has an invalid caseId: $caseId") },
         userId = UserId.createOrElse(userId) { IllegalStateException("Stored investigation $id has an invalid userId: $userId") },
+        displayCode =
+            DisplayCode.createOrElse(displayCode) {
+                IllegalStateException("Stored investigation $id has an invalid displayCode: $displayCode")
+            },
         startedAt = startedAt.atOffset(ZoneOffset.UTC),
         status =
             when (storedStatus) {

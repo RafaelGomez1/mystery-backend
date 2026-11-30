@@ -8,13 +8,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import mystery.game.backend.TestcontainersConfiguration
-import mystery.game.backend.investigation.investigation.domain.port.FindInvestigationCriteria
-import mystery.game.backend.investigation.investigation.domain.port.InvestigationRepository
-import mystery.game.backend.investigation.investigation.domain.port.SearchInvestigationsCriteria
+import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
+import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.SearchInvestigationsCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationIdMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -50,8 +51,6 @@ class MongoInvestigationRepositoryTest(
     fun setUp() {
         runTest { jpaRepository.deleteAll() }
     }
-
-    // --- round trips through the port ---
 
     @Test
     fun `save then find round-trips an ongoing investigation`() = runTest {
@@ -131,8 +130,6 @@ class MongoInvestigationRepositoryTest(
         assertEquals(emptyList(), repository.search(SearchInvestigationsCriteria.ByUser(UserIdMother.random())))
     }
 
-    // --- raw document shape ---
-
     @Test
     fun `a finished investigation is stored with its start and finish dates`() = runTest {
         val investigation = InvestigationMother.finished(progress = progressWithHints(3))
@@ -185,8 +182,6 @@ class MongoInvestigationRepositoryTest(
         assertTrue(raw.containsKey("startedAt"))
     }
 
-    // --- corrupt data ---
-
     @Test
     fun `find fails with IllegalStateException when the stored status is unknown`() = runTest {
         val investigation = InvestigationMother.random()
@@ -213,11 +208,8 @@ class MongoInvestigationRepositoryTest(
         assertFailsWith<IllegalStateException> { repository.search(SearchInvestigationsCriteria.ByCase(caseId)) }
     }
 
-    // --- driver failures ---
-
     @Test
     fun `a driver failure surfaces unchanged and not as a domain exception`() = runTest {
-        // No mocking: provoke a real DuplicateKeyException with a temporary unique index on startedAt.
         val indexOps = template.indexOps(JpaInvestigation::class.java)
         val indexName = "test_unique_startedAt"
         indexOps.createIndex(Index().on("startedAt", Sort.Direction.ASC).unique().named(indexName)).awaitSingle()
@@ -233,7 +225,194 @@ class MongoInvestigationRepositoryTest(
         }
     }
 
-    // --- indexes ---
+    @Test
+    fun `find by display code returns the investigation with that code`() = runTest {
+        val displayCode = DisplayCodeMother.random()
+        val expected = InvestigationMother.finished(displayCode = displayCode)
+        repository.save(expected)
+        repository.save(InvestigationMother.ongoing())
+
+        assertEquals(expected, repository.find(FindInvestigationCriteria.ByDisplayCode(displayCode)))
+    }
+
+    @Test
+    fun `find by display code returns null for an unknown code`() = runTest {
+        repository.save(InvestigationMother.ongoing(displayCode = DisplayCodeMother.of("00000001")))
+
+        assertNull(repository.find(FindInvestigationCriteria.ByDisplayCode(DisplayCodeMother.of("00000002"))))
+    }
+
+    @Test
+    fun `find active by user and case returns an ongoing investigation`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        val expected = InvestigationMother.ongoing(userId = userId, caseId = caseId)
+        repository.save(expected)
+
+        assertEquals(expected, repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+    }
+
+    @Test
+    fun `find active by user and case returns a paused investigation`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        val expected = InvestigationMother.paused(userId = userId, caseId = caseId)
+        repository.save(expected)
+
+        assertEquals(expected, repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+    }
+
+    @Test
+    fun `find active by user and case ignores finished and canceled investigations`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        repository.save(InvestigationMother.finished(userId = userId, caseId = caseId))
+        repository.save(InvestigationMother.canceled(userId = userId, caseId = caseId))
+
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+    }
+
+    @Test
+    fun `find active by user and case ignores other users and other cases`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        repository.save(InvestigationMother.ongoing(userId = userId, caseId = CaseIdMother.random()))
+        repository.save(InvestigationMother.ongoing(userId = UserIdMother.random(), caseId = caseId))
+
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+    }
+
+    @Test
+    fun `replacing an active investigation by its canceled version removes the active key`() = runTest {
+        val id = InvestigationIdMother.random()
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        val displayCode = DisplayCodeMother.random()
+        repository.save(InvestigationMother.ongoing(id = id, userId = userId, caseId = caseId, displayCode = displayCode))
+        val canceled = InvestigationMother.canceled(id = id, userId = userId, caseId = caseId, displayCode = displayCode)
+
+        repository.save(canceled)
+
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+        assertFalse(rawDocument(canceled).containsKey("activeKey"))
+    }
+
+    @Test
+    fun `an active investigation is stored with its display code and active key`() = runTest {
+        val ongoing = InvestigationMother.ongoing()
+        val paused = InvestigationMother.paused()
+        repository.save(ongoing)
+        repository.save(paused)
+
+        listOf(ongoing, paused).forEach {
+            val raw = rawDocument(it)
+            assertEquals(it.displayCode.value, raw["displayCode"])
+            assertEquals("${it.userId.value}:${it.caseId.value}", raw["activeKey"])
+        }
+    }
+
+    @Test
+    fun `a finished or canceled investigation is stored with its display code and without an active key`() = runTest {
+        val finished = InvestigationMother.finished()
+        val canceled = InvestigationMother.canceled()
+        repository.save(finished)
+        repository.save(canceled)
+
+        listOf(finished, canceled).forEach {
+            val raw = rawDocument(it)
+            assertEquals(it.displayCode.value, raw["displayCode"])
+            assertFalse(raw.containsKey("activeKey"), "activeKey for ${it.status}")
+        }
+    }
+
+    @Test
+    fun `a second active investigation for the same user and case fails with a driver exception`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        awaitIndexOn("activeKey")
+        repository.save(InvestigationMother.ongoing(userId = userId, caseId = caseId))
+
+        assertFailsWith<DuplicateKeyException> {
+            repository.save(InvestigationMother.paused(userId = userId, caseId = caseId))
+        }
+    }
+
+    @Test
+    fun `finished and canceled investigations of the same user and case never block each other`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        awaitIndexOn("activeKey")
+        val inactive =
+            listOf(
+                InvestigationMother.finished(userId = userId, caseId = caseId),
+                InvestigationMother.canceled(userId = userId, caseId = caseId),
+                InvestigationMother.finished(userId = userId, caseId = caseId),
+            )
+        inactive.forEach { repository.save(it) }
+
+        assertEquals(inactive.toSet(), repository.search(SearchInvestigationsCriteria.ByUser(userId)).toSet())
+    }
+
+    @Test
+    fun `a new active investigation can be stored after the previous ones are finished or canceled`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        awaitIndexOn("activeKey")
+        repository.save(InvestigationMother.finished(userId = userId, caseId = caseId))
+        repository.save(InvestigationMother.canceled(userId = userId, caseId = caseId))
+        val active = InvestigationMother.ongoing(userId = userId, caseId = caseId)
+
+        repository.save(active)
+
+        assertEquals(active, repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+    }
+
+    @Test
+    fun `the same user can have active investigations of different cases and different users of the same case`() = runTest {
+        val userId = UserIdMother.random()
+        val caseId = CaseIdMother.random()
+        awaitIndexOn("activeKey")
+        val investigations =
+            listOf(
+                InvestigationMother.ongoing(userId = userId, caseId = caseId),
+                InvestigationMother.ongoing(userId = userId, caseId = CaseIdMother.random()),
+                InvestigationMother.ongoing(userId = UserIdMother.random(), caseId = caseId),
+            )
+
+        investigations.forEach { repository.save(it) }
+
+        assertEquals(3, jpaRepository.count())
+    }
+
+    @Test
+    fun `two investigations with the same display code fail with a driver exception`() = runTest {
+        val displayCode = DisplayCodeMother.random()
+        awaitIndexOn("displayCode")
+        repository.save(InvestigationMother.finished(displayCode = displayCode))
+
+        assertFailsWith<DuplicateKeyException> {
+            repository.save(InvestigationMother.finished(displayCode = displayCode))
+        }
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when the stored display code is invalid`() = runTest {
+        val investigation = InvestigationMother.random()
+        jpaRepository.save(investigation.toDocument().copy(displayCode = "abc"))
+
+        assertFailsWith<IllegalStateException> { repository.find(FindInvestigationCriteria.ById(investigation.id)) }
+    }
+
+    @Test
+    fun `displayCode is indexed as unique and activeKey as unique and sparse`() = runTest {
+        val displayCodeIndex = awaitIndexOn("displayCode")
+        val activeKeyIndex = awaitIndexOn("activeKey")
+
+        assertTrue(displayCodeIndex.isUnique)
+        assertFalse(displayCodeIndex.isSparse)
+        assertTrue(activeKeyIndex.isUnique)
+        assertTrue(activeKeyIndex.isSparse)
+    }
 
     @Test
     fun `caseId and userId are indexed without a unique constraint`() = runTest {
@@ -243,8 +422,6 @@ class MongoInvestigationRepositoryTest(
         assertFalse(caseIdIndex.isUnique)
         assertFalse(userIdIndex.isUnique)
     }
-
-    // --- helpers ---
 
     private suspend fun assertRoundTrip(investigation: Investigation) {
         repository.save(investigation)

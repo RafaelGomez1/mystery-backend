@@ -13,7 +13,7 @@ All in `<context>/<module>/infrastructure/persistence/`. The application layer s
 | --- | --- | --- |
 | Document + conversions | `Jpa<Aggregate>` (one file) | the stored shape (`@Document`) and the extension functions `toDocument()` / `toDomain()` |
 | Spring Data repository | `Jpa<Aggregate>Repository` | interface extending `CoroutineCrudRepository` |
-| Adapter | `Mongo<Aggregate>Repository` | implements the port from `domain/port`, delegating to the Spring Data interface |
+| Adapter | `Mongo<Aggregate>Repository` | implements the port from the `domain` package, delegating to the Spring Data interface |
 
 There is **no mapper class**: conversions are extension functions in the document's file.
 

@@ -11,13 +11,13 @@ Error handling is in `.claude/rules/error-handling.md`.
 ## Dependency direction
 
 `infrastructure -> application -> domain`. Never the reverse. Adapters implement ports that
-live in `domain/port`; the domain and application layers never name an adapter.
+live directly in the `domain` package; the domain and application layers never name an adapter.
 
 ## Domain layer (`<context>/<module>/domain`)
 
 - Pure Kotlin. No framework imports, no I/O, no `Clock.now()`/`UUID.randomUUID()` calls: time and ids arrive as
   parameters (provided by application through ports). No `suspend` anywhere **except in the port interfaces**
-  (`domain/port`), whose functions are `suspend` because their adapters do I/O.
+  (ports, in the `domain` package), whose functions are `suspend` because their adapters do I/O.
 - **Value objects** for every id and domain concept (never raw `String`/`UUID`/`Int` in
   signatures). Constructors are private. The only way in is a `createOrElse(raw, onInvalid)`
   factory in the companion: it validates and, on failure, **throws the exception returned by the
@@ -39,7 +39,7 @@ live in `domain/port`; the domain and application layers never name an adapter.
 - **Domain services** only for rules that do not belong to a single aggregate. Stateless, pure.
 - **Exceptions**: one sealed `<Model>Exception` per model, thrown for every business failure.
   See `error-handling.md`.
-- **Ports always live in the domain layer**, in `<context>/<module>/domain/port`, never in `application`. **Driven ports** are interfaces in `domain/port`, expressed in domain language
+- **Ports always live in the domain layer**, directly in `<context>/<module>/domain` (no `port` sub-package), never in `application`. **Driven ports** are interfaces in the `domain` package, expressed in domain language
   (`UserRepository.save(user)`, not `insertDocument`). Include infrastructure concerns that must be
   deterministic in tests: `Clock`, `IdGenerator`, `DomainEventPublisher`.
 - **Keep ports minimal.** A port function must pass all of these tests:
@@ -147,9 +147,9 @@ class UserDependencies {
 
 - Anemic domain: aggregates are bags of getters/setters and the use case holds the rules.
 - Framework annotation or type in `domain` or `application`.
-- A port interface placed in `application` (ports always go in `domain/port`).
+- A port interface placed in `application` (ports always go in the `domain` package).
 - A use case, command or handler placed outside its own `application/<use-case>/` package.
-- A port named after its technology (`MongoUserRepository` in `domain/port`).
+- A port named after its technology (`MongoUserRepository` in `domain`).
 - A port function no use case calls.
 - A repository port method named anything but `save`/`find`/`search`/`delete`; `save` returning a value or taking loose
   value objects/primitives instead of the aggregate; `find`/`search`/`delete` without their own sealed criteria, or sharing one criteria type.

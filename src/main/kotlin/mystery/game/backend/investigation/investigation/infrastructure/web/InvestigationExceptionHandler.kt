@@ -1,0 +1,73 @@
+package mystery.game.backend.investigation.investigation.infrastructure.web
+
+import mystery.game.backend.infrastructure.contract.InvestigationErrorCode
+import mystery.game.backend.infrastructure.contract.InvestigationErrorResponse
+import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationPaused
+import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
+import mystery.game.backend.shared.clock.Clock
+import org.slf4j.LoggerFactory
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+@RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
+class InvestigationExceptionHandler(
+    private val clock: Clock,
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @ExceptionHandler(InvestigationException::class)
+    fun handle(e: InvestigationException): ResponseEntity<InvestigationErrorResponse> {
+        log.warn("Investigation operation failed: {}", e.message)
+        return when (e) {
+            is InvalidInvestigationId ->
+                respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_INVESTIGATION_ID, "Invalid investigation id")
+            is InvalidCaseId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_CASE_ID, "Invalid case id")
+            is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_USER_ID, "Invalid user id")
+            is InvalidStageId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_STAGE_ID, "Invalid stage id")
+            is InvalidDisplayCode ->
+                respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_DISPLAY_CODE, "Invalid display code")
+            is DisplayCodeGenerationExhausted ->
+                respond(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    InvestigationErrorCode.DISPLAY_CODE_GENERATION_EXHAUSTED,
+                    "Could not generate a display code, retry later",
+                )
+            is InvestigationNotFound ->
+                respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.INVESTIGATION_NOT_FOUND, "Investigation not found")
+            is InvestigationPaused ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_PAUSED, "Investigation is paused")
+            is InvestigationAlreadyCanceled ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_CANCELED, "Investigation is already canceled")
+            is InvestigationAlreadyFinished ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_FINISHED, "Investigation is already finished")
+            is TransitionDateBeforeCurrentStatus ->
+                respond(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    InvestigationErrorCode.TRANSITION_DATE_BEFORE_CURRENT_STATUS,
+                    "Transition date is before the current status date",
+                )
+        }
+    }
+
+    private fun respond(
+        status: HttpStatus,
+        code: InvestigationErrorCode,
+        error: String,
+    ): ResponseEntity<InvestigationErrorResponse> =
+        ResponseEntity.status(status).body(InvestigationErrorResponse(clock.now(), code, error))
+}

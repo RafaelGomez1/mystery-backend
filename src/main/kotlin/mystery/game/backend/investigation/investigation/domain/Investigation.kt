@@ -7,99 +7,92 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationPaused
+import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.id.UserId
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-/**
- * One user's attempt at solving a case: where they are, how many hints they used and when it started and ended.
- *
- * Transitions: repeating the current one is a no-op (no new date, no event); Finished and Canceled are terminal;
- * progress only moves while Ongoing. All dates are normalized to UTC and truncated to milliseconds.
- */
-class Investigation private constructor(
+@ConsistentCopyVisibility
+data class Investigation private constructor(
     val id: InvestigationId,
     val caseId: CaseId,
     val userId: UserId,
+    val displayCode: DisplayCode,
     val startedAt: OffsetDateTime,
-    status: InvestigationStatus,
-    progress: Progress,
+    val status: InvestigationStatus,
+    val progress: Progress,
 ) {
-    var status: InvestigationStatus = status
-        private set
-
-    var progress: Progress = progress
-        private set
-
-    fun pause(at: OffsetDateTime) {
-        val now = at.utc()
+    fun isActive(): Boolean =
         when (status) {
+            is Ongoing, is Paused -> true
+            is Canceled, is Finished -> false
+        }
+
+    fun pause(at: OffsetDateTime): Investigation {
+        val now = at.utc()
+        return when (status) {
             is Ongoing -> {
                 checkNotBeforeCurrentStatus(now)
-                status = Paused(now)
+                copy(status = Paused(now))
             }
-            is Paused -> Unit
+            is Paused -> this
             is Canceled -> throw InvestigationAlreadyCanceled(id)
             is Finished -> throw InvestigationAlreadyFinished(id)
         }
     }
 
-    fun resume(at: OffsetDateTime) {
+    fun resume(at: OffsetDateTime): Investigation {
         val now = at.utc()
-        when (status) {
-            is Ongoing -> Unit
+        return when (status) {
+            is Ongoing -> this
             is Paused -> {
                 checkNotBeforeCurrentStatus(now)
-                status = Ongoing(now)
+                copy(status = Ongoing(now))
             }
             is Canceled -> throw InvestigationAlreadyCanceled(id)
             is Finished -> throw InvestigationAlreadyFinished(id)
         }
     }
 
-    fun cancel(at: OffsetDateTime) {
+    fun cancel(at: OffsetDateTime): Investigation {
         val now = at.utc()
-        when (status) {
+        return when (status) {
             is Ongoing, is Paused -> {
                 checkNotBeforeCurrentStatus(now)
-                status = Canceled(now)
+                copy(status = Canceled(now))
             }
-            is Canceled -> Unit
+            is Canceled -> this
             is Finished -> throw InvestigationAlreadyFinished(id)
         }
     }
 
-    fun finish(at: OffsetDateTime) {
+    fun finish(at: OffsetDateTime): Investigation {
         val now = at.utc()
-        when (status) {
+        return when (status) {
             is Ongoing -> {
                 checkNotBeforeCurrentStatus(now)
-                status = Finished(now)
+                copy(status = Finished(now))
             }
             is Paused -> throw InvestigationPaused(id)
             is Canceled -> throw InvestigationAlreadyCanceled(id)
-            is Finished -> Unit
+            is Finished -> this
         }
     }
 
     fun advanceTo(
         stage: StageId,
         at: OffsetDateTime,
-    ) {
-        val now = at.utc()
+    ): Investigation {
         requireOngoing()
-        checkNotBeforeCurrentStatus(now)
-        val from = progress.currentStage
-        if (from == stage) return
-        progress = progress.copy(currentStage = stage)
+        checkNotBeforeCurrentStatus(at.utc())
+        return if (progress.currentStage == stage) this else copy(progress = progress.copy(currentStage = stage))
     }
 
-    fun useHint(at: OffsetDateTime) {
-        val now = at.utc()
+    fun useHint(at: OffsetDateTime): Investigation {
         requireOngoing()
-        checkNotBeforeCurrentStatus(now)
-        progress = progress.copy(hintsUsed = progress.hintsUsed.next())
+        checkNotBeforeCurrentStatus(at.utc())
+        return copy(progress = progress.copy(hintsUsed = progress.hintsUsed.next()))
     }
 
     private fun requireOngoing() {
@@ -111,75 +104,55 @@ class Investigation private constructor(
         }
     }
 
-    // A date earlier than the current state means a wrong clock: a programming error, not a business failure.
     private fun checkNotBeforeCurrentStatus(at: OffsetDateTime) {
-        val current =
-            when (val s = status) {
-                is Ongoing -> s.since
-                is Paused -> s.at
-                is Canceled -> s.at
-                is Finished -> s.at
-            }
-        check(!at.isBefore(current)) { "Transition date $at is before the current state date $current" }
+        val current = status.date()
+        if (at.isBefore(current)) throw TransitionDateBeforeCurrentStatus(id, at, current)
     }
-
-    override fun equals(other: Any?): Boolean =
-        other is Investigation &&
-            id == other.id &&
-            caseId == other.caseId &&
-            userId == other.userId &&
-            startedAt == other.startedAt &&
-            status == other.status &&
-            progress == other.progress
-
-    override fun hashCode(): Int = id.hashCode()
-
-    override fun toString(): String =
-        "Investigation(id=${id.value}, caseId=${caseId.value}, userId=${userId.value}, startedAt=$startedAt, " +
-            "status=$status, progress=$progress)"
 
     companion object {
         fun start(
             id: InvestigationId,
             caseId: CaseId,
             userId: UserId,
-            initialStage: StageId,
+            displayCode: DisplayCode,
             at: OffsetDateTime,
         ): Investigation {
             val now = at.utc()
-            return Investigation(id, caseId, userId, now, Ongoing(now), Progress(initialStage, HintCount.zero()))
+            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(StageId.first(), HintCount.zero()))
         }
 
-        /** Rebuilds a stored investigation. */
         fun restore(
             id: InvestigationId,
             caseId: CaseId,
             userId: UserId,
+            displayCode: DisplayCode,
             startedAt: OffsetDateTime,
             status: InvestigationStatus,
             progress: Progress,
         ): Investigation {
-            val normalized =
-                when (status) {
-                    is Ongoing -> Ongoing(status.since.utc())
-                    is Paused -> Paused(status.at.utc())
-                    is Canceled -> Canceled(status.at.utc())
-                    is Finished -> Finished(status.at.utc())
-                }
+            val normalized = status.withDate(status.date().utc())
             val start = startedAt.utc()
-            val statusDate =
-                when (normalized) {
-                    is Ongoing -> normalized.since
-                    is Paused -> normalized.at
-                    is Canceled -> normalized.at
-                    is Finished -> normalized.at
-                }
-            check(!statusDate.isBefore(start)) { "Stored status date $statusDate is before startedAt $start" }
-            return Investigation(id, caseId, userId, start, normalized, progress)
+            check(!normalized.date().isBefore(start)) { "Stored status date ${normalized.date()} is before startedAt $start" }
+            return Investigation(id, caseId, userId, displayCode, start, normalized, progress)
         }
 
-        // UTC and whole milliseconds: the precision MongoDB stores, so a saved and reloaded aggregate is equal.
         private fun OffsetDateTime.utc(): OffsetDateTime =
             withOffsetSameInstant(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS)
+
+        private fun InvestigationStatus.date(): OffsetDateTime =
+            when (this) {
+                is Ongoing -> since
+                is Paused -> at
+                is Canceled -> at
+                is Finished -> at
+            }
+
+        private fun InvestigationStatus.withDate(date: OffsetDateTime): InvestigationStatus =
+            when (this) {
+                is Ongoing -> copy(since = date)
+                is Paused -> copy(at = date)
+                is Canceled -> copy(at = date)
+                is Finished -> copy(at = date)
+            }
     }
 }

@@ -7,7 +7,9 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationPaused
+import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationIdMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -19,9 +21,10 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-// Pure domain test: the aggregate state machine is intricate and no handler exists yet.
 class InvestigationTest {
     private val startedAt = OffsetDateTime.parse("2026-01-01T10:00:00Z")
     private val stateDate = OffsetDateTime.parse("2026-01-01T11:00:00Z")
@@ -38,33 +41,31 @@ class InvestigationTest {
 
     private fun finished() = InvestigationMother.finished(startedAt = startedAt, at = stateDate, progress = progress)
 
-    // ---- start ----
-
     @Test
-    fun `starting an investigation is ongoing since the start date with the initial stage and no hints`() {
+    fun `starting an investigation is ongoing since the start date at the first stage with no hints`() {
         val id = InvestigationIdMother.random()
         val caseId = CaseIdMother.random()
         val userId = UserIdMother.random()
+        val displayCode = DisplayCodeMother.random()
 
-        val investigation = Investigation.start(id, caseId, userId, stage, startedAt)
+        val investigation = Investigation.start(id, caseId, userId, displayCode, startedAt)
 
         assertEquals(id, investigation.id)
         assertEquals(caseId, investigation.caseId)
         assertEquals(userId, investigation.userId)
+        assertEquals(displayCode, investigation.displayCode)
         assertEquals(startedAt, investigation.startedAt)
         assertEquals(Ongoing(startedAt), investigation.status)
-        assertEquals(Progress(stage, HintCountMother.of(0)), investigation.progress)
+        assertEquals(Progress(StageId.first(), HintCountMother.of(0)), investigation.progress)
     }
 
     @Test
     fun `starting with a non UTC date normalizes startedAt, and the status to UTC`() {
         val local = OffsetDateTime.parse("2026-01-01T12:00:00+02:00")
         val utc = OffsetDateTime.parse("2026-01-01T10:00:00Z")
-        val id = InvestigationIdMother.random()
-        val caseId = CaseIdMother.random()
-        val userId = UserIdMother.random()
 
-        val investigation = Investigation.start(id, caseId, userId, stage, local)
+        val investigation =
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), local)
 
         assertEquals(ZoneOffset.UTC, investigation.startedAt.offset)
         assertEquals(utc, investigation.startedAt)
@@ -78,6 +79,7 @@ class InvestigationTest {
                 InvestigationIdMother.random(),
                 CaseIdMother.random(),
                 UserIdMother.random(),
+                DisplayCodeMother.random(),
                 OffsetDateTime.parse("2026-01-01T12:00:00+02:00"),
                 Ongoing(startedAt),
                 progress,
@@ -87,71 +89,76 @@ class InvestigationTest {
         assertEquals(ZoneOffset.UTC, investigation.startedAt.offset)
     }
 
-    // ---- Ongoing ----
-
     @Test
-    fun `pausing an ongoing investigation pauses it at that date`() {
+    fun `pausing an ongoing investigation returns a paused one at that date and leaves the original ongoing`() {
         val investigation = ongoing()
 
-        investigation.pause(transitionDate)
+        val paused = investigation.pause(transitionDate)
 
-        assertEquals(Paused(transitionDate), investigation.status)
+        assertEquals(Paused(transitionDate), paused.status)
+        assertEquals(Ongoing(stateDate), investigation.status)
     }
 
     @Test
     fun `resuming an ongoing investigation is a no-op that keeps the original date`() {
         val investigation = ongoing()
 
-        investigation.resume(transitionDate)
+        val resumed = investigation.resume(transitionDate)
 
+        assertEquals(investigation, resumed)
+        assertSame(investigation, resumed)
+        assertEquals(Ongoing(stateDate), resumed.status)
+    }
+
+    @Test
+    fun `canceling an ongoing investigation returns a canceled one and leaves the original ongoing`() {
+        val investigation = ongoing()
+
+        val canceled = investigation.cancel(transitionDate)
+
+        assertEquals(Canceled(transitionDate), canceled.status)
         assertEquals(Ongoing(stateDate), investigation.status)
     }
 
     @Test
-    fun `canceling an ongoing investigation cancels it`() {
+    fun `finishing an ongoing investigation returns a finished one and leaves the original ongoing`() {
         val investigation = ongoing()
 
-        investigation.cancel(transitionDate)
+        val finished = investigation.finish(transitionDate)
 
-        assertEquals(Canceled(transitionDate), investigation.status)
+        assertEquals(Finished(transitionDate), finished.status)
+        assertEquals(Ongoing(stateDate), investigation.status)
     }
-
-    @Test
-    fun `finishing an ongoing investigation finishes it`() {
-        val investigation = ongoing()
-
-        investigation.finish(transitionDate)
-
-        assertEquals(Finished(transitionDate), investigation.status)
-    }
-
-    // ---- Paused ----
 
     @Test
     fun `pausing a paused investigation is a no-op that keeps the original date`() {
         val investigation = paused()
 
-        investigation.pause(transitionDate)
+        val pausedAgain = investigation.pause(transitionDate)
 
+        assertEquals(investigation, pausedAgain)
+        assertSame(investigation, pausedAgain)
+        assertEquals(Paused(stateDate), pausedAgain.status)
+    }
+
+    @Test
+    fun `resuming a paused investigation returns an ongoing one since that date and leaves the original paused`() {
+        val investigation = paused()
+
+        val resumed = investigation.resume(transitionDate)
+
+        assertEquals(Ongoing(transitionDate), resumed.status)
         assertEquals(Paused(stateDate), investigation.status)
     }
 
     @Test
-    fun `resuming a paused investigation makes it ongoing since that date`() {
+    fun `canceling a paused investigation returns a canceled one and leaves the original paused`() {
         val investigation = paused()
 
-        investigation.resume(transitionDate)
+        val canceled = investigation.cancel(transitionDate)
 
-        assertEquals(Ongoing(transitionDate), investigation.status)
-    }
-
-    @Test
-    fun `canceling a paused investigation cancels it`() {
-        val investigation = paused()
-
-        investigation.cancel(transitionDate)
-
-        assertEquals(Canceled(transitionDate), investigation.status)
+        assertEquals(Canceled(transitionDate), canceled.status)
+        assertEquals(Paused(stateDate), investigation.status)
     }
 
     @Test
@@ -162,8 +169,6 @@ class InvestigationTest {
 
         assertEquals(Paused(stateDate), investigation.status)
     }
-
-    // ---- Canceled ----
 
     @Test
     fun `pausing a canceled investigation is rejected as already canceled`() {
@@ -187,9 +192,11 @@ class InvestigationTest {
     fun `canceling a canceled investigation is a no-op that keeps the original date`() {
         val investigation = canceled()
 
-        investigation.cancel(transitionDate)
+        val canceledAgain = investigation.cancel(transitionDate)
 
-        assertEquals(Canceled(stateDate), investigation.status)
+        assertEquals(investigation, canceledAgain)
+        assertSame(investigation, canceledAgain)
+        assertEquals(Canceled(stateDate), canceledAgain.status)
     }
 
     @Test
@@ -200,8 +207,6 @@ class InvestigationTest {
 
         assertEquals(Canceled(stateDate), investigation.status)
     }
-
-    // ---- Finished ----
 
     @Test
     fun `pausing a finished investigation is rejected as already finished`() {
@@ -234,35 +239,34 @@ class InvestigationTest {
     fun `finishing a finished investigation is a no-op that keeps the original date`() {
         val investigation = finished()
 
-        investigation.finish(transitionDate)
+        val finishedAgain = investigation.finish(transitionDate)
 
-        assertEquals(Finished(stateDate), investigation.status)
+        assertEquals(investigation, finishedAgain)
+        assertSame(investigation, finishedAgain)
+        assertEquals(Finished(stateDate), finishedAgain.status)
     }
-
-    // ---- startedAt survives transitions ----
 
     @Test
     fun `startedAt is unchanged after pause, resume and finish`() {
-        val investigation = Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), stage, startedAt)
+        val investigation =
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), startedAt)
 
-        investigation.pause(stateDate)
-        assertEquals(startedAt, investigation.startedAt)
-        investigation.resume(transitionDate)
-        assertEquals(startedAt, investigation.startedAt)
-        investigation.finish(transitionDate.plusHours(1))
-        assertEquals(startedAt, investigation.startedAt)
+        val paused = investigation.pause(stateDate)
+        assertEquals(startedAt, paused.startedAt)
+        val resumed = paused.resume(transitionDate)
+        assertEquals(startedAt, resumed.startedAt)
+        val finished = resumed.finish(transitionDate.plusHours(1))
+        assertEquals(startedAt, finished.startedAt)
     }
-
-    // ---- dates ----
 
     @Test
     fun `transition dates are normalized to UTC`() {
         val investigation = ongoing()
-        val local = OffsetDateTime.parse("2026-01-01T14:00:00+02:00") // 12:00Z
+        val local = OffsetDateTime.parse("2026-01-01T14:00:00+02:00")
 
-        investigation.pause(local)
+        val paused = investigation.pause(local)
 
-        val status = investigation.status
+        val status = paused.status
         assertTrue(status is Paused)
         assertEquals(ZoneOffset.UTC, status.at.offset)
         assertEquals(transitionDate, status.at)
@@ -272,9 +276,9 @@ class InvestigationTest {
     fun `a transition date equal to the current state date is accepted`() {
         val investigation = ongoing()
 
-        investigation.pause(stateDate)
+        val paused = investigation.pause(stateDate)
 
-        assertEquals(Paused(stateDate), investigation.status)
+        assertEquals(Paused(stateDate), paused.status)
     }
 
     @Test
@@ -282,61 +286,61 @@ class InvestigationTest {
         val beforeState = stateDate.minusSeconds(1)
 
         val ongoingForPause = ongoing()
-        assertFailsWith<IllegalStateException> { ongoingForPause.pause(beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForPause.pause(beforeState) }
         assertEquals(Ongoing(stateDate), ongoingForPause.status)
 
         val ongoingForCancel = ongoing()
-        assertFailsWith<IllegalStateException> { ongoingForCancel.cancel(beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForCancel.cancel(beforeState) }
         assertEquals(Ongoing(stateDate), ongoingForCancel.status)
 
         val ongoingForFinish = ongoing()
-        assertFailsWith<IllegalStateException> { ongoingForFinish.finish(beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForFinish.finish(beforeState) }
         assertEquals(Ongoing(stateDate), ongoingForFinish.status)
 
         val pausedForResume = paused()
-        assertFailsWith<IllegalStateException> { pausedForResume.resume(beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { pausedForResume.resume(beforeState) }
         assertEquals(Paused(stateDate), pausedForResume.status)
 
         val pausedForCancel = paused()
-        assertFailsWith<IllegalStateException> { pausedForCancel.cancel(beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { pausedForCancel.cancel(beforeState) }
         assertEquals(Paused(stateDate), pausedForCancel.status)
 
         val ongoingForAdvance = ongoing()
-        assertFailsWith<IllegalStateException> { ongoingForAdvance.advanceTo(otherStage, beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForAdvance.advanceTo(otherStage, beforeState) }
         assertEquals(progress, ongoingForAdvance.progress)
 
         val ongoingForHint = ongoing()
-        assertFailsWith<IllegalStateException> { ongoingForHint.useHint(beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForHint.useHint(beforeState) }
         assertEquals(progress, ongoingForHint.progress)
     }
 
-    // ---- advanceTo ----
-
     @Test
-    fun `advancing an ongoing investigation moves the stage, keeps the hint count`() {
+    fun `advancing an ongoing investigation moves the stage, keeps the hint count and leaves the original untouched`() {
         val investigation = ongoing()
 
-        investigation.advanceTo(otherStage, transitionDate)
+        val advanced = investigation.advanceTo(otherStage, transitionDate)
 
-        assertEquals(Progress(otherStage, progress.hintsUsed), investigation.progress)
+        assertEquals(Progress(otherStage, progress.hintsUsed), advanced.progress)
+        assertEquals(progress, investigation.progress)
     }
 
     @Test
     fun `advancing to the current stage is a no-op`() {
         val investigation = ongoing()
 
-        investigation.advanceTo(stage, transitionDate)
+        val advanced = investigation.advanceTo(stage, transitionDate)
 
-        assertEquals(progress, investigation.progress)
+        assertEquals(investigation, advanced)
+        assertSame(investigation, advanced)
     }
 
     @Test
     fun `advancing keeps the ongoing status date`() {
         val investigation = ongoing()
 
-        investigation.advanceTo(otherStage, transitionDate)
+        val advanced = investigation.advanceTo(otherStage, transitionDate)
 
-        assertEquals(Ongoing(stateDate), investigation.status)
+        assertEquals(Ongoing(stateDate), advanced.status)
     }
 
     @Test
@@ -371,25 +375,23 @@ class InvestigationTest {
         assertFailsWith<InvestigationPaused> { paused().advanceTo(stage, transitionDate) }
     }
 
-    // ---- useHint ----
-
     @Test
-    fun `using a hint on an ongoing investigation adds one, keeps the stage`() {
+    fun `using a hint on an ongoing investigation adds one, keeps the stage and leaves the original untouched`() {
         val investigation = ongoing()
 
-        investigation.useHint(transitionDate)
+        val hinted = investigation.useHint(transitionDate)
 
-        assertEquals(Progress(stage, HintCountMother.of(3)), investigation.progress)
+        assertEquals(Progress(stage, HintCountMother.of(3)), hinted.progress)
+        assertEquals(progress, investigation.progress)
     }
 
     @Test
     fun `using hints repeatedly counts each one`() {
         val investigation = ongoing()
 
-        investigation.useHint(transitionDate)
-        investigation.useHint(transitionDate)
+        val hinted = investigation.useHint(transitionDate).useHint(transitionDate)
 
-        assertEquals(HintCountMother.of(4), investigation.progress.hintsUsed)
+        assertEquals(HintCountMother.of(4), hinted.progress.hintsUsed)
     }
 
     @Test
@@ -417,5 +419,40 @@ class InvestigationTest {
         assertFailsWith<InvestigationAlreadyFinished> { investigation.useHint(transitionDate) }
 
         assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `a behavior never mutates its receiver`() {
+        val investigation = ongoing()
+        val copyBefore =
+            Investigation.restore(
+                investigation.id,
+                investigation.caseId,
+                investigation.userId,
+                investigation.displayCode,
+                investigation.startedAt,
+                investigation.status,
+                investigation.progress,
+            )
+
+        investigation.pause(transitionDate)
+        investigation.cancel(transitionDate)
+        investigation.finish(transitionDate)
+        investigation.advanceTo(otherStage, transitionDate)
+        investigation.useHint(transitionDate)
+
+        assertEquals(copyBefore, investigation)
+    }
+
+    @Test
+    fun `ongoing and paused investigations are active`() {
+        assertTrue(ongoing().isActive())
+        assertTrue(paused().isActive())
+    }
+
+    @Test
+    fun `canceled and finished investigations are not active`() {
+        assertFalse(canceled().isActive())
+        assertFalse(finished().isActive())
     }
 }

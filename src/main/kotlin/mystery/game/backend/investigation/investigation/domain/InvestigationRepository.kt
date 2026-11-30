@@ -1,8 +1,5 @@
-package mystery.game.backend.investigation.investigation.domain.port
+package mystery.game.backend.investigation.investigation.domain
 
-import mystery.game.backend.investigation.investigation.domain.CaseId
-import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.shared.id.UserId
 
 interface InvestigationRepository {
@@ -15,6 +12,10 @@ interface InvestigationRepository {
 
 sealed interface FindInvestigationCriteria {
     data class ById(val id: InvestigationId) : FindInvestigationCriteria
+
+    data class ByDisplayCode(val displayCode: DisplayCode) : FindInvestigationCriteria
+
+    data class ActiveByUserAndCase(val userId: UserId, val caseId: CaseId) : FindInvestigationCriteria
 }
 
 sealed interface SearchInvestigationsCriteria {

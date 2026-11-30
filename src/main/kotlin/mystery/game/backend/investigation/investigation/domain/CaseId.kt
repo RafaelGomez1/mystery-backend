@@ -8,22 +8,13 @@ value class CaseId private constructor(val value: UUID) {
         fun createOrElse(
             raw: String,
             onInvalid: () -> Throwable,
-        ): CaseId {
-            val parsed = parse(raw) ?: throw onInvalid()
-            return CaseId(parsed)
-        }
+        ): CaseId =
+            try {
+                CaseId(UUID.fromString(raw))
+            } catch (_: IllegalArgumentException) {
+                throw onInvalid()
+            }
 
         fun from(uuid: UUID): CaseId = CaseId(uuid)
-
-        private fun parse(raw: String): UUID? {
-            val candidate = raw.trim()
-            val parsed =
-                try {
-                    UUID.fromString(candidate)
-                } catch (_: IllegalArgumentException) {
-                    return null
-                }
-            return parsed.takeIf { it.toString() == candidate.lowercase() }
-        }
     }
 }

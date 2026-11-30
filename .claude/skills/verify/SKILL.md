@@ -17,14 +17,14 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
 - Under `infrastructure/persistence`: any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
   domain sealed hierarchy (adapters let failures bubble up), and any `*Mapper` class (conversions are extension functions).
-- Repository ports: in `*Repository.kt` interfaces under `domain/port`, any `fun` whose name is not `save`, `find`,
+- Repository ports: in `*Repository.kt` interfaces under `*/domain/*`, any `fun` whose name is not `save`, `find`,
   `search` or `delete` (for example `findById`, `findAll`, `update`); any `save` that does not take a single aggregate.
 - Beans: `@Component`, `@Service`, `@Repository` in `src/main/kotlin` outside controllers (`@RestController`), `@RestControllerAdvice`
   classes and `@Configuration`/`@ConfigurationProperties` classes (a hit on a use case, mapper, domain service or adapter is a finding);
   `@Bean` outside `*Dependencies.kt`; a `@Configuration` in `infrastructure/config` not named `<Module>Dependencies`.
 - Controllers (`*Controller.kt`) constructor parameters whose type is not a `*CommandHandler` / `*QueryHandler`; a `*Mapper` injected
   rather than created as `private val`.
-- Handlers (`*CommandHandler.kt`, `*QueryHandler.kt`): constructor parameters that are not ports (`domain/port`), and a missing
+- Handlers (`*CommandHandler.kt`, `*QueryHandler.kt`): constructor parameters that are not ports (interfaces in `domain`), and a missing
   `private val` use case; use-case classes under `application/<use-case>/` receiving raw `String` parameters from a command.
 - Object mothers: every value object (class with `createOrElse`) and aggregate in `domain` must have a `<Type>Mother` under `src/test`;
   list the ones missing. Tests under `src` creating domain objects through `createOrElse`/`create(`/`restore(` instead of a mother.

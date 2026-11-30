@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.mother
 
 import mystery.game.backend.investigation.investigation.domain.CaseId
+import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
@@ -16,68 +17,67 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
-/**
- * Never pass a wide range to Faker's `nextLong(LongRange)`: in 2.0.0-rc.13 it iterates every element (`minOrNull`/`maxOrNull`
- * over the range) and hangs, so use `nextLong(from, until)`.
- *
- * Dates are UTC and truncated to milliseconds (MongoDB precision), and a status date is never before `startedAt`.
- * [ClockMother][mystery.game.backend.shared.mother.ClockMother] truncates to micros, so it is not used here.
- */
+// Never pass a wide range to Faker's `nextLong(LongRange)`: in 2.0.0-rc.13 it iterates every element
+// (`minOrNull`/`maxOrNull` over the range) and hangs, so use `nextLong(from, until)`.
+// Dates are truncated to milliseconds (MongoDB precision); ClockMother truncates to micros, so it is not used here.
 object InvestigationMother {
-    private const val FROM_EPOCH_MILLIS = 1_577_836_800_000L // 2020-01-01T00:00:00Z
-    private const val TO_EPOCH_MILLIS = 1_893_456_000_000L // 2030-01-01T00:00:00Z
+    private const val FROM_EPOCH_MILLIS = 1_577_836_800_000L
+    private const val TO_EPOCH_MILLIS = 1_893_456_000_000L
     private const val MAX_GAP_MILLIS = 7L * 24 * 60 * 60 * 1000
 
     fun random(
         id: InvestigationId = InvestigationIdMother.random(),
         caseId: CaseId = CaseIdMother.random(),
         userId: UserId = UserIdMother.random(),
+        displayCode: DisplayCode = DisplayCodeMother.random(),
         startedAt: OffsetDateTime = randomStartedAt(),
         status: InvestigationStatus = randomStatus(startedAt),
         progress: Progress = ProgressMother.random(),
-    ): Investigation = Investigation.restore(id, caseId, userId, startedAt, status, progress)
+    ): Investigation = Investigation.restore(id, caseId, userId, displayCode, startedAt, status, progress)
 
     fun ongoing(
         id: InvestigationId = InvestigationIdMother.random(),
         caseId: CaseId = CaseIdMother.random(),
         userId: UserId = UserIdMother.random(),
+        displayCode: DisplayCode = DisplayCodeMother.random(),
         startedAt: OffsetDateTime = randomStartedAt(),
         since: OffsetDateTime = onOrAfter(startedAt),
         progress: Progress = ProgressMother.random(),
-    ): Investigation = random(id, caseId, userId, startedAt, Ongoing(since), progress)
+    ): Investigation = random(id, caseId, userId, displayCode, startedAt, Ongoing(since), progress)
 
     fun paused(
         id: InvestigationId = InvestigationIdMother.random(),
         caseId: CaseId = CaseIdMother.random(),
         userId: UserId = UserIdMother.random(),
+        displayCode: DisplayCode = DisplayCodeMother.random(),
         startedAt: OffsetDateTime = randomStartedAt(),
         at: OffsetDateTime = onOrAfter(startedAt),
         progress: Progress = ProgressMother.random(),
-    ): Investigation = random(id, caseId, userId, startedAt, Paused(at), progress)
+    ): Investigation = random(id, caseId, userId, displayCode, startedAt, Paused(at), progress)
 
     fun canceled(
         id: InvestigationId = InvestigationIdMother.random(),
         caseId: CaseId = CaseIdMother.random(),
         userId: UserId = UserIdMother.random(),
+        displayCode: DisplayCode = DisplayCodeMother.random(),
         startedAt: OffsetDateTime = randomStartedAt(),
         at: OffsetDateTime = onOrAfter(startedAt),
         progress: Progress = ProgressMother.random(),
-    ): Investigation = random(id, caseId, userId, startedAt, Canceled(at), progress)
+    ): Investigation = random(id, caseId, userId, displayCode, startedAt, Canceled(at), progress)
 
     fun finished(
         id: InvestigationId = InvestigationIdMother.random(),
         caseId: CaseId = CaseIdMother.random(),
         userId: UserId = UserIdMother.random(),
+        displayCode: DisplayCode = DisplayCodeMother.random(),
         startedAt: OffsetDateTime = randomStartedAt(),
         at: OffsetDateTime = onOrAfter(startedAt),
         progress: Progress = ProgressMother.random(),
-    ): Investigation = random(id, caseId, userId, startedAt, Finished(at), progress)
+    ): Investigation = random(id, caseId, userId, displayCode, startedAt, Finished(at), progress)
 
-    /** A random UTC date between 2020 and 2030, in whole milliseconds. */
     fun randomStartedAt(): OffsetDateTime =
         utc(TestFaker.faker.random.nextLong(FROM_EPOCH_MILLIS, TO_EPOCH_MILLIS))
 
-    /** A random UTC date equal to or up to a week after [date], in whole milliseconds. */
     fun onOrAfter(date: OffsetDateTime): OffsetDateTime =
         utc(date.toInstant().toEpochMilli() + TestFaker.faker.random.nextLong(0L, MAX_GAP_MILLIS))
 

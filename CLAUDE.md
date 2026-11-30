@@ -36,8 +36,8 @@ Base package: `mystery.game.backend`.
 
 ```
 mystery.game.backend.<context>.<module>/      e.g. investigation.investigation, investigation.board
-  domain/          pure Kotlin: aggregates, value objects, events, exceptions, domain services, and the ports
-    port/          driven (outbound) ports: repositories, gateways, publishers, Clock, IdGenerator
+  domain/          pure Kotlin: aggregates, value objects, events, exceptions, domain services, and the driven (outbound)
+                   ports (repositories, gateways, publishers, Clock, IdGenerator) directly in this package
   application/     one package per use case (command/query, handler, use case); pure Kotlin
     <use-case>/    e.g. create/: CreateUserCommand, CreateUserCommandHandler, UserCreator
   infrastructure/

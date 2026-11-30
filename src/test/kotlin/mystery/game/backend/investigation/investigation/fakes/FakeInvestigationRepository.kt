@@ -1,8 +1,8 @@
 package mystery.game.backend.investigation.investigation.fakes
 
-import mystery.game.backend.investigation.investigation.domain.port.FindInvestigationCriteria
-import mystery.game.backend.investigation.investigation.domain.port.InvestigationRepository
-import mystery.game.backend.investigation.investigation.domain.port.SearchInvestigationsCriteria
+import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
+import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.SearchInvestigationsCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.shared.fakes.FakeRepository
@@ -21,6 +21,11 @@ class FakeInvestigationRepository :
         willFailWith {
             when (criteria) {
                 is FindInvestigationCriteria.ById -> elements[criteria.id]
+                is FindInvestigationCriteria.ByDisplayCode -> elements.values.firstOrNull { it.displayCode == criteria.displayCode }
+                is FindInvestigationCriteria.ActiveByUserAndCase ->
+                    elements.values.firstOrNull {
+                        it.userId == criteria.userId && it.caseId == criteria.caseId && it.isActive()
+                    }
             }
         }
 

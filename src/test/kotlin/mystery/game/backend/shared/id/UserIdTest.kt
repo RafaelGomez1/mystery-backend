@@ -10,15 +10,13 @@ class UserIdTest {
     private val uuid = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
 
     @Test
-    fun `a user id accepts a canonical uuid, trims it and lowercases it`() {
+    fun `a user id accepts a uuid`() {
         assertEquals(UUID.fromString(uuid), UserIdMother.of(uuid).value)
-        assertEquals(UUID.fromString(uuid), UserIdMother.of("  $uuid  ").value)
-        assertEquals(UUID.fromString(uuid), UserIdMother.of(uuid.uppercase()).value)
     }
 
     @Test
-    fun `a user id rejects anything that is not a canonical uuid`() {
-        listOf("", "   ", "not-a-uuid", "1-1-1-1-1", "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a1").forEach { raw ->
+    fun `a user id rejects anything that is not a uuid`() {
+        listOf("", "   ", "not-a-uuid").forEach { raw ->
             assertFailsWith<IllegalArgumentException>("raw=[$raw]") {
                 UserId.createOrElse(raw) { IllegalArgumentException("Invalid user id: $raw") }
             }

@@ -1,6 +1,5 @@
 package mystery.game.backend.investigation.investigation.domain
 
-/** How many hints the user has used so far. Never negative. */
 @JvmInline
 value class HintCount private constructor(val value: Int) {
     fun next(): HintCount = HintCount(value + 1)

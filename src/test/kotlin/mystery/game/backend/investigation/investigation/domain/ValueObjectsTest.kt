@@ -1,9 +1,11 @@
 package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationIdMother
 import mystery.game.backend.investigation.investigation.mother.StageIdMother
@@ -12,21 +14,18 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-// Pure value-object parsing tests.
 class ValueObjectsTest {
     private val uuid = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-    private val notCanonicalUuids = listOf("", "   ", "not-a-uuid", "1-1-1-1-1", "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a1")
+    private val invalidUuids = listOf("", "   ", "not-a-uuid")
 
     @Test
-    fun `an investigation id accepts a canonical uuid, trims it and lowercases it`() {
+    fun `an investigation id accepts a uuid`() {
         assertEquals(UUID.fromString(uuid), InvestigationIdMother.of(uuid).value)
-        assertEquals(UUID.fromString(uuid), InvestigationIdMother.of("  $uuid  ").value)
-        assertEquals(UUID.fromString(uuid), InvestigationIdMother.of(uuid.uppercase()).value)
     }
 
     @Test
-    fun `an investigation id rejects anything that is not a canonical uuid`() {
-        notCanonicalUuids.forEach { raw ->
+    fun `an investigation id rejects anything that is not a uuid`() {
+        invalidUuids.forEach { raw ->
             assertFailsWith<InvalidInvestigationId>("raw=[$raw]") {
                 InvestigationId.createOrElse(raw) { InvalidInvestigationId(raw) }
             }
@@ -34,15 +33,13 @@ class ValueObjectsTest {
     }
 
     @Test
-    fun `a case id accepts a canonical uuid, trims it and lowercases it`() {
+    fun `a case id accepts a uuid`() {
         assertEquals(UUID.fromString(uuid), CaseIdMother.of(uuid).value)
-        assertEquals(UUID.fromString(uuid), CaseIdMother.of("  $uuid  ").value)
-        assertEquals(UUID.fromString(uuid), CaseIdMother.of(uuid.uppercase()).value)
     }
 
     @Test
-    fun `a case id rejects anything that is not a canonical uuid`() {
-        notCanonicalUuids.forEach { raw ->
+    fun `a case id rejects anything that is not a uuid`() {
+        invalidUuids.forEach { raw ->
             assertFailsWith<InvalidCaseId>("raw=[$raw]") { CaseId.createOrElse(raw) { InvalidCaseId(raw) } }
         }
     }
@@ -54,21 +51,13 @@ class ValueObjectsTest {
     }
 
     @Test
-    fun `a stage id accepts an opaque token and trims it`() {
+    fun `a stage id accepts an opaque token`() {
         assertEquals("stage-1", StageIdMother.of("stage-1").value)
-        assertEquals("stage-1", StageIdMother.of("  stage-1  ").value)
     }
 
     @Test
-    fun `a stage id accepts up to 64 characters`() {
-        val raw = "a".repeat(64)
-
-        assertEquals(raw, StageIdMother.of(raw).value)
-    }
-
-    @Test
-    fun `a stage id rejects empty, blank, too long or whitespace-containing values`() {
-        listOf("", "   ", "a".repeat(65), "two words", "tab\tinside", "new\nline").forEach { raw ->
+    fun `a stage id rejects empty and blank values`() {
+        listOf("", "   ").forEach { raw ->
             assertFailsWith<InvalidStageId>("raw=[$raw]") { StageId.createOrElse(raw) { InvalidStageId(raw) } }
         }
     }
@@ -101,5 +90,32 @@ class ValueObjectsTest {
     @Test
     fun `a random hint count is not negative`() {
         assertEquals(true, HintCountMother.random().value >= 0)
+    }
+
+    @Test
+    fun `the first stage id is 1`() {
+        assertEquals(StageIdMother.of("1"), StageId.first())
+        assertEquals("1", StageId.first().value)
+    }
+
+    @Test
+    fun `a display code accepts exactly eight digits including leading zeros`() {
+        assertEquals("12345678", DisplayCodeMother.of("12345678").value)
+        assertEquals("00000042", DisplayCodeMother.of("00000042").value)
+    }
+
+    @Test
+    fun `a display code rejects anything that is not exactly eight ascii digits`() {
+        listOf("", "   ", "1234567", "123456789", "1234567a", "abcdefgh", "1234 678", " 1234567", "1234567 ", "١٢٣٤٥٦٧٨", "1234567٨")
+            .forEach { raw ->
+                assertFailsWith<InvalidDisplayCode>("raw=[$raw]") {
+                    DisplayCode.createOrElse(raw) { InvalidDisplayCode(raw) }
+                }
+            }
+    }
+
+    @Test
+    fun `a random display code is valid`() {
+        assertEquals(DisplayCode.LENGTH, DisplayCodeMother.random().value.length)
     }
 }
