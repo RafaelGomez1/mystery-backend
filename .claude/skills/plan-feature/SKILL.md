@@ -15,8 +15,9 @@ Read-only. Do not edit files or run builds.
    - **Goal** in one or two lines, and what is explicitly out of scope.
    - **Layers touched**: domain, application, ports, adapters, config. List exact paths, new and changed.
    - **New or changed ports** and their Fakes.
-   - **Tests**: application behavior tests (cases listed), adapter integration tests
-     (Testcontainers/WireMock/WebTestClient).
+   - **Tests**: application behavior tests (cases listed), controller tests (the happy-path payload and every
+     error condition per operation), adapter integration tests (Testcontainers/WireMock), and the E2E happy-path
+     journey for each new client-facing endpoint.
    - **Risks**: what could break, migrations or index changes, security impact, API compatibility.
    - **Acceptance criteria** as checkable statements, and the commands that prove them.
    - **Open questions** that change the plan.

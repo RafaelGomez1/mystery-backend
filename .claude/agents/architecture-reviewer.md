@@ -43,7 +43,9 @@ Check, with evidence (file and line) for each finding:
   `when` over criteria with `else`.
 
 **Testing**
-- Any `mockito`/`mockk` import or dependency; interaction verification instead of outcome assertions.
+- Any `mockk` import or dependency; any `mockito` import or `@MockitoBean` outside controller tests in `src/integrationTest`
+  (there it may mock only use cases and the base class's `Clock`); interaction verification instead of outcome assertions
+  in application tests.
 - Tests reaching into a Fake's internals instead of using its assertion functions; a Fake without them.
 - A new or changed port without a Fake.
 - Application tests that test one class in isolation instead of spanning use case, domain and fakes.
@@ -52,6 +54,14 @@ Check, with evidence (file and line) for each finding:
   `TestApp`/base class, a fake for something that should be real code).
 - Missing cases: each business-rule rejection, idempotency, emitted events, failure paths.
 - Adapters without Testcontainers (persistence) or WireMock (HTTP) coverage; `latest` image tags.
+- Controller tests (`controller-testing`): a new or changed operation without a `@WebFluxTest` test; a controller
+  tested by calling its method; a happy path that does not assert the entire body strictly, or whose expected JSON is built
+  from the generated DTOs instead of being literal; a missing error scenario (a sealed subclass the operation can
+  raise, a request validation rule, malformed body, `401`/`403`, the `500` fallback); error assertions that check only the
+  status; a `500` test that does not check no internal detail leaks; a `@MockitoBean` for anything other than a use case, or a per-class `@TestConfiguration` instead of the shared base class.
+- E2E tests (`e2e-testing`): error or validation paths covered in E2E (they belong to controller tests); setup or
+  assertions that bypass the API (beans, repositories, database); calls to endpoints clients are not meant to use; assertions on
+  fixed generated ids/timestamps; data that assumes an empty database; inline JSON strings instead of resource files with placeholders; a journey that does not extend `AbstractE2ETest`; file loading or payload assertions placed in the base class instead of `FileLoaderForTest` and the test; a new client-facing endpoint with no journey.
 
 **Correctness and safety**
 - Concurrency/idempotency in saves, coroutine cancellation handling, null handling at boundaries.

@@ -14,14 +14,16 @@ Base package: `mystery.game.backend`.
 2. **Hexagonal architecture (ports and adapters).** The domain and application layers know
    nothing about Spring, Mongo, HTTP, Jackson or any other framework. Adapters depend inward,
    never the reverse.
-3. **No mocking libraries.** No Mockito, no MockK. Every driven port has a hand-written
-   **Fake** (in-memory, deterministic). See `.claude/rules/testing.md`.
+3. **No mocking libraries, with one exception.** No Mockito, no MockK. Every driven port has a hand-written
+   **Fake** (in-memory, deterministic). The only exception: controller tests (`src/integrationTest`) declare the
+   use case as a `@MockitoBean`. See `.claude/rules/testing.md`.
 4. **Application tests are behavior tests that span the boundary.** A "create user" test
    drives the use case through its public API with fakes for the ports and asserts on
    outcomes. It exercises the use case, aggregates, value objects, domain events and domain
    services together, not one class in isolation.
 5. **Adapters are tested against real things.** Persistence adapters with Testcontainers,
-   outbound HTTP clients with WireMock.
+   outbound HTTP clients with WireMock. Controllers are tested through a WebFlux slice (strict happy-path
+   payload, every error response); E2E tests cover happy-path client journeys only.
 
 ## Package layout (feature-first)
 
@@ -48,11 +50,12 @@ Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/e
 | --- | --- | --- |
 | `src/main/kotlin` | production code | `./gradlew build` |
 | `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker), plus the shared test support: Fakes (`<context>/fakes`), test mothers (`<context>/mother`) | `./gradlew test` |
-| `src/integrationTest/kotlin` | adapter tests: Testcontainers, WireMock, WebFlux slices | `./gradlew integrationTest` |
+| `src/integrationTest/kotlin` | controller tests (WebFlux slice, strict payloads, every error) and adapter tests (Testcontainers, WireMock) | `./gradlew integrationTest` |
+| `src/e2eTest/kotlin` | end-to-end tests: the whole app on a random port, called over HTTP, happy-path client journeys only | `./gradlew e2eTest` |
 | `src/main/resources/static/openapi.yaml` | API contract; generates interfaces and DTOs into `build/generated/openapi`; rendered by Scalar at `/scalar` | `./gradlew openApiGenerate` (also runs before `compileKotlin`) |
 
-`integrationTest` sees `main` and the compiled `src/test` output, so adapter tests reuse the Fakes
-and mothers. Integration tests need Docker. Existing baseline: `FakeClock`,
+`integrationTest` and `e2eTest` see `main` and the compiled `src/test` output, so they reuse the Fakes
+and mothers. Adapter integration tests and E2E tests need Docker; controller tests do not. Existing baseline: `FakeClock`,
 `FakeIdGenerator` (`shared/fakes`) and `ClockMother` (`shared/mother`).
 
 ## Workflow
@@ -75,7 +78,8 @@ saying anything is done. A person reviews and merges.
   test tasks). Real environments set `spring.profiles.active` and provide secrets externally.
 - Domain and application code must not import `org.springframework.*`, `org.springframework.data.*`,
   `tools.jackson.*`, `org.mongodb.*` or `org.bson.*`.
-- Do not add `org.mockito` or `io.mockk` dependencies or imports.
+- No `io.mockk` anywhere. `org.mockito` / `@MockitoBean` only in controller tests under `src/integrationTest`,
+  and only to mock use cases (and the `Clock` in the controller-test base class); never in `src/test` or `src/e2eTest`.
 - Business failures are thrown only as a subclass of the model's sealed `<Model>Exception`.
   Controllers handle no errors: one `<Model>ExceptionHandler` per sealed exception maps it to the
   generated error response, and one `GlobalExceptionHandler` covers everything else

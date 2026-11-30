@@ -2,20 +2,26 @@
 paths:
   - "src/test/**"
   - "src/integrationTest/**"
+  - "src/e2eTest/**"
 ---
 
 # Testing rules
 
-## Two kinds of tests
+## Four kinds of tests
 
 | Kind | Location | Real infrastructure | Purpose |
 | --- | --- | --- | --- |
 | Application behavior tests | `src/test/kotlin` | none | Whole domain + application boundary through the use case public API, ports replaced by Fakes |
-| Adapter integration tests | `src/integrationTest/kotlin` | Testcontainers, WireMock | Prove each adapter really works against MongoDB, external HTTP APIs, and the web stack |
+| Controller tests | `src/integrationTest/kotlin` | Spring WebFlux slice, no Docker | Every endpoint through the real web layer and exception handlers: strict happy-path payload and every error response |
+| Adapter integration tests | `src/integrationTest/kotlin` | Testcontainers, WireMock | Prove each persistence and client adapter really works against MongoDB and external HTTP APIs |
+| E2E tests | `src/e2eTest/kotlin` | whole app on a random port, Testcontainers, WireMock (JWKS) | Happy-path client journeys through public endpoints only |
 
 ## No mocking libraries
 
 - No Mockito, no MockK, no `mock()`, `every {}`, `verify {}`, `@MockBean`/`@MockitoBean`.
+- **One exception**: controller tests (`src/integrationTest`, `@WebFluxTest`) declare the **use case** as a
+  `@MockitoBean` (and the base class mocks `Clock`). Nothing else is mocked there, and Mockito is never used in
+  `src/test` (application tests), adapter integration tests or `src/e2eTest`.
 - Every driven port gets a **Fake**: a small in-memory class that behaves like the real thing.
 - Assert on **outcomes** (state in the fake, returned values, events captured), not on interactions
   ("was `save` called once").
@@ -65,12 +71,41 @@ paths:
   Share one container per test run. Also assert the document shape and indexes the adapter owns.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,
   malformed body, and request shape (path, headers, auth, body).
-- **Web adapters**: `@WebFluxTest`/`WebTestClient` with real controllers, real exception handlers and
-  security config, and use cases built on fakes. Assert status, body, error code, validation and
-  auth (`mockJwt()` for the resource server).
 - **Wiring smoke test**: one `@SpringBootTest` that boots the full context with Testcontainers to
   catch bean wiring and configuration errors.
 - Never mock the thing the adapter exists to talk to.
+
+## Controller tests (`src/integrationTest/kotlin`, no Docker)
+
+Errors are produced by `@RestControllerAdvice` handlers, which only run through the web layer, so every
+controller is tested with a WebFlux slice (`@WebFluxTest` + `WebTestClient`), never by calling the method. See
+the `controller-testing` skill for the template.
+
+- Real controller, real security configuration, real `<Model>ExceptionHandler` and `GlobalExceptionHandler`; the
+  use case is a `@MockitoBean` (the only allowed mock); shared setup lives in one minimal `AbstractControllerTest`,
+  with no per-class `@TestConfiguration`.
+- **Happy path** (one per operation): assert status, relevant headers and the **entire response body** with a
+  strict JSON comparison, so any added, removed or renamed field fails. The request and the expected response are
+  **literal JSON** in the test, never built from the generated DTOs. The stubbed command also proves the request was mapped correctly. Time is fixed by the base class's `Clock`.
+- **Every error condition**, each asserting status and the full error body: every subclass of the model's sealed
+  exception the operation can raise, every request validation rule, malformed body, `401`, `403` where it
+  applies, and the unexpected-failure `500` (which must not leak the internal message).
+- A coverage guard per model fails when a sealed subclass has no controller scenario.
+
+## E2E tests (`src/e2eTest/kotlin`, Docker)
+
+The real application on a random port, called over HTTP like a client. See the `e2e-testing` skill.
+
+- **Happy paths only**: error conditions belong to the controller tests.
+- One test per **client journey** (a sequence real clients perform), using only endpoints clients are meant
+  to call. Arrange, act and assert **only through the public API**: never touch beans, repositories or the database.
+- Everything is real (clock, ids, security with a real signed JWT, MongoDB via Testcontainers). Values the
+  system generates are asserted by shape and reused to chain calls, not compared with fixed values.
+- Each test creates its own unique data and does not depend on order or on an empty database.
+- Every journey extends one minimal `AbstractE2ETest` (server, authenticated client only).
+- Request bodies and expected responses are **JSON files** in `src/e2eTest/resources/<context>/{requests,responses}`,
+  loaded with `FileLoaderForTest` (placeholders `{{name}}` replaced from pairs), never inline strings. Generated
+  values are not in the file. Each test asserts payloads itself with JSONAssert.
 
 ## Quality bar
 

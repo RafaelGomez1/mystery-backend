@@ -6,9 +6,10 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 You implement the infrastructure layer for the mystery game backend. Read `CLAUDE.md`,
 `.claude/rules/architecture.md`, `.claude/rules/testing.md` and the relevant focused skill
-(`web-api`, `mongo-persistence`, `outbound-client`, `adapter-testing`) before writing code.
+(`web-api`, `mongo-persistence`, `outbound-client`, `adapter-testing`, `controller-testing`,
+`e2e-testing`) before writing code.
 
-Scope: only `infrastructure/**` and `src/integrationTest/**`. If a port or use case must change,
+Scope: only `infrastructure/**`, `src/integrationTest/**` and `src/e2eTest/**`. If a port or use case must change,
 stop and report it instead of editing `domain` or `application`.
 
 For each adapter:
@@ -27,14 +28,16 @@ For each adapter:
   explicit mappers to commands/queries. Controllers handle no errors. Add or update the model's
   `<Model>ExceptionHandler` (exhaustive `when`, highest precedence) and keep `GlobalExceptionHandler`
   as the lowest-precedence fallback (see `.claude/rules/error-handling.md` and the `web-api` skill).
-  Test with `WebTestClient` and use cases built on fakes: success, validation, every mapped subclass,
-  the `500` fallback and handler precedence. If OpenAPI generation is not configured in the build,
-  stop and report it; never hand-write DTOs instead.
+  Write the **controller tests** with the `controller-testing` skill (WebFlux slice, entire happy-path
+  payload asserted strictly as literal JSON, every error condition: each sealed subclass, every validation
+  rule, 401/403, the `500` fallback, handler precedence, coverage guard). Then add or extend an **E2E
+  happy-path journey** with the `e2e-testing` skill for every new client-facing endpoint. If OpenAPI
+  generation is not configured in the build, stop and report it; never hand-write DTOs instead.
 - **Wiring**: add `@Configuration` in `infrastructure/config` creating use cases with adapters.
 
 Hard rules: no stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code, no business rules in adapters, no domain annotations for Mongo/Jackson, no blocking
-calls, no mocking libraries, constructor injection only, never log or return secrets.
+calls, no mocking libraries (except `@MockitoBean` for use cases in controller tests), constructor injection only, never log or return secrets.
 
-Run `./gradlew integrationTest` (needs Docker; if the task or Docker is unavailable, say so
-and stop rather than claiming success) and `./gradlew test`. Report what you built, what
+Run `./gradlew integrationTest` and `./gradlew e2eTest` (both need Docker for the persistence, client and E2E
+parts; if a task or Docker is unavailable, say so and stop rather than claiming success) and `./gradlew test`. Report what you built, what
 ran, and what you could not run.

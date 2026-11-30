@@ -1,6 +1,6 @@
 ---
 name: adapter-testing
-description: Integration tests for adapters using Testcontainers (MongoDB) and WireMock (outbound HTTP), plus WebFlux slice tests. Use when adding or changing anything under infrastructure.
+description: Integration tests for adapters using Testcontainers (MongoDB) and WireMock (outbound HTTP) for persistence and client adapters; controller and E2E tests have their own skills. Use when adding or changing a persistence or client adapter.
 ---
 
 Read `.claude/rules/testing.md`.
@@ -22,11 +22,7 @@ Read `.claude/rules/testing.md`.
   headers, auth, body) via `verify(...)` on WireMock requests (WireMock's own verification, not a mock of our code).
 - Reset stubs between tests.
 
-**Web (WebFlux slice)**
-- `@WebFluxTest` + `WebTestClient` with real controllers, real `<Model>ExceptionHandler`s, real `GlobalExceptionHandler`,
-  real security config; use cases built on fakes and exposed as beans.
-- Assert status code, body, stable error code/message, validation errors, and 401/403 with
-  `mockJwt()`.
+**Controllers and end-to-end**: see `controller-testing` (WebFlux slice) and `e2e-testing` (whole application).
 
 **Wiring smoke test**: a single `@SpringBootTest` booting the whole context with Testcontainers.
 

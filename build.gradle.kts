@@ -104,9 +104,11 @@ configurations[integrationTest.implementationConfigurationName]
 configurations[integrationTest.runtimeOnlyConfigurationName]
     .extendsFrom(configurations.testRuntimeOnly.get())
 
+// Latest stable as of 2026-11-29 (4.0.0-beta.44 is newer but a beta)
+val wiremockDependency = "org.wiremock:wiremock-standalone:3.13.2"
+
 dependencies {
-    // Latest stable as of 2026-11-29 (4.0.0-beta.44 is newer but a beta)
-    integrationTest.implementationConfigurationName("org.wiremock:wiremock-standalone:3.13.2")
+    integrationTest.implementationConfigurationName(wiremockDependency)
 }
 
 val integrationTestTask = tasks.register<Test>("integrationTest") {
@@ -117,8 +119,32 @@ val integrationTestTask = tasks.register<Test>("integrationTest") {
     shouldRunAfter(tasks.test)
 }
 
+// End-to-end tests: the whole application on a random port, called over HTTP; happy-path journeys only.
+// Requires Docker (Testcontainers) and uses WireMock to serve the JWK set for real signed JWTs.
+val e2eTest: SourceSet = sourceSets.create("e2eTest") {
+    compileClasspath += sourceSets.main.get().output + sourceSets.test.get().output
+    runtimeClasspath += sourceSets.main.get().output + sourceSets.test.get().output
+}
+
+configurations[e2eTest.implementationConfigurationName]
+    .extendsFrom(configurations.testImplementation.get())
+configurations[e2eTest.runtimeOnlyConfigurationName]
+    .extendsFrom(configurations.testRuntimeOnly.get())
+
+dependencies {
+    e2eTest.implementationConfigurationName(wiremockDependency)
+}
+
+val e2eTestTask = tasks.register<Test>("e2eTest") {
+    description = "Runs end-to-end tests: the whole application called over HTTP (happy-path client journeys)."
+    group = "verification"
+    testClassesDirs = e2eTest.output.classesDirs
+    classpath = e2eTest.runtimeClasspath
+    shouldRunAfter(tasks.test, integrationTestTask)
+}
+
 tasks.check {
-    dependsOn(integrationTestTask)
+    dependsOn(integrationTestTask, e2eTestTask)
 }
 
 kotlin {

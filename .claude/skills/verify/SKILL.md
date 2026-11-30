@@ -9,7 +9,10 @@ Verify: ${ARGUMENTS:-targeted}
 Run, read the output, and report. Never say "passing" without having run it.
 
 **1. Static rule checks** (use Grep; each must return nothing):
-- Mocking libraries: `import org.mockito`, `import io.mockk`, `@MockBean`, `@MockitoBean`, and `mockito`/`mockk` in `build.gradle.kts`.
+- Mocking libraries: `import io.mockk`, `@MockBean` and `mockk` anywhere; `import org.mockito`, `@MockitoBean` and
+  `mockito` outside `src/integrationTest/**/infrastructure/web` and `src/integrationTest/**/shared/web` (controller
+  tests and their base class); `build.gradle.kts` may declare mockito only on the `integrationTest` classpath.
+  In controller tests, a `@MockitoBean` whose type is not a use case or `Clock`, and any `@TestConfiguration`.
 - Framework leaks: `import org.springframework`, `import org.bson`, `import org.springframework.data`, `import tools.jackson` under any `*/domain/*` or `*/application/*` path in `src/main/kotlin`.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
 - Under `infrastructure/persistence`: any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
@@ -26,8 +29,8 @@ Run, read the output, and report. Never say "passing" without having run it.
 
 **2. Tests**
 - Targeted: `./gradlew test --tests '<pattern>'` for the affected area.
-- Full: `./gradlew test`, then `./gradlew integrationTest` (needs Docker; check `docker info` first).
-- If the `integrationTest` task does not exist yet, say so; do not substitute another claim.
+- Full: `./gradlew test`, then `./gradlew integrationTest`, then `./gradlew e2eTest` (the last two need Docker; check `docker info` first).
+- If the `integrationTest` or `e2eTest` task does not exist yet, say so; do not substitute another claim.
 
 **3. Report**
 - Table of check, command, result. Quote failing output.

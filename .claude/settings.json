@@ -11,6 +11,7 @@
       "Bash(docker info)",
       "Bash(./gradlew test)",
       "Bash(./gradlew integrationTest)",
+      "Bash(./gradlew e2eTest)",
       "Bash(./gradlew openApiGenerate)"
     ],
     "deny": [

@@ -7,6 +7,7 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 
 - DDD and hexagonal architecture (ports and adapters).
 - No Mockito/MockK: a Fake for every driven port; application tests span use case + domain.
+  Exception: controller tests mock the use case with `@MockitoBean`.
 - Adapters tested with Testcontainers (MongoDB) and WireMock (HTTP).
 
 ## Entry points
@@ -20,7 +21,7 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 | `/verify [scope\|full]` | Static rule checks plus unit and integration tests |
 
 Focused skills load automatically when relevant: `domain-patterns`, `testing-with-fakes`,
-`adapter-testing`, `mongo-persistence`, `web-api`, `outbound-client`.
+`adapter-testing`, `controller-testing`, `e2e-testing`, `mongo-persistence`, `web-api`, `outbound-client`.
 
 ## Where conventions live
 
@@ -39,7 +40,7 @@ Focused skills load automatically when relevant: `domain-patterns`, `testing-wit
 | `domain-modeler` | no | Aggregates, value objects, invariants, events, use cases, ports |
 | `architecture-reviewer` | no | Tries to break the change against architecture and testing rules |
 | `test-engineer` | tests only | Fakes, test mothers, application behavior tests |
-| `adapter-engineer` | `infrastructure/**`, `src/integrationTest/**` | Web, Mongo and HTTP adapters, wiring, integration tests |
+| `adapter-engineer` | `infrastructure/**`, `src/integrationTest/**`, `src/e2eTest/**` | Web, Mongo and HTTP adapters, wiring, controller, adapter and E2E tests |
 
 Domain and application code is written by the main session so design decisions stay in one
 place. Subagents do not see the conversation: always pass them the files or diff.
@@ -50,6 +51,8 @@ Done in `build.gradle.kts` (written but not yet run, see status below):
 
 - Fakes and test mothers live in `src/test/kotlin` (`<context>/fakes`,
   `<context>/mother`); there is no `testFixtures` source set.
+- `e2eTest` source set and task in `src/e2eTest/kotlin` (same classpath setup as `integrationTest`; whole-application
+  happy-path tests; the build is **not yet verified** with this addition; the `TestJwtIssuer` helper it needs does not exist yet).
 - `integrationTest` source set and task in `src/integrationTest/kotlin`; inherits the `test` dependencies,
   sees `main` and the compiled `src/test` output (so it reuses the Fakes and test mothers);
   runs after `test` and is part of `check`.
