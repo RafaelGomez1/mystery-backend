@@ -3,8 +3,8 @@ name: outbound-client
 description: Outbound REST client adapters over WebClient (timeouts, error mapping, DTO isolation, WireMock tests). Use when integrating an external HTTP service.
 ---
 
-- Define the port in `application/port` in domain language (`PaymentGateway.charge(...)`);
-  the adapter lives in `<context>/infrastructure/client`.
+- Define the port in `domain/port` in domain language (`PaymentGateway.charge(...)`);
+  the adapter lives in `<context>/<module>/infrastructure/client`.
 - External DTOs stay private to the adapter. Map to domain types at the boundary with an
   anti-corruption mapper; unknown or malformed fields become a clear adapter failure.
 - Build `WebClient` from `WebClient.Builder` in `infrastructure/config`; base URL, timeouts and

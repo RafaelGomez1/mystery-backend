@@ -11,12 +11,13 @@ Error handling is in `.claude/rules/error-handling.md`.
 ## Dependency direction
 
 `infrastructure -> application -> domain`. Never the reverse. Adapters implement ports that
-live in `application/port`; the application layer never names an adapter.
+live in `domain/port`; the domain and application layers never name an adapter.
 
-## Domain layer (`<context>/domain`)
+## Domain layer (`<context>/<module>/domain`)
 
-- Pure Kotlin. No framework imports, no `suspend`, no I/O, no `Clock.now()`/`UUID.randomUUID()`
-  calls: time and ids arrive as parameters (provided by application through ports).
+- Pure Kotlin. No framework imports, no I/O, no `Clock.now()`/`UUID.randomUUID()` calls: time and ids arrive as
+  parameters (provided by application through ports). No `suspend` anywhere **except in the port interfaces**
+  (`domain/port`), whose functions are `suspend` because their adapters do I/O.
 - **Value objects** for every id and domain concept (never raw `String`/`UUID`/`Int` in
   signatures). Constructors are private. The only way in is a `createOrElse(raw, onInvalid)`
   factory in the companion: it validates and, on failure, **throws the exception returned by the
@@ -25,17 +26,42 @@ live in `application/port`; the application layer never names an adapter.
   different data (status, outcome, result), use a `sealed interface`/`sealed class` with one
   subtype per variant holding exactly its own fields, and consume it with an exhaustive `when`
   (no `else`). Do not use an enum plus nullable fields or boolean flags.
-- **Aggregates** are the consistency boundary. One repository per aggregate root. Reference other
-  aggregates by id, never by object. Mutate only through intention-revealing methods
-  (`accuse(...)`, not `setStatus(...)`). Keep constructors private and use factories
-  (`create(...)` for new, `restore(...)` for rehydration with no events).
-- **Domain events** are created inside the aggregate (`create`/behavior methods), collected in the
-  aggregate and drained by the use case after the aggregate is saved.
+- **Aggregates are immutable.** Every state is a `val` in the primary constructor; there is no `var`, no
+  `private set` and no mutable collection. Every behavior (`accuse(...)`, `pause(at)`) is an intention-revealing
+  function that returns a **copy** of the aggregate with the change applied (`copy(...)`), and the caller keeps the
+  returned value; a no-op transition returns `this`. Do not declare properties in the class body (backing state,
+  caches, event lists) unless the user has explicitly approved that property. One repository per aggregate root.
+  Reference other aggregates by id, never by object. Keep constructors private and use factories
+  (`create(...)` for new, `restore(...)` for rehydration with no events). Equality is the data class equality.
+- **Domain events** are part of the aggregate's constructor state: `val events: List<<Model>Event>`. A factory or
+  behavior returns a copy whose `events` has the new event appended; `restore` starts with an empty list. After
+  saving the returned aggregate, the use case publishes its `events` and drops the aggregate. Persistence ignores `events`.
 - **Domain services** only for rules that do not belong to a single aggregate. Stateless, pure.
 - **Exceptions**: one sealed `<Model>Exception` per model, thrown for every business failure.
   See `error-handling.md`.
+- **Ports always live in the domain layer**, in `<context>/<module>/domain/port`, never in `application`. **Driven ports** are interfaces in `domain/port`, expressed in domain language
+  (`UserRepository.save(user)`, not `insertDocument`). Include infrastructure concerns that must be
+  deterministic in tests: `Clock`, `IdGenerator`, `DomainEventPublisher`.
+- **Keep ports minimal.** A port function must pass all of these tests:
+  1. a use case needs it today (no speculative functions);
+  2. it cannot be expressed with the other functions already on the port;
+  3. it is named for domain intent and returns domain types, never technology types.
+- **Repository ports have exactly four allowed method names** (`<Aggregate>Repository`, one per aggregate root):
+  - `save(aggregate)`: persists one **fully built aggregate** and returns nothing (`Unit`). It never receives
+    loose value objects, primitives or partial data for the adapter to assemble: the use case builds the
+    aggregate through its domain factory first, then saves it.
+  - `find(criteria): T?`: returns one aggregate or `null`, taking a `Find<Aggregate>Criteria`.
+  - `search(criteria): List<T>`: returns many aggregates (empty list when none), taking a
+    `Search<Aggregate>Criteria`.
+  - `delete(criteria)`: removes the aggregate(s) matching a `Delete<Aggregate>Criteria` and returns nothing.
+  - `find`, `search` and `delete` each have **their own criteria type**: a `sealed interface` whose variants carry
+    value objects (`ById`, `ByCode`, ...) and that every implementation (adapter and Fake) handles with an
+    exhaustive `when`. A port has at most one of each. Paging, sorting and limits go in the search criteria.
+  - No other names: no `findById`, `findAll`, `findBy*`, `update`, `exists`, `count`. If a need does
+    not fit, raise it instead of adding a method. Absence is `null` from `find`; the use case raises the
+    model's sealed exception when absence is a business failure. Never a framework exception.
 
-## Application layer (`<context>/application`)
+## Application layer (`<context>/<module>/application`)
 
 - Pure Kotlin, no Spring annotations (wiring lives in `infrastructure/config`).
 - **One package per use case**, inside the context's `application` package: `application/create/`,
@@ -74,29 +100,8 @@ class UserConfirmer(private val repository: UserRepository) {
   anything else that only performs logic are **never beans**: create them with `private val x = X(dependencies)` where
   they are needed (a handler builds its use case; a controller builds its mapper). Never annotate them with
   `@Component`/`@Service`.
-- **Driven ports** are interfaces in `application/port`, expressed in domain language
-  (`UserRepository.save(user)`, not `insertDocument`). Include infrastructure concerns that must be
-  deterministic in tests: `Clock`, `IdGenerator`, `DomainEventPublisher`.
-- **Keep ports minimal.** A port function must pass all of these tests:
-  1. a use case needs it today (no speculative functions);
-  2. it cannot be expressed with the other functions already on the port;
-  3. it is named for domain intent and returns domain types, never technology types.
-- **Repository ports have exactly four allowed method names** (`<Aggregate>Repository`, one per aggregate root):
-  - `save(aggregate)`: persists one **fully built aggregate** and returns nothing (`Unit`). It never receives
-    loose value objects, primitives or partial data for the adapter to assemble: the use case builds the
-    aggregate through its domain factory first, then saves it.
-  - `find(criteria): T?`: returns one aggregate or `null`, taking a `Find<Aggregate>Criteria`.
-  - `search(criteria): List<T>`: returns many aggregates (empty list when none), taking a
-    `Search<Aggregate>Criteria`.
-  - `delete(criteria)`: removes the aggregate(s) matching a `Delete<Aggregate>Criteria` and returns nothing.
-  - `find`, `search` and `delete` each have **their own criteria type**: a `sealed interface` whose variants carry
-    value objects (`ById`, `ByCode`, ...) and that every implementation (adapter and Fake) handles with an
-    exhaustive `when`. A port has at most one of each. Paging, sorting and limits go in the search criteria.
-  - No other names: no `findById`, `findAll`, `findBy*`, `update`, `exists`, `count`. If a need does
-    not fit, raise it instead of adding a method. Absence is `null` from `find`; the use case raises the
-    model's sealed exception when absence is a business failure. Never a framework exception.
 
-## Infrastructure layer (`<context>/infrastructure`)
+## Infrastructure layer (`<context>/<module>/infrastructure`)
 
 - `web`: **OpenAPI-first.** `openapi.yaml` is the source of truth; request/response DTOs and endpoint
   interfaces are generated from it and never hand-written. WebFlux controllers (one per operation:
@@ -142,8 +147,9 @@ class UserDependencies {
 
 - Anemic domain: aggregates are bags of getters/setters and the use case holds the rules.
 - Framework annotation or type in `domain` or `application`.
+- A port interface placed in `application` (ports always go in `domain/port`).
 - A use case, command or handler placed outside its own `application/<use-case>/` package.
-- A port named after its technology (`MongoUserRepository` in `application/port`).
+- A port named after its technology (`MongoUserRepository` in `domain/port`).
 - A port function no use case calls.
 - A repository port method named anything but `save`/`find`/`search`/`delete`; `save` returning a value or taking loose
   value objects/primitives instead of the aggregate; `find`/`search`/`delete` without their own sealed criteria, or sharing one criteria type.

@@ -17,17 +17,21 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
 - Under `infrastructure/persistence`: any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
   domain sealed hierarchy (adapters let failures bubble up), and any `*Mapper` class (conversions are extension functions).
-- Repository ports: in `*Repository.kt` interfaces under `application/port`, any `fun` whose name is not `save`, `find`,
+- Repository ports: in `*Repository.kt` interfaces under `domain/port`, any `fun` whose name is not `save`, `find`,
   `search` or `delete` (for example `findById`, `findAll`, `update`); any `save` that does not take a single aggregate.
 - Beans: `@Component`, `@Service`, `@Repository` in `src/main/kotlin` outside controllers (`@RestController`), `@RestControllerAdvice`
   classes and `@Configuration`/`@ConfigurationProperties` classes (a hit on a use case, mapper, domain service or adapter is a finding);
   `@Bean` outside `*Dependencies.kt`; a `@Configuration` in `infrastructure/config` not named `<Module>Dependencies`.
 - Controllers (`*Controller.kt`) constructor parameters whose type is not a `*CommandHandler` / `*QueryHandler`; a `*Mapper` injected
   rather than created as `private val`.
-- Handlers (`*CommandHandler.kt`, `*QueryHandler.kt`): constructor parameters that are not ports (`application/port`), and a missing
+- Handlers (`*CommandHandler.kt`, `*QueryHandler.kt`): constructor parameters that are not ports (`domain/port`), and a missing
   `private val` use case; use-case classes under `application/<use-case>/` receiving raw `String` parameters from a command.
 - Object mothers: every value object (class with `createOrElse`) and aggregate in `domain` must have a `<Type>Mother` under `src/test`;
   list the ones missing. Tests under `src` creating domain objects through `createOrElse`/`create(`/`restore(` instead of a mother.
+- Immutable aggregates: `var ` and `private set` under any `*/domain/*` path (a hit is a finding); aggregate classes
+  declaring `val`/`private val` or functions outside the primary constructor that hold state (properties in the class body).
+- Comments: report files whose comment-to-code ratio is high or that start with a block comment; list `//` lines in
+  `src/main/kotlin` and judge each (only a non-obvious *why* is allowed).
 - Real JPA: `import jakarta.persistence`, `import org.hibernate`, `JpaRepository`, `@Entity` (persistence is Spring Data MongoDB only).
 - Spring Data repositories used outside `infrastructure/persistence`: `CoroutineCrudRepository`/`Jpa*Repository` imports elsewhere.
 - Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`

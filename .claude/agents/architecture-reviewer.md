@@ -42,6 +42,12 @@ Check, with evidence (file and line) for each finding:
   sealed criteria (or sharing one); a `find` returning a list or a `search` returning one element; an adapter or Fake
   `when` over criteria with `else`.
 
+**Immutability and comments**
+- An aggregate with a `var`, `private set`, mutable collection, or any property declared in the class body (the user must
+  have approved it explicitly); a behavior that mutates `this` instead of returning a copy; events kept anywhere but the
+  `events` constructor property.
+- Comments that explain what the code does, header comments on files or functions, or KDoc on every member.
+
 **Testing**
 - Any `mockk` import or dependency; any `mockito` import or `@MockitoBean` outside controller tests in `src/integrationTest`
   (there it may mock only command/query handlers and the base class's `Clock`); interaction verification instead of outcome assertions

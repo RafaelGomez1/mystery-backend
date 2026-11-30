@@ -8,7 +8,7 @@ Read `.claude/rules/testing.md`.
 ## Rule
 **Every value object and every aggregate (and every entity inside one) has an object mother.** Tests create domain
 objects only through mothers, never with constructors, factories or repeated literals. Mothers live in
-`src/test/kotlin/.../<context>/mother/`, named `<Type>Mother`, so `src/integrationTest` and `src/e2eTest` reuse them.
+`src/test/kotlin/.../<context>/<module>/mother/`, named `<Type>Mother`, so `src/integrationTest` and `src/e2eTest` reuse them.
 Existing: `shared/mother/ClockMother`.
 
 ## Random data: one shared `TestFaker`
@@ -19,6 +19,8 @@ object TestFaker {
     val faker = Faker()
 }
 ```
+**Never call `faker.random.nextLong(LongRange)` with a wide range** (for example epoch milliseconds): in 2.0.0-rc.13 it
+iterates every element of the range (`minOrNull`/`maxOrNull`) and the test hangs. Use `nextLong(from, until)` instead.
 Pinned to `2.0.0-rc.13` (the latest, a release candidate). Verify on first use its provider API
 (`faker.name`, `faker.internet`, ...): the snippets here use the 1.x style and are unchecked against 2.x.
 

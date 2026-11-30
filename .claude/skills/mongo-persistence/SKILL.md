@@ -7,13 +7,13 @@ description: Persistence adapters on Spring Data MongoDB (reactive, coroutines):
 > (`org.springframework.data.mongodb...`). Never add `jakarta.persistence`/Hibernate, `@Entity` or `JpaRepository`.
 
 ## The three pieces per aggregate
-All in `<context>/infrastructure/persistence/`. The application layer sees only the port.
+All in `<context>/<module>/infrastructure/persistence/`. The application layer sees only the port.
 
 | Piece | Name | Role |
 | --- | --- | --- |
 | Document + conversions | `Jpa<Aggregate>` (one file) | the stored shape (`@Document`) and the extension functions `toDocument()` / `toDomain()` |
 | Spring Data repository | `Jpa<Aggregate>Repository` | interface extending `CoroutineCrudRepository` |
-| Adapter | `Mongo<Aggregate>Repository` | implements the port from `application/port`, delegating to the Spring Data interface |
+| Adapter | `Mongo<Aggregate>Repository` | implements the port from `domain/port`, delegating to the Spring Data interface |
 
 There is **no mapper class**: conversions are extension functions in the document's file.
 

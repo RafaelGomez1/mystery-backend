@@ -43,13 +43,37 @@ sealed interface CaseStatus {
     data class Abandoned(val reason: AbandonReason) : CaseStatus
 }
 
-// behavior lives on the aggregate and the transitions are explicit
 fun solve(by: PlayerId, at: Instant): Case = when (status) {
-    CaseStatus.Open -> copy(status = CaseStatus.Solved(by, at)).also { it.record(CaseSolved(id, by, at)) }
+    CaseStatus.Open -> copy(status = CaseStatus.Solved(by, at), events = events + CaseSolved(id, by, at))
     is CaseStatus.Solved -> throw CaseAlreadySolved(id)
     is CaseStatus.Abandoned -> throw CaseAbandoned(id)
-}   // exhaustive when, no else
+}
 ```
+
+## Immutable aggregate
+All state in the primary constructor, behaviors return copies, events are constructor state. No `var`, no body properties.
+```kotlin
+data class Case private constructor(
+    val id: CaseId,
+    val status: CaseStatus,
+    val events: List<CaseEvent>,
+) {
+    fun solve(by: PlayerId, at: Instant): Case = ...
+
+    companion object {
+        fun open(id: CaseId, at: Instant): Case = Case(id, CaseStatus.Open, listOf(CaseOpened(id, at)))
+        fun restore(id: CaseId, status: CaseStatus): Case = Case(id, status, emptyList())
+    }
+}
+```
+The use case saves the returned aggregate, then publishes its `events`:
+```kotlin
+val solved = case.solve(by, clock.now())
+caseRepository.save(solved)
+publisher.publish(solved.events)
+```
+A data class with a private constructor still exposes a public `copy`; keep invariants in the behaviors, not in the
+constructor, or use a regular class with an explicit private copy function if `copy` would let callers bypass a rule.
 
 ## Minimal ports
 Before adding a function to a port, answer: which use case needs it today? Can existing functions

@@ -14,7 +14,7 @@ Templates are in the `web-api` skill.
 ## Throwing (domain and application)
 
 - One `sealed class <Model>Exception(message: String) : RuntimeException(message)` **per model**
-  (aggregate), in `<context>/domain/exception`. Concrete subclasses are the business failures of
+  (aggregate), in `<context>/<module>/domain/exception`. Concrete subclasses are the business failures of
   that model (`EmailAlreadyTaken`, `CaseAlreadySolved`).
 - Aggregates, value objects and use cases signal business failures **only** by throwing a subclass
   of the model's sealed exception. Never `IllegalArgumentException`/`IllegalStateException` for a
@@ -37,7 +37,7 @@ Templates are in the `web-api` skill.
 - **Controllers handle no errors.** No `try/catch`, no `runCatching`, no error mapping. They
   return the generated success type, so they never need `ResponseEntity<*>`.
 - **One `<Model>ExceptionHandler` per sealed exception**, a `@RestControllerAdvice` in
-  `<context>/infrastructure/web` with a single `@ExceptionHandler(<Model>Exception::class)`
+  `<context>/<module>/infrastructure/web` with a single `@ExceptionHandler(<Model>Exception::class)`
   function. It maps with an **exhaustive `when` and no `else`** and returns the generated
   `ResponseEntity<<Model>ErrorResponse>` (status, `code`, short `error` message). Adding a
   subclass must fail compilation until it is mapped.

@@ -9,7 +9,7 @@ Read `.claude/rules/testing.md` and `.claude/rules/error-handling.md`.
 Errors are produced by the `@RestControllerAdvice` handlers (`<Model>ExceptionHandler`, `GlobalExceptionHandler`), which
 only run when a request goes through the web layer. So a controller is **never tested by calling its method**: use
 the WebFlux equivalent of `@WebMvcTest`, `@WebFluxTest` with `WebTestClient`. These tests need a Spring context but
-**no Docker**. They live in `src/integrationTest/kotlin/.../<context>/infrastructure/web/` and are named
+**no Docker**. They live in `src/integrationTest/kotlin/.../<context>/<module>/infrastructure/web/` and are named
 `<Operation>ControllerTest`.
 
 ## Mocks are allowed here, and only here

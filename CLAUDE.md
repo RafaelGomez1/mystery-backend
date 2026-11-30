@@ -35,11 +35,11 @@ Base package: `mystery.game.backend`.
 ## Package layout (feature-first)
 
 ```
-mystery.game.backend.<context>/
-  domain/          pure Kotlin: aggregates, value objects, events, exceptions, domain services
-  application/     one package per use case (command/query, handler, use case) + driven ports; pure Kotlin
-    <use-case>/    e.g. create/: CreateUserCommand, CreateUserCommandHandler, UserCreator
+mystery.game.backend.<context>.<module>/      e.g. investigation.investigation, investigation.board
+  domain/          pure Kotlin: aggregates, value objects, events, exceptions, domain services, and the ports
     port/          driven (outbound) ports: repositories, gateways, publishers, Clock, IdGenerator
+  application/     one package per use case (command/query, handler, use case); pure Kotlin
+    <use-case>/    e.g. create/: CreateUserCommand, CreateUserCommandHandler, UserCreator
   infrastructure/
     web/           driving adapters: controllers implementing generated OpenAPI interfaces, mappers, exception handlers
     persistence/   Spring Data MongoDB: Jpa* documents + conversion extension functions, CoroutineCrudRepository interfaces, port adapters
@@ -57,7 +57,7 @@ Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/e
 | Source set | Contents | Command |
 | --- | --- | --- |
 | `src/main/kotlin` | production code | `./gradlew build` |
-| `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker), plus the shared test support: Fakes (`<context>/fakes`), test mothers (`<context>/mother`) | `./gradlew test` |
+| `src/test/kotlin` | domain + application behavior tests (fakes only, no Docker), plus the shared test support: Fakes (`<context>/<module>/fakes`), test mothers (`<context>/<module>/mother`) | `./gradlew test` |
 | `src/integrationTest/kotlin` | controller tests (WebFlux slice, strict payloads, every error) and adapter tests (Testcontainers, WireMock) | `./gradlew integrationTest` |
 | `src/e2eTest/kotlin` | end-to-end tests: the whole app on a random port, called over HTTP, happy-path client journeys only | `./gradlew e2eTest` |
 | `src/main/resources/static/openapi.yaml` | API contract; generates interfaces and DTOs into `build/generated/openapi`; rendered by Scalar at `/scalar` | `./gradlew openApiGenerate` (also runs before `compileKotlin`) |
@@ -84,6 +84,10 @@ saying anything is done. A person reviews and merges.
   must be activated explicitly when running locally: `spring.profiles.active=local`) and
   `src/test/resources/application-test.properties` (profile `test`, set automatically for all Gradle
   test tasks). Real environments set `spring.profiles.active` and provide secrets externally.
+- Aggregates are immutable: state only as primary-constructor `val`s, every behavior returns a copy, no `var`/`private set`
+  and no properties declared in the class body unless the user explicitly accepts them (`.claude/rules/architecture.md`).
+- No explanatory comments. Names, types and small functions carry the meaning; add a comment only for a non-obvious
+  *why* (a constraint, a workaround), never to restate what the code does, and never a header comment on every file or function.
 - Domain and application code must not import `org.springframework.*`, `org.springframework.data.*`,
   `tools.jackson.*`, `org.mongodb.*` or `org.bson.*`.
 - No `io.mockk` anywhere. `org.mockito` / `@MockitoBean` only in controller tests under `src/integrationTest`,

@@ -30,11 +30,11 @@ paths:
 
 ## Fakes
 
-- Live in `src/test/kotlin/.../<context>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
+- Live in `src/test/kotlin/.../<context>/<module>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
   aggregate repositories are `Fake<Aggregate>Repository` and implement the port **and**
   `FakeRepository<ID, T>` (`shared/fakes/FakeRepository.kt`); others are standalone (`FakeClock`,
   `FakeIdGenerator`, `FakeDomainEventPublisher`, `FakeNotificationSender`). Test mothers live in
-  `<context>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
+  `<context>/<module>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
 - Deterministic: no real clock, no random ids, no sleeping. `FakeClock` and `FakeIdGenerator` are
   queue-style: the test declares the values first (`clock.willReturn(...)`, `ids.generateIds(...)` or
   `ids.willReturnRandomIds()`), and an undeclared call fails loudly. Call `resetFake()` to clear.
@@ -46,7 +46,7 @@ paths:
   outcomes only (what the fake now holds), never call counts or order of calls.
   Keep each Fake faithful to the real adapter (same ordering, same "not found" result, same overwrite semantics).
 
-## Object mothers (`src/test/kotlin/.../<context>/mother`)
+## Object mothers (`src/test/kotlin/.../<context>/<module>/mother`)
 
 - **Every value object and every aggregate has an object mother** (`EmailMother`, `UserIdMother`, `UserMother`), the
   only way tests create domain objects. Entities inside an aggregate get one too. See the `test-mothers` skill.
@@ -70,7 +70,7 @@ paths:
   clumsy to reach through a use case.
 - Cover: happy path, each business-rule rejection (assert the domain exception type), idempotency,
   emitted domain events, and persistence outcome via the fake.
-- Use test mothers from `<context>/mother` (`UserMother`, `EmailMother`, `ClockMother`), not repeated constructors.
+- Use test mothers from `<context>/<module>/mother` (`UserMother`, `EmailMother`, `ClockMother`), not repeated constructors.
 - Coroutines: use `runTest` from `kotlinx-coroutines-test`.
 - Naming: `` `method_when<conditions>_should<result>` `` or plain-language backtick names that state
   the behavior. Be consistent within a context.

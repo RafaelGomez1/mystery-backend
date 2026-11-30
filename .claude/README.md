@@ -49,8 +49,8 @@ place. Subagents do not see the conversation: always pass them the files or diff
 
 Done in `build.gradle.kts` (written but not yet run, see status below):
 
-- Fakes and test mothers live in `src/test/kotlin` (`<context>/fakes`,
-  `<context>/mother`); there is no `testFixtures` source set.
+- Fakes and test mothers live in `src/test/kotlin` (`<context>/<module>/fakes`,
+  `<context>/<module>/mother`); there is no `testFixtures` source set.
 - `e2eTest` source set and task in `src/e2eTest/kotlin` (same classpath setup as `integrationTest`; whole-application
   happy-path tests; the build is **not yet verified** with this addition; the `TestJwtIssuer` helper it needs does not exist yet).
 - `integrationTest` source set and task in `src/integrationTest/kotlin`; inherits the `test` dependencies,
