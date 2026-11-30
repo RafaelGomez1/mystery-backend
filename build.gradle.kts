@@ -49,6 +49,8 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-mongodb")
+    // Object mothers. Latest on Maven Central as of 2026-11-30 (a release candidate).
+    testImplementation("io.github.serpro69:kotlin-faker:2.0.0-rc.13")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -133,6 +135,8 @@ configurations[e2eTest.runtimeOnlyConfigurationName]
 
 dependencies {
     e2eTest.implementationConfigurationName(wiremockDependency)
+    // Payload assertions in E2E tests. Latest on Maven Central as of 2026-11-30 (a release candidate).
+    e2eTest.implementationConfigurationName("org.skyscreamer:jsonassert:2.0-rc1")
 }
 
 val e2eTestTask = tasks.register<Test>("e2eTest") {

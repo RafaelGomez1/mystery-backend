@@ -128,8 +128,8 @@ class RegisterAndFetchUserE2ETest : AbstractE2ETest() {
 }
 ```
 Illustrative: verify on first use the `@SpringBootTest`/`@LocalServerPort` imports (Spring Boot 4 modularized test
-packages), that `org.skyscreamer:jsonassert` and JsonPath are on the `e2eTest` classpath (pin them in
-`build.gradle.kts` if the Spring test starters no longer bring them), and that `@Import`/`@DynamicPropertySource` on
+packages), the `org.skyscreamer:jsonassert:2.0-rc1` API (pinned in `build.gradle.kts`, a release candidate: the
+`JSONAssert`/`JSONCompareMode` names and package may differ from 1.x), that JsonPath is on the `e2eTest` classpath, and that `@Import`/`@DynamicPropertySource` on
 the abstract base apply to subclasses.
 
 ## Assertions

@@ -22,7 +22,9 @@ Produce, in this order, and keep it short:
 5. **Behaviors and domain events**: aggregate methods, the event each emits, and for each rule
    violation the subclass of the model's sealed `<Model>Exception` (one hierarchy per model) and the
    `<Model>ErrorCode`, HTTP status and operations that will document it in `openapi.yaml`.
-6. **Use cases**: commands/queries, result type, and the sequence (load, behavior, save, publish).
+6. **Use cases**: for each, its `application/<use-case>/` package: the command/query (raw fields), the command/query
+   handler (ports it takes, value objects it builds from the raw fields and the exception for each invalid one), the use
+   case class (value objects in), result type, and the sequence (load, behavior, save, publish).
 7. **Driven ports**: signatures in domain language. For each function state which use case needs it
    and why existing functions cannot express it.
    Repository ports use only `save(aggregate)`, `find(criteria): T?`, `search(criteria): List<T>` and

@@ -7,7 +7,7 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 
 - DDD and hexagonal architecture (ports and adapters).
 - No Mockito/MockK: a Fake for every driven port; application tests span use case + domain.
-  Exception: controller tests mock the use case with `@MockitoBean`.
+  Exception: controller tests mock the command/query handler with `@MockitoBean`.
 - Adapters tested with Testcontainers (MongoDB) and WireMock (HTTP).
 
 ## Entry points
@@ -21,7 +21,7 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 | `/verify [scope\|full]` | Static rule checks plus unit and integration tests |
 
 Focused skills load automatically when relevant: `domain-patterns`, `testing-with-fakes`,
-`adapter-testing`, `controller-testing`, `e2e-testing`, `mongo-persistence`, `web-api`, `outbound-client`.
+`adapter-testing`, `controller-testing`, `e2e-testing`, `test-mothers`, `mongo-persistence`, `web-api`, `outbound-client`.
 
 ## Where conventions live
 
@@ -73,7 +73,10 @@ Still to do:
    fails on Boot 4, try 0.6.60. The `local` profile holds dummy values (New Relic, JWK set URI).
 3. Spring's test starters may bring Mockito transitively; `/verify` checks imports, so
    the rule is enforced on code, not on the classpath. Optionally exclude it.
-4. Optional: add ArchUnit tests under `src/test` to enforce the layer rules in CI.
+4. Added to `build.gradle.kts`, unresolved until the first build: `kotlin-faker:2.0.0-rc.13` (`testImplementation`, object mothers)
+   and `jsonassert:2.0-rc1` (`e2eTest` only). Both are release candidates, the latest on Maven Central. Still missing: `mockito-kotlin`
+   (controller tests; version to pin).
+5. Optional: add ArchUnit tests under `src/test` to enforce the layer rules in CI.
 
 ## Permissions
 

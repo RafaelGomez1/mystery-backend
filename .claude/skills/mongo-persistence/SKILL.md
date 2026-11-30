@@ -57,8 +57,10 @@ Declare only the queries a port function needs. Use derived queries or `@Query`;
 `ReactiveMongoTemplate` into the adapter. Never expose this interface or `JpaSession` outside `persistence`.
 
 ### 3. Adapter: no error handling
+No `@Component`: the adapter is a plain class, declared as a `@Bean` (returning the port type) in the module's
+`<Module>Dependencies` (see `architecture.md`):
+`@Bean fun sessionRepository(repository: JpaSessionRepository): SessionRepository = MongoSessionRepository(repository)`.
 ```kotlin
-@Component
 class MongoSessionRepository(
     private val repository: JpaSessionRepository,
 ) : SessionRepository {

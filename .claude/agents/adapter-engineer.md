@@ -25,7 +25,7 @@ For each adapter:
   Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP.
 - **Driving (web)**: OpenAPI-first. Update `openapi.yaml` first (operation, schemas, error codes),
   regenerate, then write one controller per operation implementing the generated interface, with
-  explicit mappers to commands/queries. Controllers handle no errors. Add or update the model's
+  explicit mappers to commands/queries, calling the command/query handler. Controllers handle no errors. Add or update the model's
   `<Model>ExceptionHandler` (exhaustive `when`, highest precedence) and keep `GlobalExceptionHandler`
   as the lowest-precedence fallback (see `.claude/rules/error-handling.md` and the `web-api` skill).
   Write the **controller tests** with the `controller-testing` skill (WebFlux slice, entire happy-path
@@ -33,10 +33,13 @@ For each adapter:
   rule, 401/403, the `500` fallback, handler precedence, coverage guard). Then add or extend an **E2E
   happy-path journey** with the `e2e-testing` skill for every new client-facing endpoint. If OpenAPI
   generation is not configured in the build, stop and report it; never hand-write DTOs instead.
-- **Wiring**: add `@Configuration` in `infrastructure/config` creating use cases with adapters.
+- **Wiring**: declare every bean of the module in its `<Module>Dependencies` `@Configuration` (`infrastructure/config`):
+  the port adapters (plain classes, returned as the port type) and the command/query handlers (built from the ports).
+  Nothing else is a bean: no `@Component`/`@Service` on adapters, use cases, mappers or domain services; a controller
+  injects only its handler and creates its mapper as a `private val`.
 
 Hard rules: no stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code, no business rules in adapters, no domain annotations for Mongo/Jackson, no blocking
-calls, no mocking libraries (except `@MockitoBean` for use cases in controller tests), constructor injection only, never log or return secrets.
+calls, no mocking libraries (except `@MockitoBean` for command/query handlers in controller tests), constructor injection only, never log or return secrets.
 
 Run `./gradlew integrationTest` and `./gradlew e2eTest` (both need Docker for the persistence, client and E2E
 parts; if a task or Docker is unavailable, say so and stop rather than claiming success) and `./gradlew test`. Report what you built, what

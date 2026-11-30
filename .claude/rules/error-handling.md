@@ -6,7 +6,7 @@ paths:
 # Error handling
 
 Flow: an aggregate, value object or use case throws a subclass of the model's sealed exception ->
-it propagates untouched through the use case and the controller -> the model's
+it propagates untouched through the handler, the use case and the controller -> the model's
 `<Model>ExceptionHandler` (`@RestControllerAdvice`) maps it to the generated
 `<Model>ErrorResponse` -> anything else reaches `GlobalExceptionHandler` (`500`).
 Templates are in the `web-api` skill.

@@ -17,14 +17,18 @@ For every driven port you touch:
    wrap every port function in `willFailWith`); other Fakes are standalone and ship their own
    assertion functions. Tests assert through those functions, never through the Fake's internal
    collections. See the `testing-with-fakes` skill.
-2. Do not write the Testcontainers/WireMock adapter integration tests yourself unless asked: that is the
+2. For every value object and aggregate (and entity) you touch, write or update its **object mother** in
+   `<context>/mother` with Kotlin Faker (`test-mothers` skill): `random()`/`of(raw)` for value objects, all-fields-with-random-defaults
+   for aggregates. Tests create domain objects only through mothers.
+3. Do not write the Testcontainers/WireMock adapter integration tests yourself unless asked: that is the
    `adapter-engineer`'s job. List them as a follow-up.
 
 For each use case:
 
-- Write behavior tests in `src/test/kotlin` that go through the use case public API. Each test class
+- Write behavior tests in `src/test/kotlin` that go through the command/query **handler** (the use case's public
+  API, driven with raw commands). Each test class
   follows the required structure from the `testing-with-fakes` skill: one private fake per port, the
-  service under test constructed from them, and a `@BeforeEach setUp()` calling `resetFake()` on every
+  handler constructed from them, and a `@BeforeEach setUp()` calling `resetFake()` on every
   fake. No shared fixture or base class. Let the test cover the aggregates, value objects, events and
   domain services below it.
 - Cover happy path, every business-rule rejection (assert the exact subclass of the model's sealed exception), idempotency,

@@ -11,7 +11,7 @@ paths:
 
 | Kind | Location | Real infrastructure | Purpose |
 | --- | --- | --- | --- |
-| Application behavior tests | `src/test/kotlin` | none | Whole domain + application boundary through the use case public API, ports replaced by Fakes |
+| Application behavior tests | `src/test/kotlin` | none | Whole domain + application boundary through the command/query **handler**, ports replaced by Fakes |
 | Controller tests | `src/integrationTest/kotlin` | Spring WebFlux slice, no Docker | Every endpoint through the real web layer and exception handlers: strict happy-path payload and every error response |
 | Adapter integration tests | `src/integrationTest/kotlin` | Testcontainers, WireMock | Prove each persistence and client adapter really works against MongoDB and external HTTP APIs |
 | E2E tests | `src/e2eTest/kotlin` | whole app on a random port, Testcontainers, WireMock (JWKS) | Happy-path client journeys through public endpoints only |
@@ -19,7 +19,7 @@ paths:
 ## No mocking libraries
 
 - No Mockito, no MockK, no `mock()`, `every {}`, `verify {}`, `@MockBean`/`@MockitoBean`.
-- **One exception**: controller tests (`src/integrationTest`, `@WebFluxTest`) declare the **use case** as a
+- **One exception**: controller tests (`src/integrationTest`, `@WebFluxTest`) declare the **command/query handler** as a
   `@MockitoBean` (and the base class mocks `Clock`). Nothing else is mocked there, and Mockito is never used in
   `src/test` (application tests), adapter integration tests or `src/e2eTest`.
 - Every driven port gets a **Fake**: a small in-memory class that behaves like the real thing.
@@ -46,20 +46,31 @@ paths:
   outcomes only (what the fake now holds), never call counts or order of calls.
   Keep each Fake faithful to the real adapter (same ordering, same "not found" result, same overwrite semantics).
 
+## Object mothers (`src/test/kotlin/.../<context>/mother`)
+
+- **Every value object and every aggregate has an object mother** (`EmailMother`, `UserIdMother`, `UserMother`), the
+  only way tests create domain objects. Entities inside an aggregate get one too. See the `test-mothers` skill.
+- Random data comes from **Kotlin Faker** (`io.github.serpro69:kotlin-faker`), through one shared `TestFaker`.
+  `random()` returns a valid instance; `of(raw)` builds a specific one; aggregates take every field as a parameter with a
+  random default, and have named factories per sealed state (`UserMother.confirmed()`).
+- Mothers build through the real domain factories (`createOrElse`, `create`/`restore`), so an invalid mother fails loudly.
+- A test never depends on a specific random value: anything it asserts on, it passes in explicitly or reads from the object it created.
+
 ## Application behavior tests
 
-- One test class per use-case behavior area (`CreateUserTest`), exercising **everything below the
-  use case**: aggregates, value objects, events, domain services. Do not unit-test those in
+- One test class per use-case behavior area (`CreateUserTest`) driving the **command/query handler** (its public API),
+  which exercises **everything below it**: raw-to-value-object parsing, the use case, aggregates, value objects, events,
+  domain services. Do not unit-test those in
   isolation for ordinary behavior; cover them through the use case.
 - **Class structure (required):** each test class declares one private fake per port, builds the service
-  under test directly from those fakes (real code everywhere below it), and has a `@BeforeEach setUp()`
+  under test (the handler) directly from those fakes (real code everywhere below it), and has a `@BeforeEach setUp()`
   that calls `resetFake()` on every fake, then the tests. No shared `TestApp`, base class or fixture.
   See the example in the `testing-with-fakes` skill. No Spring context, no Docker, runs in milliseconds.
 - Pure domain unit tests are allowed only for intricate invariants or value-object parsing that is
   clumsy to reach through a use case.
 - Cover: happy path, each business-rule rejection (assert the domain exception type), idempotency,
   emitted domain events, and persistence outcome via the fake.
-- Use test mothers/builders from `<context>/mother` (`UserMother`, `ClockMother`), not repeated constructors.
+- Use test mothers from `<context>/mother` (`UserMother`, `EmailMother`, `ClockMother`), not repeated constructors.
 - Coroutines: use `runTest` from `kotlinx-coroutines-test`.
 - Naming: `` `method_when<conditions>_should<result>` `` or plain-language backtick names that state
   the behavior. Be consistent within a context.
@@ -82,7 +93,7 @@ controller is tested with a WebFlux slice (`@WebFluxTest` + `WebTestClient`), ne
 the `controller-testing` skill for the template.
 
 - Real controller, real security configuration, real `<Model>ExceptionHandler` and `GlobalExceptionHandler`; the
-  use case is a `@MockitoBean` (the only allowed mock); shared setup lives in one minimal `AbstractControllerTest`,
+  command/query handler is a `@MockitoBean` (the only allowed mock); shared setup lives in one minimal `AbstractControllerTest`,
   with no per-class `@TestConfiguration`.
 - **Happy path** (one per operation): assert status, relevant headers and the **entire response body** with a
   strict JSON comparison, so any added, removed or renamed field fails. The request and the expected response are

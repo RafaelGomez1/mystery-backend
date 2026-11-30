@@ -1,6 +1,6 @@
 ---
 name: controller-testing
-description: Controller tests through a WebFlux slice (@WebFluxTest + WebTestClient) with the use case as a @MockitoBean: the happy path asserts the entire payload strictly, and every error condition is checked through the real exception handlers. Use when adding or changing a controller, an endpoint, its payloads or its error responses.
+description: Controller tests through a WebFlux slice (@WebFluxTest + WebTestClient) with the command/query handler as a @MockitoBean: the happy path asserts the entire payload strictly, and every error condition is checked through the real exception handlers. Use when adding or changing a controller, an endpoint, its payloads or its error responses.
 ---
 
 Read `.claude/rules/testing.md` and `.claude/rules/error-handling.md`.
@@ -13,11 +13,14 @@ the WebFlux equivalent of `@WebMvcTest`, `@WebFluxTest` with `WebTestClient`. Th
 `<Operation>ControllerTest`.
 
 ## Mocks are allowed here, and only here
-The use case is a `@MockitoBean`. This is the single place Mockito is permitted (see `testing.md`):
-- Mock **use cases** (and the shared `Clock` in the base class). Never ports, aggregates, value objects or handlers.
+The **command/query handler** (the only thing a controller depends on) is a `@MockitoBean`. This is the single place
+Mockito is permitted (see `testing.md`):
+- Mock **command/query handlers** (and the shared `Clock` in the base class). Never ports, use cases, aggregates,
+  value objects or exception handlers.
 - The controller test proves the web contract: request to command mapping, response payload, error responses.
   Business behavior is proven by the application tests, so do not re-test it here.
-- Everything else in the slice is real: controller, security configuration, mappers, both kinds of handlers.
+- Everything else in the slice is real: controller, its mapper (the controller creates it itself), security
+  configuration, both exception handlers (`<Model>ExceptionHandler`, `GlobalExceptionHandler`).
 - Needs `mockito-kotlin` (`whenever`, `verifyBlocking`) on the `integrationTest` classpath. Pin its version in
   `build.gradle.kts` (Spring Boot does not manage it) and confirm Mockito itself comes in through the Spring test starters.
 
@@ -51,15 +54,14 @@ abstract class AbstractControllerTest {
 Keep it this small. Do not add helpers for request building or assertions until three tests need the same one.
 
 ## A controller test class
-One class per controller (or per operation). Declare the use cases the controller depends on as `@MockitoBean`
-(same idea as listing every use case the controller injects) and import the model's handler plus any real
-collaborator of the controller (mappers).
+One class per controller (or per operation). Declare the command/query handlers the controller injects as
+`@MockitoBean` and import the model's exception handler. Nothing else is needed: the mapper is created by the
+controller.
 ```kotlin
-@WebFluxTest(controllers = [UserController::class])
-@Import(UserExceptionHandler::class, UserApiMapper::class)
+@WebFluxTest(controllers = [CreateUserController::class])
+@Import(UserExceptionHandler::class)
 class CreateUserControllerTest : AbstractControllerTest() {
-    @MockitoBean private lateinit var createUser: CreateUser
-    @MockitoBean private lateinit var findUser: FindUser   // every use case the controller injects
+    @MockitoBean private lateinit var handler: CreateUserCommandHandler   // every handler the controller injects
 
     // tests below
 }
@@ -70,14 +72,22 @@ field in the base class is processed, and the strict JSON comparison API of the 
 (`JsonCompareMode.STRICT` in recent versions).
 
 ## Happy path: the whole payload, strictly
-One test per operation. Stub the use case with the aggregate built by a test mother, assert status, relevant
+One test per operation. Stub the handler with an aggregate built by its test mother (every field explicit, so the
+expected JSON is literal; see `test-mothers`), assert status, relevant
 headers and the **entire** body with a strict JSON comparison (any added, removed or renamed field fails), and
 verify the controller passed the right command.
 ```kotlin
 @Test
 fun `creating a user returns 201 and the created user`() = runTest {
-    whenever(createUser(CreateUserCommand(name = "Ada", email = "ada@example.com")))
-        .thenReturn(UserMother.ada())   // id 6f1c0a52-..., createdAt = NOW
+    whenever(handler.handle(CreateUserCommand(name = "Ada", email = "ada@example.com")))
+        .thenReturn(
+            UserMother.random(
+                id = UserIdMother.of("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"),
+                name = UserNameMother.of("Ada"),
+                email = EmailMother.of("ada@example.com"),
+                createdAt = NOW,
+            ),
+        )
 
     authenticated()
         .post().uri("/users")
@@ -98,7 +108,7 @@ fun `creating a user returns 201 and the created user`() = runTest {
             JsonCompareMode.STRICT,
         )
 
-    verifyBlocking(createUser) { invoke(CreateUserCommand(name = "Ada", email = "ada@example.com")) }
+    verifyBlocking(handler) { handle(CreateUserCommand(name = "Ada", email = "ada@example.com")) }
 }
 ```
 - Write the request and the expected response as **literal JSON in the test**, never built from the generated DTOs:
@@ -108,12 +118,12 @@ fun `creating a user returns 201 and the created user`() = runTest {
 
 ## Error conditions: every one, with the full body
 Each test asserts the status **and** the full error body (`timestamp`, `code`, `error`) strictly. Arrange the
-condition by making the mocked use case throw the exception, so the real handlers answer.
+condition by making the mocked handler throw the exception, so the real exception handlers answer.
 
 | Condition | How to trigger it | Expected |
 | --- | --- | --- |
-| Each subclass of the model's sealed exception the operation can raise | `whenever(createUser(cmd)).thenThrow(EmailAlreadyTaken(email))` | the status/code/message from the model's handler |
-| Each request validation rule in the spec (missing required field, wrong type, bad format, out of range) | send the invalid body (use case never reached) | `400` with `INVALID_REQUEST` |
+| Each subclass of the model's sealed exception the operation can raise | `whenever(handler.handle(cmd)).thenThrow(EmailAlreadyTaken(email))` | the status/code/message from the model's exception handler |
+| Each request validation rule in the spec (missing required field, wrong type, bad format, out of range) | send the invalid body (handler never reached) | `400` with `INVALID_REQUEST` |
 | Malformed JSON, wrong content type | send it | `400` (or `415`) with the `ErrorResponse` shape |
 | Unauthenticated | call with plain `client` | `401` |
 | Not allowed (when the endpoint needs an authority) | `client.mutateWith(mockJwt())` without it | `403` |
@@ -122,8 +132,8 @@ condition by making the mocked use case throw the exception, so the real handler
 ```kotlin
 @Test
 fun `a taken email returns 409 with EMAIL_ALREADY_TAKEN`() = runTest {
-    whenever(createUser(CreateUserCommand(name = "Bob", email = "ada@example.com")))
-        .thenThrow(EmailAlreadyTaken(Email.createOrElse("ada@example.com") { error("invalid") }))
+    whenever(handler.handle(CreateUserCommand(name = "Bob", email = "ada@example.com")))
+        .thenThrow(EmailAlreadyTaken(EmailMother.of("ada@example.com")))
 
     authenticated()
         .post().uri("/users")
@@ -138,7 +148,7 @@ fun `a taken email returns 409 with EMAIL_ALREADY_TAKEN`() = runTest {
 }
 ```
 This also proves handler precedence: a model failure is answered by its model handler, not the global one.
-For validation failures also `verifyNoInteractions(createUser)`: the request must be rejected before the use case.
+For validation failures also `verifyNoInteractions(handler)`: the request must be rejected before the handler.
 
 ### Coverage guard (once per model)
 Fail when a sealed subclass is added without a controller scenario:
@@ -152,7 +162,7 @@ fun `every UserException subclass has a controller scenario`() {
 
 ## Checklist
 - `@WebFluxTest` + `WebTestClient`; real controller, real security config, real model handler, real global handler.
-- Use cases (and the base class's `Clock`) are `@MockitoBean`; no other mocks; no per-class `@TestConfiguration`.
+- Command/query handlers (and the base class's `Clock`) are `@MockitoBean`; no other mocks; no per-class `@TestConfiguration`.
 - Shared setup lives in `AbstractControllerTest` and stays minimal.
 - Happy path: status, headers, entire body, strict, literal JSON, command verified through the stub.
 - Every sealed subclass, every validation rule, malformed body, 401, 403 where it applies, and the 500 fallback.

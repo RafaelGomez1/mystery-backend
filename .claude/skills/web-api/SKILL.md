@@ -56,15 +56,18 @@ the generated method signature exactly. No error handling, no business rules.
 ```kotlin
 @RestController
 class CreateUserController(
-    private val createUser: CreateUser,
-    private val mapper: UserApiMapper,
+    private val handler: CreateUserCommandHandler,   // the only injected dependency: a bean
 ) : CreateUserApi {
+
+    private val mapper = UserApiMapper()             // plain logic: created here, not a bean
 
     // plain success type; the 201 comes from the generated @ResponseStatus
     override suspend fun createUser(request: CreateUserRequest): UserResponse =
-        mapper.toResponse(createUser(mapper.toCommand(request)))
+        mapper.toResponse(handler.handle(mapper.toCommand(request)))
 }
 ```
+Controllers depend on the command/query **handler**, never on a use case or a repository. The mapper has no
+annotation and no state; if several controllers need it, each creates its own (or make it a Kotlin `object`).
 Generated types stay in `infrastructure/web`: map them to commands/queries and back with an explicit
 mapper; they never enter application or domain. Validate request **shape** with Jakarta Validation
 in the spec (generated constraints); business rules stay in the domain.

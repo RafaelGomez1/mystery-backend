@@ -16,12 +16,19 @@ Base package: `mystery.game.backend`.
    never the reverse.
 3. **No mocking libraries, with one exception.** No Mockito, no MockK. Every driven port has a hand-written
    **Fake** (in-memory, deterministic). The only exception: controller tests (`src/integrationTest`) declare the
-   use case as a `@MockitoBean`. See `.claude/rules/testing.md`.
+   command/query handler as a `@MockitoBean`. See `.claude/rules/testing.md`.
 4. **Application tests are behavior tests that span the boundary.** A "create user" test
-   drives the use case through its public API with fakes for the ports and asserts on
-   outcomes. It exercises the use case, aggregates, value objects, domain events and domain
+   drives the command handler through its public API with fakes for the ports and asserts on
+   outcomes. It exercises the handler, use case, aggregates, value objects, domain events and domain
    services together, not one class in isolation.
-5. **Adapters are tested against real things.** Persistence adapters with Testcontainers,
+5. **Handlers, plain-object logic, minimal beans.** Each use case has its own package in `application`
+   with a command/query, a command/query **handler** (takes the ports, builds the use case as a `private val`,
+   turns raw input into value objects) and the use case. Only port **adapters** and **handlers** are Spring beans,
+   declared in one `<Module>Dependencies` configuration per module. Use cases, mappers and domain services are
+   created with `X(dependencies)` where needed, never injected.
+6. **Object mothers.** Every value object and aggregate has a mother in `src/test` built on Kotlin Faker
+   (`random()`, explicit overrides). Tests never repeat constructors.
+7. **Adapters are tested against real things.** Persistence adapters with Testcontainers,
    outbound HTTP clients with WireMock. Controllers are tested through a WebFlux slice (strict happy-path
    payload, every error response); E2E tests cover happy-path client journeys only.
 
@@ -30,13 +37,14 @@ Base package: `mystery.game.backend`.
 ```
 mystery.game.backend.<context>/
   domain/          pure Kotlin: aggregates, value objects, events, exceptions, domain services
-  application/     use cases + driven ports (interfaces); pure Kotlin
+  application/     one package per use case (command/query, handler, use case) + driven ports; pure Kotlin
+    <use-case>/    e.g. create/: CreateUserCommand, CreateUserCommandHandler, UserCreator
     port/          driven (outbound) ports: repositories, gateways, publishers, Clock, IdGenerator
   infrastructure/
     web/           driving adapters: controllers implementing generated OpenAPI interfaces, mappers, exception handlers
     persistence/   Spring Data MongoDB: Jpa* documents + conversion extension functions, CoroutineCrudRepository interfaces, port adapters
     client/        outbound HTTP adapters (WebClient)
-    config/        Spring @Configuration that wires use cases and adapters
+    config/        <Module>Dependencies: the one @Configuration declaring the module's beans (adapters and handlers)
 mystery.game.backend.shared/   cross-cutting: shared kernel types, error handling, observability, security config
 ```
 
@@ -79,11 +87,13 @@ saying anything is done. A person reviews and merges.
 - Domain and application code must not import `org.springframework.*`, `org.springframework.data.*`,
   `tools.jackson.*`, `org.mongodb.*` or `org.bson.*`.
 - No `io.mockk` anywhere. `org.mockito` / `@MockitoBean` only in controller tests under `src/integrationTest`,
-  and only to mock use cases (and the `Clock` in the controller-test base class); never in `src/test` or `src/e2eTest`.
+  and only to mock command/query handlers (and the `Clock` in the controller-test base class); never in `src/test` or `src/e2eTest`.
 - Business failures are thrown only as a subclass of the model's sealed `<Model>Exception`.
   Controllers handle no errors: one `<Model>ExceptionHandler` per sealed exception maps it to the
   generated error response, and one `GlobalExceptionHandler` covers everything else
   (`.claude/rules/error-handling.md`). Client messages are short and stable; technical detail goes to logs.
+- Beans: only port adapters and command/query handlers, declared with `@Bean` in `<Module>Dependencies`. No
+  `@Component`/`@Service` on use cases, mappers, domain services or adapters; controllers depend on handlers, not use cases.
 - Use `suspend` functions and `Flow` for async code. Never block (`runBlocking`, `.block()`) in main code.
   Never use stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code: it swallows cancellation.
 - Value objects have private constructors and a `createOrElse(raw) { error }` factory; variants with

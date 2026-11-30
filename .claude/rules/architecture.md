@@ -38,14 +38,42 @@ live in `application/port`; the application layer never names an adapter.
 ## Application layer (`<context>/application`)
 
 - Pure Kotlin, no Spring annotations (wiring lives in `infrastructure/config`).
-- A **use case** is one class, one public `suspend operator fun invoke(command)`, named as a verb
-  phrase in the ubiquitous language: `CreateUser`, `AccuseSuspect`, `FindCase`.
-  It is the driving port: controllers depend on the use case class directly.
-- Commands and queries are plain data classes: `<Verb><Noun>Command`, `Find<Noun>Query`.
-  Return domain-agnostic results (a small result/view type or the domain object when reading),
-  never framework types.
+- **One package per use case**, inside the context's `application` package: `application/create/`,
+  `application/confirm/`, `application/find/`. Each holds three pieces:
+  - `<Verb><Noun>Command` / `Find<Noun>Query`: a plain data class of **raw** input (strings, numbers), no value objects.
+  - `<Verb><Noun>CommandHandler` / `Find<Noun>QueryHandler`: the **driving port**. Its constructor takes **only the ports**
+    the use case needs. It builds the use case itself as a `private val` from those ports, turns the raw command
+    into value objects with `createOrElse(raw) { <Model>Exception }`, and calls the use case. It is the only thing
+    controllers depend on. Public function: `suspend fun handle(command)`.
+  - the **use case** (a verb-agent noun in the ubiquitous language: `UserConfirmer`, `SuspectAccuser`, `CaseFinder`): one class,
+    one public `suspend operator fun invoke(...)` taking **value objects**; orchestration only.
+- The handler does parsing and delegation, nothing else (no rules, no loops over ports). The use case never sees raw input.
+- A handler returns what its use case returns: `Unit`, the aggregate or a small result/view type; never framework types.
+```kotlin
+class ConfirmUserCommandHandler(repository: UserRepository) {
+    private val confirmer = UserConfirmer(repository)
+
+    suspend fun handle(command: ConfirmUserCommand) {
+        val id = UserId.createOrElse(command.id) { InvalidUserId(command.id) }
+        confirmer(id)
+    }
+}
+
+class UserConfirmer(private val repository: UserRepository) {
+    suspend operator fun invoke(id: UserId) {
+        val user = repository.find(FindUserCriteria.ById(id)) ?: throw UserNotFound(id)
+        user.confirm()
+        repository.save(user)
+    }
+}
+```
 - Orchestration only: load, call domain behavior, save, publish events. **No business rules here.**
   If you are writing an `if` about the game rules, it belongs in the domain.
+- **Dependency injection**: only **adapters of ports** and **command/query handlers** are beans (plus Spring's own
+  stereotypes: controllers, exception-handler advices, configuration). Use cases, mappers, domain services and
+  anything else that only performs logic are **never beans**: create them with `private val x = X(dependencies)` where
+  they are needed (a handler builds its use case; a controller builds its mapper). Never annotate them with
+  `@Component`/`@Service`.
 - **Driven ports** are interfaces in `application/port`, expressed in domain language
   (`UserRepository.save(user)`, not `insertDocument`). Include infrastructure concerns that must be
   deterministic in tests: `Clock`, `IdGenerator`, `DomainEventPublisher`.
@@ -73,7 +101,8 @@ live in `application/port`; the application layer never names an adapter.
 - `web`: **OpenAPI-first.** `openapi.yaml` is the source of truth; request/response DTOs and endpoint
   interfaces are generated from it and never hand-written. WebFlux controllers (one per operation:
   `Create*Controller`, `Get*Controller`) implement the generated interfaces and map generated types
-  to commands/queries with explicit mappers; generated types never enter application or domain.
+  to commands/queries with explicit mappers; generated types never enter application or domain. A controller
+  depends on its **command/query handler** only, and creates its mapper as a `private val` (the mapper is not a bean).
   Controllers have no error handling and no business rules. Errors are handled by one
   `<Model>ExceptionHandler` per sealed exception plus one `GlobalExceptionHandler`
   (see `error-handling.md`).
@@ -87,7 +116,20 @@ live in `application/port`; the application layer never names an adapter.
   Data interface or the documents outside `persistence`.
 - `client`: outbound adapters over `WebClient`, with timeouts, mapping external DTOs to domain
   concepts at the boundary. External models never leak inward.
-- `config`: `@Configuration` classes create use cases and wire ports to adapters.
+- `config`: one `@Configuration` class per module named `<Module>Dependencies` (`UserDependencies`,
+  `SharedDependencies`) that declares **every bean of that module**: the port adapters (for example
+  `MongoUserRepository(jpaUserRepository)`, returned as the port type) and the command/query handlers (built from
+  the ports). Adapters carry no `@Component`; this class is the only place `@Bean` appears.
+```kotlin
+@Configuration
+class UserDependencies {
+    @Bean
+    fun userRepository(repository: JpaUserRepository): UserRepository = MongoUserRepository(repository)
+
+    @Bean
+    fun confirmUserCommandHandler(repository: UserRepository) = ConfirmUserCommandHandler(repository)
+}
+```
 - Constructor injection only. No field injection, no `@Autowired` on fields.
 
 ## Cross-context rules
@@ -100,6 +142,7 @@ live in `application/port`; the application layer never names an adapter.
 
 - Anemic domain: aggregates are bags of getters/setters and the use case holds the rules.
 - Framework annotation or type in `domain` or `application`.
+- A use case, command or handler placed outside its own `application/<use-case>/` package.
 - A port named after its technology (`MongoUserRepository` in `application/port`).
 - A port function no use case calls.
 - A repository port method named anything but `save`/`find`/`search`/`delete`; `save` returning a value or taking loose
@@ -108,6 +151,10 @@ live in `application/port`; the application layer never names an adapter.
 - An enum plus nullable fields, or boolean flags, where a sealed type would model the variants.
 - A `when` over a sealed type with an `else` branch.
 - A use case calling another use case instead of sharing a domain service or a port.
+- A controller (or anything else) depending on a use case instead of the handler; a handler that receives a use case,
+  mapper or domain service instead of ports, or that holds rules; a use case receiving raw strings/numbers.
+- `@Component`, `@Service`, `@Repository` or `@Bean` on a use case, mapper, domain service or adapter, or `@Bean`
+  outside a `<Module>Dependencies` class.
 - Persistence document returned from a use case or controller, or a use case/controller depending on a Spring Data repository instead of the port.
 - `jakarta.persistence`, Hibernate, `@Entity` or `JpaRepository` anywhere: persistence is Spring Data MongoDB only.
 - Exception message returned to the client; business failure thrown as anything but the model's sealed exception.
