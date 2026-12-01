@@ -9,6 +9,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
@@ -69,13 +70,15 @@ class InvestigationEventFeed(
 
     // Joining reads the hub's position and registers the subscriber in one step, so every event after that position
     // reaches the subscriber's channel and every event up to it comes from the database: nothing is lost or repeated.
+    // The channel is only drained once replay ends, so a replay during which more than BUFFER events arrive is
+    // disconnected afterwards; with the few events a game produces that cannot happen in practice.
     private suspend fun join(
         investigationId: String,
         latestAtConnect: Long,
     ): Subscription =
         lock.withLock {
             val hub = hubs.getOrPut(investigationId) { startHub(investigationId, latestAtConnect) }
-            val subscription = Subscription(joinedAt = hub.publishedUpTo, events = Channel(BUFFER))
+            val subscription = Subscription(hub, joinedAt = hub.publishedUpTo, events = Channel(BUFFER))
             hub.subscribers += subscription
             subscription
         }
@@ -95,15 +98,20 @@ class InvestigationEventFeed(
     ) {
         withContext(NonCancellable) {
             lock.withLock {
-                val hub = hubs.getValue(investigationId)
+                val hub = subscription.hub
                 hub.subscribers -= subscription
                 subscription.events.close()
-                if (hub.subscribers.isEmpty()) {
-                    hub.poller.cancel()
-                    hubs.remove(investigationId)
-                }
+                if (hub.subscribers.isEmpty()) stop(investigationId, hub)
             }
         }
+    }
+
+    private fun stop(
+        investigationId: String,
+        hub: Hub,
+    ) {
+        hub.poller.cancel()
+        hubs.remove(investigationId, hub)
     }
 
     private fun replay(
@@ -124,27 +132,42 @@ class InvestigationEventFeed(
             }
         }
 
-    // One search per poll serves every subscriber of the investigation.
+    // Publishing in order is only safe because sequence numbers are allocated inside the recording transaction: a
+    // later sequence can never become visible before an earlier one, so advancing to the last event seen skips nothing.
     private suspend fun poll(
         investigationId: String,
         hub: Hub,
     ) {
+        var failures = 0
         flow<Nothing> {
             while (true) {
                 val page = search.handle(SearchInvestigationEventsQuery(investigationId, hub.publishedUpTo, PAGE))
-                publish(hub, page)
+                failures = 0
+                publish(investigationId, hub, page)
                 if (page.size < PAGE) delay(pollInterval)
             }
         }.retryWhen { cause, _ ->
-            log.warn("Polling the events of investigation {} failed, retrying", investigationId, cause)
-            delay(retryDelay)
-            true
+            failures++
+            if (failures == 1) {
+                log.warn("Polling the events of investigation {} failed, retrying", investigationId, cause)
+            } else {
+                log.warn("Polling the events of investigation {} failed {} times in a row: {}", investigationId, failures, cause.message)
+            }
+            if (failures >= MAX_CONSECUTIVE_FAILURES) {
+                false
+            } else {
+                delay(retryDelay)
+                true
+            }
+        }.catch {
+            giveUp(investigationId, hub)
         }.collect()
     }
 
     // A subscriber that is too far behind is disconnected instead of holding the others back;
     // its client reconnects with the last event id and the missed events come from the database.
     private suspend fun publish(
+        investigationId: String,
         hub: Hub,
         events: List<InvestigationEvent>,
     ) {
@@ -155,10 +178,24 @@ class InvestigationEventFeed(
                 hub.subscribers -= tooSlow.toSet()
                 hub.publishedUpTo = event.sequence.value
             }
+            if (hub.subscribers.isEmpty()) stop(investigationId, hub)
+        }
+    }
+
+    // After repeated failures the subscribers are disconnected: their clients reconnect and get a real status code.
+    private suspend fun giveUp(
+        investigationId: String,
+        hub: Hub,
+    ) {
+        lock.withLock {
+            hub.subscribers.forEach { it.events.close() }
+            hub.subscribers.clear()
+            stop(investigationId, hub)
         }
     }
 
     private class Subscription(
+        val hub: Hub,
         val joinedAt: Long,
         val events: Channel<InvestigationEvent>,
     )
@@ -173,5 +210,6 @@ class InvestigationEventFeed(
     private companion object {
         const val PAGE = PageSize.MAX
         const val BUFFER = 1000
+        const val MAX_CONSECUTIVE_FAILURES = 10
     }
 }

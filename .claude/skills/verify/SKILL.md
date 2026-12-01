@@ -10,8 +10,9 @@ Run, read the output, and report. Never say "passing" without having run it.
 
 **1. Static rule checks** (use Grep; each must return nothing):
 - Mocking libraries: `import io.mockk`, `@MockBean` and `mockk` anywhere; `import org.mockito`, `@MockitoBean` and
-  `mockito` outside `src/integrationTest/**/infrastructure/rest` and `src/integrationTest/**/shared/rest` (controller
-  tests and their base class); `build.gradle.kts` may declare mockito only on the `integrationTest` classpath.
+  `mockito` outside controller tests, their security tests and their base class:
+  `grep -rlE "org\.mockito|@MockitoBean" src | grep -vE "/(AbstractControllerTest|[A-Za-z]+(ControllerTest|SecurityTest))\.kt$"`;
+  `build.gradle.kts` may declare mockito only on the `integrationTest` classpath.
   In controller tests, a `@MockitoBean` whose type is not a `*CommandHandler`/`*QueryHandler` or `Clock`, and any `@TestConfiguration`.
 - Framework leaks: `import org.springframework`, `import org.bson`, `import org.springframework.data`, `import tools.jackson` under any `*/domain/*` or `*/application/*` path in `src/main/kotlin`.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
@@ -46,15 +47,18 @@ Run, read the output, and report. Never say "passing" without having run it.
   - Old names: `find src -type d \( -path '*/infrastructure/web' -o -path '*/infrastructure/persistence' -o -path '*/shared/web' -o -path '*/shared/persistence' \)`.
   - Technical names only: `find src -type d -path '*/infrastructure/*' | grep -v '\.claude' | sed -E 's|.*/infrastructure/([^/]+).*|\1|' | sort -u` may list only
     `rest`, `database`, `client`, `config` and `generator`; any other name is a finding to raise with the user.
-  - Controllers: `find src/main -name '*Controller.kt' | grep -vE '/infrastructure/rest/[a-z]+/[A-Za-z]+Controller\.kt$'`, and each
-    `rest/<operation>/` package holds exactly one `*Controller.kt`.
+  - Controllers: `find src/main -name '*Controller.kt' | grep -vE '/infrastructure/rest/[a-z]+/[A-Za-z]+Controller\.kt$'`;
+    one per operation package: `find src/main -name '*Controller.kt' -exec dirname {} \; | sort | uniq -c | awk '$1 != 1'`;
+    no controller hidden in another file name: `grep -rlE '@RestController([^A-Za-z]|$)' src/main | grep -v 'Controller\.kt$'` (the pattern must not match `@RestControllerAdvice`).
   - Exception handlers: `find src/main -name '*ExceptionHandler.kt' | grep -vE '/(infrastructure|shared)/rest/[A-Za-z]+ExceptionHandler\.kt$'`.
   - Database classes: `find src/main \( -name 'Jpa*.kt' -o -name 'Mongo*.kt' \) | grep -vE '/database/'`.
-  - Operation isolation: a file under `rest/<operation>/` importing `...rest.<other-operation>.` (compare each file's own operation
-    with the `.rest.<x>.` segments of its imports; shared code belongs directly in `rest/`).
+  - Operation isolation (shared code belongs directly in `rest/`):
+    `for f in $(find src -path '*/infrastructure/rest/*/*.kt'); do own=$(echo $f | sed -E 's|.*/infrastructure/rest/([a-z]+)/.*|\1|'); grep -nE "^import .*\.infrastructure\.rest\.[a-z]+\." $f | grep -v "\.rest\.$own\." | sed "s|^|$f: |"; done`.
   - Package equals directory, for every Kotlin file:
     `for f in $(find src -name '*.kt'); do d=$(dirname "$f" | sed -E 's|^src/[^/]+/kotlin/||; s|/|.|g'); grep -q "^package $d$" "$f" || echo "$f"; done`.
-  - Tests mirror main: each directory under `src/integrationTest/**/infrastructure/` and `**/shared/` has a same-named directory under `src/main`.
+  - Tests mirror main:
+    `for t in $(find src/integrationTest -type d \( -path '*/infrastructure/*' -o -path '*/shared/*' \) | grep -v '\.claude'); do [ -d "${t/integrationTest/main}" ] || echo "$t"; done`.
+  - Explicit imports only (no wildcard imports): `grep -rn "^import .*\.\*$" src`.
 - Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`
   (a hit is a finding unless it rethrows `CancellationException`).
 - Controllers (`*Controller.kt`): any `try`, `catch`, `runCatching`, `ResponseEntity<*>` or `ResponseEntity<Any>`.

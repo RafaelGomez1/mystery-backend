@@ -43,9 +43,11 @@ paths:
   `assertDoesNotContain`, `assertDoesNotContainId`, `assertEmpty` (note: the `assertContains*` pair
   passes if **any** argument matches, so assert one element per call). Non-repository fakes ship their
   own (`events.assertPublished(UserCreated(id))`, `events.assertNothingPublished()`). They check
-  outcomes only (what the fake now holds), never call counts or order of calls. The one exception is
+  outcomes only (what the fake now holds), never call counts or order of calls. The two exceptions are
   `FakeTransactionRunner`, which counts transactions because "this work ran inside a transaction" has no other
-  observable outcome with Fakes (rollback itself is proven against real Mongo, see the transactions bullet below).
+  observable outcome with Fakes (rollback itself is proven against real Mongo, see the transactions bullet below), and
+  `FakeInvestigationEventRepository.searchesSoFar()`, which counts searches because "one poll loop serves many
+  subscribers" has no other observable outcome (tests compare the count over a time window, never an absolute number).
   Keep each Fake faithful to the real adapter (same ordering, same "not found" result, same overwrite semantics).
 
 ## Object mothers (`src/test/kotlin/.../<context>/<module>/mother`)

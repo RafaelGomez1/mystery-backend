@@ -109,6 +109,9 @@ paths:
         or `lastEventId` query parameter, the header winning) it first replays the events after it, flagged
         `replayed`, then continues live. Each SSE event has `id` = sequence, `event` = type and `data` = the JSON
         of `StreamedInvestigationEvent`. A `: heartbeat` comment is sent every 20 seconds.
+        Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
+        gets no body. An unknown investigation is not an error: the stream stays open and sends only heartbeats. A
+        client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
         Temporary: this operation is open (no token) and the role is a query parameter while seats are not wired.
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'

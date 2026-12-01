@@ -1,11 +1,10 @@
 package mystery.game.backend.investigation.events.infrastructure.rest.stream
 
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -116,6 +115,22 @@ class InvestigationEventFeedTest {
 
             first.sequences() shouldBe listOf(1L, 2L, 3L, 4L)
             late.sequences() shouldBe listOf(2L, 3L, 4L)
+        }
+
+    @Test
+    fun `an event committed but not yet polled when a subscriber joins is delivered once and as live`() =
+        runTest {
+            val feed = newFeed()
+            subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            record(1)
+            passTime(2.seconds)
+            record(2)
+
+            val late = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = 0)
+            passTime(2.seconds)
+
+            late.sequences() shouldBe listOf(1L, 2L)
+            late.replayed() shouldBe listOf(true, false)
         }
 
     @Test
@@ -264,6 +279,96 @@ class InvestigationEventFeedTest {
             passTime(500.seconds)
 
             slowReceived shouldBe (1L..400L).toList()
+        }
+
+    @Test
+    fun `a subscriber too far behind is disconnected and resumes from the log without loss or repeats`() =
+        runTest {
+            val feed = newFeed()
+            val received = mutableListOf<Long>()
+            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val slowSubscriber =
+                backgroundScope.launch {
+                    slowEvents.collect {
+                        delay(1.seconds)
+                        received += it.event.sequence.value
+                    }
+                }
+            runCurrent()
+
+            (1L..1500L).forEach { record(it) }
+            passTime(3.seconds)
+            passTime(2000.seconds)
+
+            slowSubscriber.isCompleted shouldBe true
+            received.isNotEmpty() shouldBe true
+            (received.size < 1500) shouldBe true
+            val resumed = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = received.last())
+            passTime(3.seconds)
+
+            (received + resumed.sequences()) shouldBe (1L..1500L).toList()
+        }
+
+    @Test
+    fun `a kicked subscriber that finishes after the others have left does not fail`() =
+        runTest {
+            val feed = newFeed()
+            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val slow = backgroundScope.launch { slowEvents.collect { delay(1.seconds) } }
+            val fast = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            runCurrent()
+
+            (1L..1500L).forEach { record(it) }
+            passTime(3.seconds)
+            fast.job.cancelAndJoin()
+            feed.activeInvestigations() shouldBe 0
+            passTime(2000.seconds)
+
+            slow.isCompleted shouldBe true
+            slow.isCancelled shouldBe false
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `a hub whose subscribers were all disconnected stops polling at once`() =
+        runTest {
+            val feed = newFeed()
+            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            backgroundScope.launch { slowEvents.collect { delay(1.seconds) } }
+            runCurrent()
+
+            (1L..1500L).forEach { record(it) }
+            passTime(3.seconds)
+
+            feed.activeInvestigations() shouldBe 0
+            searchesDuring(5.seconds) shouldBe 0
+        }
+
+    @Test
+    fun `repeated poll failures disconnect the subscribers and release the investigation`() =
+        runTest {
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            repeat(10) { repository.shouldFailWith(IllegalStateException("database unavailable")) }
+
+            passTime(60.seconds)
+
+            subscription.job.isCompleted shouldBe true
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `fewer poll failures than the limit are survived`() =
+        runTest {
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            record(1)
+            repeat(9) { repository.shouldFailWith(IllegalStateException("database unavailable")) }
+
+            passTime(60.seconds)
+
+            subscription.sequences() shouldBe listOf(1L)
+            subscription.job.isActive shouldBe true
         }
 
     private fun TestScope.newFeed() =

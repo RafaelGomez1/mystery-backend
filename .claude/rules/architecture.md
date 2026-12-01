@@ -181,7 +181,7 @@ class UserDependencies {
 - A hand-written API request/response DTO, or a controller that does not implement a generated interface.
 - A new endpoint or error code without the matching `openapi.yaml` change.
 - An `infrastructure` package named `web` or `persistence` (or a shared one), or any non-technical name: use `rest`,
-  `database`, `client`, `config`.
+  `database`, `client`, `config` (and `generator` for the adapters of code-generation ports).
 - A controller outside `infrastructure/rest/<operation>/`, two controllers in one operation package, an exception handler
   outside `rest/`, or an operation package importing another operation package.
 - A `Jpa*` or `Mongo*` class outside `infrastructure/database` (or `shared/database`).
