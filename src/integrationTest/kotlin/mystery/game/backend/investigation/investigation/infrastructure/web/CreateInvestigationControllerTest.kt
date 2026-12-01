@@ -231,7 +231,7 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
                 ),
                 Scenario(
                     TransitionDateBeforeCurrentStatus(id, at, at.plusHours(1)),
-                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    HttpStatus.UNPROCESSABLE_CONTENT,
                     "TRANSITION_DATE_BEFORE_CURRENT_STATUS",
                     "Transition date is before the current status date",
                 ),

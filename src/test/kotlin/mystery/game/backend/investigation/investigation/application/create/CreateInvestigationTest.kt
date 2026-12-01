@@ -8,7 +8,6 @@ import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.Progress
-import mystery.game.backend.investigation.investigation.domain.SearchInvestigationsCriteria
 import mystery.game.backend.investigation.investigation.domain.StageId
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
@@ -80,7 +79,7 @@ class CreateInvestigationTest {
     @Test
     fun `creating again for the same user and case returns the existing investigation without a new code or id`() =
         runTest {
-            declareNewInvestigation("12345678")
+            declareNewInvestigation("12345678", "87654321")
             val first = handler.handle(command)
             clock.resetFake()
 
@@ -90,6 +89,7 @@ class CreateInvestigationTest {
             assertEquals(first.investigation, second.investigation)
             assertEquals(DisplayCodeMother.of("12345678"), second.investigation.displayCode)
             repository.assertContains(first.investigation)
+            codeGenerator.assertCodesLeft(1)
         }
 
     @Test
@@ -100,7 +100,7 @@ class CreateInvestigationTest {
 
             handler.handle(command)
 
-            assertEquals(1, repository.search(SearchInvestigationsCriteria.ByUser(userId)).size)
+            repository.assertCount(1)
             repository.assertContains(first.investigation)
         }
 
@@ -244,6 +244,19 @@ class CreateInvestigationTest {
             declareNewInvestigation("12345678")
             val failure = IllegalStateException("db down")
             repository.shouldFailWith(failure)
+
+            val thrown = assertFailsWith<IllegalStateException> { handler.handle(command) }
+
+            assertEquals(failure, thrown)
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `a save failure after successful lookups bubbles up and nothing is persisted`() =
+        runTest {
+            declareNewInvestigation("12345678")
+            val failure = IllegalStateException("write failed")
+            repository.shouldFailOnSaveWith(failure)
 
             val thrown = assertFailsWith<IllegalStateException> { handler.handle(command) }
 

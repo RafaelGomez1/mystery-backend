@@ -10,7 +10,6 @@ import kotlinx.coroutines.withTimeout
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
-import mystery.game.backend.investigation.investigation.domain.SearchInvestigationsCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
@@ -77,57 +76,22 @@ class MongoInvestigationRepositoryTest(
         val id = InvestigationIdMother.random()
         val caseId = CaseIdMother.random()
         val userId = UserIdMother.random()
-        val first = InvestigationMother.ongoing(id = id, caseId = caseId, userId = userId)
-        val second = InvestigationMother.finished(id = id, caseId = caseId, userId = userId, progress = progressWithHints(2))
+        val displayCode = DisplayCodeMother.random()
+        val first = InvestigationMother.ongoing(id = id, caseId = caseId, userId = userId, displayCode = displayCode)
+        val second =
+            InvestigationMother.finished(
+                id = id,
+                caseId = caseId,
+                userId = userId,
+                displayCode = displayCode,
+                progress = progressWithHints(2),
+            )
 
         repository.save(first)
         repository.save(second)
 
-        assertEquals(second, repository.find(FindInvestigationCriteria.ById(id)))
+        assertEquals(second, repository.find(FindInvestigationCriteria.ByDisplayCode(displayCode)))
         assertEquals(1, jpaRepository.count())
-    }
-
-    @Test
-    fun `find returns null for an unknown id`() = runTest {
-        repository.save(InvestigationMother.random())
-
-        assertNull(repository.find(FindInvestigationCriteria.ById(InvestigationIdMother.random())))
-    }
-
-    @Test
-    fun `search by case returns only the investigations of that case`() = runTest {
-        val caseId = CaseIdMother.random()
-        val inCaseA = InvestigationMother.random(caseId = caseId)
-        val inCaseB = InvestigationMother.paused(caseId = caseId)
-        val otherCase = InvestigationMother.random(caseId = CaseIdMother.random())
-        listOf(inCaseA, inCaseB, otherCase).forEach { repository.save(it) }
-
-        val found = repository.search(SearchInvestigationsCriteria.ByCase(caseId))
-
-        assertEquals(2, found.size)
-        assertEquals(setOf(inCaseA, inCaseB), found.toSet())
-    }
-
-    @Test
-    fun `search by user returns only the investigations of that user`() = runTest {
-        val userId = UserIdMother.random()
-        val ofUserA = InvestigationMother.random(userId = userId)
-        val ofUserB = InvestigationMother.finished(userId = userId)
-        val otherUser = InvestigationMother.random(userId = UserIdMother.random())
-        listOf(ofUserA, ofUserB, otherUser).forEach { repository.save(it) }
-
-        val found = repository.search(SearchInvestigationsCriteria.ByUser(userId))
-
-        assertEquals(2, found.size)
-        assertEquals(setOf(ofUserA, ofUserB), found.toSet())
-    }
-
-    @Test
-    fun `search returns an empty list when nothing matches`() = runTest {
-        repository.save(InvestigationMother.random())
-
-        assertEquals(emptyList(), repository.search(SearchInvestigationsCriteria.ByCase(CaseIdMother.random())))
-        assertEquals(emptyList(), repository.search(SearchInvestigationsCriteria.ByUser(UserIdMother.random())))
     }
 
     @Test
@@ -187,7 +151,7 @@ class MongoInvestigationRepositoryTest(
         val investigation = InvestigationMother.random()
         jpaRepository.save(investigation.toDocument().copy(status = "ARCHIVED"))
 
-        assertFailsWith<IllegalStateException> { repository.find(FindInvestigationCriteria.ById(investigation.id)) }
+        assertFailsWith<IllegalStateException> { repository.find(FindInvestigationCriteria.ByDisplayCode(investigation.displayCode)) }
     }
 
     @Test
@@ -196,16 +160,7 @@ class MongoInvestigationRepositoryTest(
         val document = investigation.toDocument()
         jpaRepository.save(document.copy(progress = document.progress.copy(hintsUsed = -1)))
 
-        assertFailsWith<IllegalStateException> { repository.find(FindInvestigationCriteria.ById(investigation.id)) }
-    }
-
-    @Test
-    fun `search fails with IllegalStateException when one stored document is corrupt`() = runTest {
-        val caseId = CaseIdMother.random()
-        repository.save(InvestigationMother.random(caseId = caseId))
-        jpaRepository.save(InvestigationMother.random(caseId = caseId).toDocument().copy(status = "ARCHIVED"))
-
-        assertFailsWith<IllegalStateException> { repository.search(SearchInvestigationsCriteria.ByCase(caseId)) }
+        assertFailsWith<IllegalStateException> { repository.find(FindInvestigationCriteria.ByDisplayCode(investigation.displayCode)) }
     }
 
     @Test
@@ -350,7 +305,9 @@ class MongoInvestigationRepositoryTest(
             )
         inactive.forEach { repository.save(it) }
 
-        assertEquals(inactive.toSet(), repository.search(SearchInvestigationsCriteria.ByUser(userId)).toSet())
+        inactive.forEach {
+            assertEquals(it, repository.find(FindInvestigationCriteria.ByDisplayCode(it.displayCode)))
+        }
     }
 
     @Test
@@ -397,10 +354,10 @@ class MongoInvestigationRepositoryTest(
 
     @Test
     fun `find fails with IllegalStateException when the stored display code is invalid`() = runTest {
-        val investigation = InvestigationMother.random()
+        val investigation = InvestigationMother.ongoing()
         jpaRepository.save(investigation.toDocument().copy(displayCode = "abc"))
 
-        assertFailsWith<IllegalStateException> { repository.find(FindInvestigationCriteria.ById(investigation.id)) }
+        assertFailsWith<IllegalStateException> { repository.find(FindInvestigationCriteria.ActiveByUserAndCase(investigation.userId, investigation.caseId)) }
     }
 
     @Test
@@ -426,7 +383,7 @@ class MongoInvestigationRepositoryTest(
     private suspend fun assertRoundTrip(investigation: Investigation) {
         repository.save(investigation)
 
-        assertEquals(investigation, repository.find(FindInvestigationCriteria.ById(investigation.id)))
+        assertEquals(investigation, repository.find(FindInvestigationCriteria.ByDisplayCode(investigation.displayCode)))
     }
 
     private fun progressWithHints(hints: Int): Progress = ProgressMother.random().copy(hintsUsed = HintCountMother.of(hints))

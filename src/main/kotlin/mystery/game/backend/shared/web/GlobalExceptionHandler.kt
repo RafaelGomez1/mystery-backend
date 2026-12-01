@@ -8,10 +8,12 @@ import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.server.ResponseStatusException
+import java.util.concurrent.CancellationException
 
 @RestControllerAdvice
 @Order(Ordered.LOWEST_PRECEDENCE)
@@ -24,7 +26,13 @@ class GlobalExceptionHandler(
     fun handleRequestFailure(e: ResponseStatusException): ResponseEntity<ErrorResponse> {
         if (!e.statusCode.is4xxClientError) return handleUnexpected(e)
         log.warn("Request rejected: {}", e.message)
-        return respond(HttpStatus.valueOf(e.statusCode.value()), ErrorCode.INVALID_REQUEST, INVALID_REQUEST_MESSAGE)
+        return respond(e.statusCode, ErrorCode.INVALID_REQUEST, INVALID_REQUEST_MESSAGE)
+    }
+
+    @ExceptionHandler(CancellationException::class)
+    fun handleCancellation(e: CancellationException): ResponseEntity<ErrorResponse> {
+        log.debug("Request cancelled", e)
+        return respond(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_SERVER_ERROR, UNEXPECTED_ERROR_MESSAGE)
     }
 
     @ExceptionHandler(ConstraintViolationException::class)
@@ -40,7 +48,7 @@ class GlobalExceptionHandler(
     }
 
     private fun respond(
-        status: HttpStatus,
+        status: HttpStatusCode,
         code: ErrorCode,
         error: String,
     ): ResponseEntity<ErrorResponse> = ResponseEntity.status(status).body(ErrorResponse(clock.now(), code, error))

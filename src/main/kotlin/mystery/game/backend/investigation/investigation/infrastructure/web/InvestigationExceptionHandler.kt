@@ -57,7 +57,7 @@ class InvestigationExceptionHandler(
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_FINISHED, "Investigation is already finished")
             is TransitionDateBeforeCurrentStatus ->
                 respond(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    HttpStatus.UNPROCESSABLE_CONTENT,
                     InvestigationErrorCode.TRANSITION_DATE_BEFORE_CURRENT_STATUS,
                     "Transition date is before the current status date",
                 )
