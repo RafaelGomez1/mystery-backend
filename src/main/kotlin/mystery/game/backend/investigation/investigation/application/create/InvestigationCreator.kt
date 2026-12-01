@@ -5,8 +5,8 @@ import mystery.game.backend.investigation.investigation.domain.CaseId
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
+import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria.ByDisplayCode
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ActiveByUserAndCase
-import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByDisplayCode
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
@@ -43,7 +43,7 @@ class InvestigationCreator(
     private suspend fun uniqueDisplayCode(): DisplayCode {
         repeat(MAX_ATTEMPTS) {
             val candidate = codeGenerator.displayCode()
-            if (repository.find(ByDisplayCode(candidate)) == null) return candidate
+            if (!repository.exists(ByDisplayCode(candidate))) return candidate
         }
         throw DisplayCodeGenerationExhausted(MAX_ATTEMPTS)
     }

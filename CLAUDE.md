@@ -28,7 +28,8 @@ Base package: `mystery.game.backend`.
    created with `X(dependencies)` where needed, never injected.
 6. **Object mothers.** Every value object and aggregate has a mother in `src/test` built on Kotlin Faker
    (`random()`, explicit overrides). Tests never repeat constructors.
-7. **Adapters are tested against real things.** Persistence adapters with Testcontainers,
+7. **Adapters are tested against real things.** Persistence adapters with Testcontainers, through their port only
+   (the Spring Data repository just for corrupt documents and stored-shape reads, never `ReactiveMongoTemplate`),
    outbound HTTP clients with WireMock. Controllers are tested through a WebFlux slice (strict happy-path
    payload, every error response); E2E tests cover happy-path client journeys only.
 

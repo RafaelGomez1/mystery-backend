@@ -77,9 +77,16 @@ paths:
 
 ## Adapter integration tests (`src/integrationTest/kotlin`)
 
-- **Persistence**: exercise the adapter through its port (`save`, then `find`/`search`/`delete` for every criteria variant)
-  against a real MongoDB with Testcontainers (`MongoDBContainer`, pinned image tag, never `latest` in committed tests).
-  Share one container per test run. Also assert the document shape and indexes the adapter owns.
+- **Persistence**: exercise the adapter through its port (`save`, then `find`/`search`/`exists`/`delete` for every criteria
+  variant) against a real MongoDB with Testcontainers (`MongoDBContainer`, pinned image tag, never `latest` in committed tests).
+  Share one container per test run.
+  - The test depends on the **port** only. The Spring Data repository (`Jpa<Aggregate>Repository`) is allowed only in
+    special cases: saving a corrupt or legacy document the adapter could never write, and reading the stored document
+    back to assert its shape or to read what the port has no `find` for. **Never `ReactiveMongoTemplate`**
+    (or any other Mongo API) in a repository test.
+  - Indexes are asserted by behavior through the port (a duplicate save throws the driver's exception, a sparse key does
+    not block), never by inspecting index metadata. Index creation may be asynchronous: wait for it through the port.
+  - No cleanup of collections: each test uses its own unique mother data.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,
   malformed body, and request shape (path, headers, auth, body).
 - **Wiring smoke test**: one `@SpringBootTest` that boots the full context with Testcontainers to

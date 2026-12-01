@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.fakes
 
 import io.kotest.matchers.shouldBe
+import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationId
@@ -33,11 +34,17 @@ class FakeInvestigationRepository :
     override suspend fun find(criteria: FindInvestigationCriteria): Investigation? =
         willFailWith {
             when (criteria) {
-                is FindInvestigationCriteria.ByDisplayCode -> elements.values.firstOrNull { it.displayCode == criteria.displayCode }
                 is FindInvestigationCriteria.ActiveByUserAndCase ->
                     elements.values.firstOrNull {
                         it.userId == criteria.userId && it.caseId == criteria.caseId && it.isActive()
                     }
+            }
+        }
+
+    override suspend fun exists(criteria: ExistsInvestigationCriteria): Boolean =
+        willFailWith {
+            when (criteria) {
+                is ExistsInvestigationCriteria.ByDisplayCode -> elements.values.any { it.displayCode == criteria.displayCode }
             }
         }
 }

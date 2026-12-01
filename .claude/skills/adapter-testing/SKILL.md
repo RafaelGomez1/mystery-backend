@@ -6,14 +6,20 @@ description: Integration tests for adapters using Testcontainers (MongoDB) and W
 Read `.claude/rules/testing.md`.
 
 **Persistence (Testcontainers)**
-- Test the adapter through its port: `save`, then `find`/`search`/`delete` for every criteria variant. The `integrationTest`
+- Test the adapter through its port: `save`, then `find`/`search`/`exists`/`delete` for every criteria variant. The `integrationTest`
   source set sees the compiled `src/test` output, so it can reuse Fakes and test mothers.
+- The test class depends on the port. Inject the Spring Data repository only for special cases (writing a corrupt or
+  legacy document, reading the stored document back for shape or for what the port cannot find). Never inject
+  `ReactiveMongoTemplate`. No collection cleanup: use unique mother data per test.
 - `MongoDBContainer` with a pinned tag (match production), one shared container per run
   (static/`companion object` or a shared `@TestConfiguration` with `@ServiceConnection`).
 - Use a Spring Data MongoDB slice (`@DataMongoTest`) with the Testcontainers `@ServiceConnection` container and
-  `@Import` the adapter class (it has no stereotype annotation; `@Import` registers a plain class as a bean), so the real `Jpa<Aggregate>Repository` is created; clean collections between tests.
+  `@Import` the adapter class (it has no stereotype annotation; `@Import` registers a plain class as a bean), so the real `Jpa<Aggregate>Repository` is created. Do not clean collections between tests: give each test its own unique mother data.
   (Verify the slice picks up the coroutine repositories on first use.)
-- Add adapter-specific tests: document shape, `toDocument()`/`toDomain()` round trip, driver failures surfacing unchanged (no domain exception), unique indexes, concurrent writes.
+- Add adapter-specific tests: document shape, `toDocument()`/`toDomain()` round trip, driver failures surfacing unchanged
+  (no domain exception), unique and sparse indexes proven by behavior through the port (a duplicate save throws), concurrent writes.
+  Index creation can be asynchronous, so wait for it through the port (poll with a timeout until a duplicate save throws),
+  never by reading index metadata.
 
 **Outbound HTTP (WireMock)**
 - Start WireMock on a random port, build the adapter's `WebClient` with that base URL.

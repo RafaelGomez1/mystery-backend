@@ -102,15 +102,20 @@ the factories and get changed instances only through the behaviors.
 Before adding a function to a port, answer: which use case needs it today? Can existing functions
 express it? Is it named for domain intent with domain types?
 ```kotlin
-// repository ports: only save / find / search / delete
+// repository ports: only save / find / search / delete / exists
 interface CaseRepository {
     suspend fun save(case: Case)                                       // one fully built aggregate, returns nothing
     suspend fun find(criteria: FindCaseCriteria): Case?                // one or null
     suspend fun search(criteria: SearchCasesCriteria): List<Case>      // many (empty when none)
     suspend fun delete(criteria: DeleteCaseCriteria)                   // returns nothing
+    suspend fun exists(criteria: ExistsCaseCriteria): Boolean          // yes/no, when the object itself is not needed
 }
 
-// find, search and delete each have their own sealed criteria, whose variants carry value objects
+sealed interface ExistsCaseCriteria {
+    data class ByCode(val code: CaseCode) : ExistsCaseCriteria
+}
+
+// find, search, delete and exists each have their own sealed criteria, whose variants carry value objects
 sealed interface DeleteCaseCriteria {
     data class ById(val id: CaseId) : DeleteCaseCriteria
 }
@@ -128,5 +133,6 @@ sealed interface SearchCasesCriteria {
 val case = Case.open(id, code, investigatorId, at)   // the domain builds the aggregate and its events
 caseRepository.save(case)                            // never save(id, code, investigatorId, ...)
 ```
-No other repository method names (`findById`, `findAll`, `update`, `exists`, `count`).
+No other repository method names (`findById`, `findAll`, `existsBy*`, `update`, `count`). Use `exists` rather than
+`find(...) != null` when only presence matters.
 Every new port also needs a Fake (see `testing-with-fakes`).

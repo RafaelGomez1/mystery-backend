@@ -47,8 +47,8 @@ class FakeUserRepository :
         willFailWith { elements.saveOrUpdate(user, user.id) }
     }
 
-    // a repository port has only save / find / search / delete; find, search and delete each take their own sealed criteria
-    // and the fake handles every variant with an exhaustive `when`
+    // a repository port has only save / find / search / delete / exists; each of the last four takes its own sealed criteria
+    // and the fake handles every variant with an exhaustive `when` (`exists` returns a Boolean, e.g. `elements.values.any { ... }`)
     override suspend fun find(criteria: FindUserCriteria): User? =
         willFailWith {
             when (criteria) {

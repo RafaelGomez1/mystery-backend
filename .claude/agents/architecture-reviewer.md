@@ -37,10 +37,12 @@ Check, with evidence (file and line) for each finding:
 - Domain patterns per `domain-patterns`: public value-object constructors or validation outside
   `createOrElse`; enum plus nullable fields or boolean flags instead of a sealed type; ports with
   functions no use case calls.
-- Repository ports: any method named other than `save`/`find`/`search`/`delete`; `save` or `delete` returning a value;
-  `save` taking loose value objects/primitives instead of the aggregate; `find`/`search`/`delete` without their own
-  sealed criteria (or sharing one); a `find` returning a list or a `search` returning one element; an adapter or Fake
-  `when` over criteria with `else`.
+- Repository ports: any method named other than `save`/`find`/`search`/`delete`/`exists`; `save` or `delete` returning a value;
+  `save` taking loose value objects/primitives instead of the aggregate; `find`/`search`/`delete`/`exists` without their own
+  sealed criteria (or sharing one); a `find` returning a list or a `search` returning one element; `exists` not returning
+  `Boolean`; a `find` used only as a presence test where `exists` fits; an adapter or Fake `when` over criteria with `else`.
+- Repository tests: `ReactiveMongoTemplate` (or any Mongo API) used, index metadata inspected, or the Spring Data repository
+  used for anything but corrupt documents and stored-shape reads; collection cleanup instead of unique data per test.
 
 **Immutability and comments**
 - An aggregate with a `var`, `private set`, mutable collection, or any property declared in the class body (the user must

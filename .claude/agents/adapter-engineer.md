@@ -22,7 +22,9 @@ For each adapter:
 - **Driven (persistence, client)**: implement the port from the `domain` package. Keep documents and
   external DTOs private to the adapter with explicit mappers to and from domain types.
   Write the adapter's integration test against the real dependency, through the port:
-  Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP.
+  Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP. A repository test depends on the
+  port only; use the Spring Data repository only to write corrupt documents or read the stored shape, and never
+  `ReactiveMongoTemplate` (prove indexes by behavior through the port).
 - **Driving (web)**: OpenAPI-first. Update `openapi.yaml` first (operation, schemas, error codes),
   regenerate, then write one controller per operation implementing the generated interface, with
   explicit mappers to commands/queries, calling the command/query handler. Controllers handle no errors. Add or update the model's

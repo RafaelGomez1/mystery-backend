@@ -6,10 +6,14 @@ interface InvestigationRepository {
     suspend fun save(investigation: Investigation)
 
     suspend fun find(criteria: FindInvestigationCriteria): Investigation?
+
+    suspend fun exists(criteria: ExistsInvestigationCriteria): Boolean
 }
 
 sealed interface FindInvestigationCriteria {
-    data class ByDisplayCode(val displayCode: DisplayCode) : FindInvestigationCriteria
-
     data class ActiveByUserAndCase(val userId: UserId, val caseId: CaseId) : FindInvestigationCriteria
+}
+
+sealed interface ExistsInvestigationCriteria {
+    data class ByDisplayCode(val displayCode: DisplayCode) : ExistsInvestigationCriteria
 }
