@@ -43,6 +43,18 @@ Example: `/v1/api/investigations/{investigationId}/members/{memberId}`.
   keep the old one until it is retired, and say so in the spec description.
 - Where the controllers of a second version live is decided when the first one is written.
 
+## Docs grouping (Scalar)
+
+- Every operation keeps its own single tag, named after the operation, so the generator emits one interface and one
+  controller per operation.
+- Scalar's sidebar is grouped by module with the top-level `x-tagGroups` in `openapi.yaml`. A group is named after the
+  module in plural (`Investigations`, `Members`, `Events`), the same word as the URL's module segment, and lists the
+  operation tags that belong to it.
+- A new operation therefore needs three things in the spec: its tag, a `tags:` entry with an `x-displayName` and a
+  `description`, and a place in exactly one group. `OpenApiTagGroupsTest` fails otherwise. It also pins the group
+  names and their order, so adding a new module group means editing that test as well.
+- The generator ignores `tags:` metadata and `x-tagGroups`, so none of this changes the generated code.
+
 ## In code and tests
 
 - `SecurityConfiguration` builds every path from one `API_PREFIX` constant (`/v1/api`); bumping a version never means

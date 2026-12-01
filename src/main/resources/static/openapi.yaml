@@ -5,6 +5,50 @@ info:
   description: >
     Source of truth for the mystery game HTTP API. Endpoints, requests, responses and error codes
     are generated from this file (`./gradlew openApiGenerate`). Never hand-write API DTOs.
+tags:
+  - name: CreateInvestigation
+    x-displayName: Start an investigation
+    description: Start an investigation of a case, or return the active one.
+  - name: IssueInviteCode
+    x-displayName: Issue an invite code
+    description: Issue the short-lived code a detective uses to join.
+  - name: RegisterDisplay
+    x-displayName: Register the display
+    description: Register the display screen with the display code.
+  - name: RegisterDetective
+    x-displayName: Register a detective
+    description: Register a detective with an invite code.
+  - name: SearchMembers
+    x-displayName: List members
+    description: List the members of an investigation.
+  - name: RemoveMember
+    x-displayName: Remove a member
+    description: Remove a member from an investigation.
+  - name: RecordInvestigationEvent
+    x-displayName: Record an event
+    description: Append an event to the investigation's log.
+  - name: StreamInvestigationEvents
+    x-displayName: Stream events
+    description: Subscribe to the events of an investigation (Server-Sent Events).
+  - name: SearchInvestigationEvents
+    x-displayName: List past events
+    description: List the events of an investigation after a sequence number.
+x-tagGroups:
+  - name: Investigations
+    tags:
+      - CreateInvestigation
+      - IssueInviteCode
+  - name: Members
+    tags:
+      - RegisterDisplay
+      - RegisterDetective
+      - SearchMembers
+      - RemoveMember
+  - name: Events
+    tags:
+      - RecordInvestigationEvent
+      - StreamInvestigationEvents
+      - SearchInvestigationEvents
 paths:
   /v1/api/investigations:
     post:
