@@ -1,0 +1,47 @@
+# Register a detective with an invite code. Public: no token needed, in every environment.
+# Run issue-invite-code.http first: it stores the code in {{inviteCode}}.
+
+### Register a detective (201, with a generated name)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/detective
+Content-Type: application/json
+
+{
+  "inviteCode": "{{inviteCode}}"
+}
+
+> {%
+    client.test("201 DETECTIVE", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.body.role === "DETECTIVE", "Got " + response.body.role);
+        client.assert(response.body.name, "Expected a name");
+    });
+    client.global.set("memberId", response.body.id);
+%}
+
+### Invalid invite code (404 INVESTIGATION_NOT_JOINABLE)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/detective
+Content-Type: application/json
+
+{
+  "inviteCode": "not.a-valid-code"
+}
+
+> {%
+    client.test("404 INVESTIGATION_NOT_JOINABLE", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.code === "INVESTIGATION_NOT_JOINABLE", "Got " + response.body.code);
+    });
+%}
+
+### Missing invite code (400 INVALID_REQUEST)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/detective
+Content-Type: application/json
+
+{}
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}

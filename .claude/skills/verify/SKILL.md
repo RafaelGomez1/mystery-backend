@@ -59,6 +59,13 @@ Run, read the output, and report. Never say "passing" without having run it.
   - Tests mirror main:
     `for t in $(find src/integrationTest -type d \( -path '*/infrastructure/*' -o -path '*/shared/*' \) | grep -v '\.claude'); do [ -d "${t/integrationTest/main}" ] || echo "$t"; done`.
   - Explicit imports only (no wildcard imports): `grep -rn "^import .*\.\*$" src`.
+- Secrets (a heuristic, not a scanner; never open `local.env` or `.env*` files, these commands do not read them):
+  - Connection strings with credentials in tracked and untracked, non-ignored files:
+    `git grep -nE --untracked "mongodb(\+srv)?://[^/@[:space:]<]+:[^@[:space:]<]+@"`.
+  - The local secrets file is ignored and not tracked: `git check-ignore -q local.env || echo "NOT IGNORED"`, and
+    `git ls-files | grep -E '(^|/)(local\.env|\.env)' | grep -v '\.env\.example$'`.
+  - A new file that looks like a secret holder: `git status --short --untracked-files=all | grep -iE 'secret|credential|\.pem|\.key|(^|[ /])\.env|local\.env'`
+    (an ignored `local.env` does not show up, and `http-client.env.json` is not a secret holder; any hit is a finding to raise with the user).
 - Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`
   (a hit is a finding unless it rethrows `CancellationException`).
 - Controllers (`*Controller.kt`): any `try`, `catch`, `runCatching`, `ResponseEntity<*>` or `ResponseEntity<Any>`.

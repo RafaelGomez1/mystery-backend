@@ -59,8 +59,21 @@ class InvestigationEventsSecurityTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(searchHandler, latestHandler)
     }
 
+    @Test
+    fun `the old unversioned event paths are unauthorized without a token`() {
+        client.post().uri("/api/investigations/6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10/events")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("""{"type": "stage.unlocked", "stage": "2", "progressVersion": 3}""")
+            .exchange()
+            .expectStatus().isUnauthorized
+        client.get().uri("/api/investigations/6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10/events?role=DISPLAY")
+            .accept(MediaType.TEXT_EVENT_STREAM).exchange().expectStatus().isUnauthorized
+
+        Mockito.verifyNoInteractions(recordHandler, searchHandler, latestHandler)
+    }
+
     private companion object {
-        const val PATH = "/api/investigations/6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10/events"
+        const val PATH = "/v1/api/investigations/6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10/events"
         const val HISTORY_PATH = "$PATH/history"
     }
 }

@@ -147,6 +147,15 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
 
+    @Test
+    fun `the old unversioned path stays unauthorized with the open property on`() {
+        client.post().uri("/api/investigations/$INVESTIGATION_ID/events")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(UNLOCKED_REQUEST)
+            .exchange()
+            .expectStatus().isUnauthorized
+    }
+
     private fun post(body: String) =
         client.post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
@@ -162,7 +171,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
 
     companion object {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        private const val PATH = "/api/investigations/$INVESTIGATION_ID/events"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
         private const val UNLOCKED_REQUEST = """{"type": "stage.unlocked", "stage": "2", "progressVersion": 3}"""
         private const val REVEALED_REQUEST = """{"type": "stage.solutionRevealed", "stage": "2", "progressVersion": 4}"""
         private val UNLOCKED_COMMAND = RecordStageUnlocked(INVESTIGATION_ID, "2", 3)

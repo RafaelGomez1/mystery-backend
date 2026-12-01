@@ -145,8 +145,14 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
 
     @Test
     fun `any other path stays unauthorized`() {
-        client.get().uri("/api/other").exchange().expectStatus().isUnauthorized
-        client.post().uri("/api/other").contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+        client.get().uri("/v1/api/other").exchange().expectStatus().isUnauthorized
+        client.post().uri("/v1/api/other").contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+            .expectStatus().isUnauthorized
+    }
+
+    @Test
+    fun `the old unversioned path stays unauthorized with the open property on`() {
+        client.post().uri("/api/investigations").contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
             .expectStatus().isUnauthorized
     }
 
@@ -175,7 +181,7 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
     )
 
     companion object {
-        private const val PATH = "/api/investigations"
+        private const val PATH = "/v1/api/investigations"
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val CASE_ID = "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11"
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"

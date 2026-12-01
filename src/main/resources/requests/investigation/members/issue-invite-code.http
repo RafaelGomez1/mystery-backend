@@ -1,0 +1,33 @@
+# Issue a ten-minute invite code that a detective sends to register-detective. Open locally with OPEN_INVESTIGATION_MEMBERS=true
+# and SPRING_PROFILES_ACTIVE=local. The investigation must exist: set investigationId in http-client.env.json to the id returned by create-investigation.http.
+
+### Issue an invite code (200)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/invite-code
+
+> {%
+    client.test("200 with a code", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.code !== undefined, "Expected a code");
+    });
+    client.global.set("inviteCode", response.body.code);
+%}
+
+### Unknown investigation (404 INVESTIGATION_NOT_FOUND)
+POST {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/invite-code
+
+> {%
+    client.test("404 INVESTIGATION_NOT_FOUND", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.code === "INVESTIGATION_NOT_FOUND", "Got " + response.body.code);
+    });
+%}
+
+### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
+POST {{baseUrl}}/v1/api/investigations/not-a-uuid/invite-code
+
+> {%
+    client.test("400 INVALID_INVESTIGATION_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    });
+%}

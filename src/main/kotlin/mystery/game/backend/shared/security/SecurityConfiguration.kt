@@ -18,6 +18,8 @@ class SecurityConfiguration(
     private val openInvestigationCreation: Boolean,
     @Value("\${mystery.security.open-investigation-events:false}")
     private val openInvestigationEvents: Boolean,
+    @Value("\${mystery.security.open-investigation-members:false}")
+    private val openInvestigationMembers: Boolean,
     private val environment: Environment,
 ) {
 
@@ -29,6 +31,9 @@ class SecurityConfiguration(
         check(!openInvestigationEvents || environment.acceptsProfiles(Profiles.of("local", "test"))) {
             "mystery.security.open-investigation-events can only be enabled with the local or test profile"
         }
+        check(!openInvestigationMembers || environment.acceptsProfiles(Profiles.of("local", "test"))) {
+            "mystery.security.open-investigation-members can only be enabled with the local or test profile"
+        }
         return http
             .csrf { it.disable() }
             .authorizeExchange { exchanges ->
@@ -38,6 +43,12 @@ class SecurityConfiguration(
                     exchanges.pathMatchers(HttpMethod.POST, EVENTS_PATH).permitAll()
                     exchanges.pathMatchers(HttpMethod.GET, EVENTS_PATH, EVENTS_HISTORY_PATH).permitAll()
                 }
+                exchanges.pathMatchers(HttpMethod.POST, *PUBLIC_MEMBER_PATHS).permitAll()
+                if (openInvestigationMembers) {
+                    exchanges.pathMatchers(HttpMethod.POST, INVITE_CODE_PATH).permitAll()
+                    exchanges.pathMatchers(HttpMethod.GET, MEMBERS_PATH).permitAll()
+                    exchanges.pathMatchers(HttpMethod.DELETE, MEMBER_PATH).permitAll()
+                }
                 exchanges.anyExchange().authenticated()
             }
             .oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
@@ -45,9 +56,14 @@ class SecurityConfiguration(
     }
 
     private companion object {
-        const val INVESTIGATIONS_PATH = "/api/investigations"
-        const val EVENTS_PATH = "/api/investigations/*/events"
-        const val EVENTS_HISTORY_PATH = "/api/investigations/*/events/history"
+        const val API_PREFIX = "/v1/api"
+        const val INVESTIGATIONS_PATH = "$API_PREFIX/investigations"
+        const val EVENTS_PATH = "$INVESTIGATIONS_PATH/*/events"
+        const val EVENTS_HISTORY_PATH = "$EVENTS_PATH/history"
+        const val INVITE_CODE_PATH = "$INVESTIGATIONS_PATH/*/invite-code"
+        const val MEMBERS_PATH = "$INVESTIGATIONS_PATH/*/members"
+        const val MEMBER_PATH = "$MEMBERS_PATH/*"
+        val PUBLIC_MEMBER_PATHS = arrayOf("$MEMBERS_PATH/display", "$MEMBERS_PATH/detective")
         val PUBLIC_PATHS = arrayOf("/scalar", "/scalar/**", "/openapi.yaml")
     }
 }

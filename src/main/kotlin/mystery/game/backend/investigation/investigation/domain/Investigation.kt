@@ -11,6 +11,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationPaused
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.id.UserId
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -97,6 +98,13 @@ data class Investigation private constructor(
         return copy(progress = progress.copy(hintsUsed = progress.hintsUsed.next()))
     }
 
+    fun inviteExpiresAt(at: OffsetDateTime): OffsetDateTime =
+        when (status) {
+            is Ongoing, is Paused -> at.utc().plus(INVITE_VALIDITY)
+            is Canceled -> throw InvestigationAlreadyCanceled(id)
+            is Finished -> throw InvestigationAlreadyFinished(id)
+        }
+
     private fun requireOngoing() {
         when (status) {
             is Ongoing -> Unit
@@ -112,6 +120,8 @@ data class Investigation private constructor(
     }
 
     companion object {
+        val INVITE_VALIDITY: Duration = Duration.ofMinutes(10)
+
         fun start(
             id: InvestigationId,
             caseId: CaseId,

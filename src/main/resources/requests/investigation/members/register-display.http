@@ -1,0 +1,45 @@
+# Register the display screen with the investigation's display code. Public: no token needed, in every environment.
+# Set displayCode in http-client.env.json to the displayCode returned by create-investigation.http.
+
+### Register the display (201). Registering again replaces the previous display
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/display
+Content-Type: application/json
+
+{
+  "displayCode": "{{displayCode}}"
+}
+
+> {%
+    client.test("201 DISPLAY", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.body.role === "DISPLAY", "Got " + response.body.role);
+    });
+%}
+
+### Unknown display code (404 INVESTIGATION_NOT_JOINABLE)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/display
+Content-Type: application/json
+
+{
+  "displayCode": "00000000"
+}
+
+> {%
+    client.test("404 INVESTIGATION_NOT_JOINABLE", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.code === "INVESTIGATION_NOT_JOINABLE", "Got " + response.body.code);
+    });
+%}
+
+### Missing display code (400 INVALID_REQUEST)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/display
+Content-Type: application/json
+
+{}
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}

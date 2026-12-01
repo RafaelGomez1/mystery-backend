@@ -38,3 +38,8 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+### Local secrets ###
+local.env
+!.env.example
+http-client.private.env.json

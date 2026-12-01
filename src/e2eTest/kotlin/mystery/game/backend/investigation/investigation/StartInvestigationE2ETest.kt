@@ -37,7 +37,7 @@ class StartInvestigationE2ETest : AbstractE2ETest() {
     }
 
     private fun start(request: String): String =
-        client.post().uri("/api/investigations")
+        client.post().uri("/v1/api/investigations")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(request)
             .exchange()

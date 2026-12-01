@@ -6,7 +6,7 @@ info:
     Source of truth for the mystery game HTTP API. Endpoints, requests, responses and error codes
     are generated from this file (`./gradlew openApiGenerate`). Never hand-write API DTOs.
 paths:
-  /api/investigations:
+  /v1/api/investigations:
     post:
       tags:
         - CreateInvestigation
@@ -55,7 +55,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
-  /api/investigations/{investigationId}/events:
+  /v1/api/investigations/{investigationId}/events:
     post:
       tags:
         - RecordInvestigationEvent
@@ -161,7 +161,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/investigations/{investigationId}/events/history:
+  /v1/api/investigations/{investigationId}/events/history:
     get:
       tags:
         - SearchInvestigationEvents
@@ -214,6 +214,226 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/invite-code:
+    post:
+      tags:
+        - IssueInviteCode
+      operationId: issueInviteCode
+      summary: Issue a short-lived invite code that lets a detective join the investigation.
+      description: >
+        Returns a signed code, valid for ten minutes from now, that a detective sends to `POST /v1/api/investigations/{investigationId}/members/detective`.
+        Each call issues a new code and earlier codes stay valid until they expire. Ongoing and paused investigations can
+        issue codes. Temporary: this operation is open (no token) while identity is not wired. Known gap: with a token,
+        it is not yet checked that the caller leads the investigation.
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '200':
+          description: The invite code and the instant it expires.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCodeResponse'
+        '400':
+          description: The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '404':
+          description: The investigation does not exist (`INVESTIGATION_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '409':
+          description: >
+            The investigation can no longer be joined: `INVESTIGATION_ALREADY_CANCELED` or
+            `INVESTIGATION_ALREADY_FINISHED`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/members/display:
+    post:
+      tags:
+        - RegisterDisplay
+      operationId: registerDisplay
+      summary: Register the display screen of an investigation with its display code.
+      description: >
+        Public by design: the display code is the credential and no token is required. An investigation has at most one
+        display, so registering again replaces the previous display of that investigation. Only ongoing and paused
+        investigations can be joined. Known gap: guesses are not rate limited yet, so this must be throttled in front of
+        the API before it is exposed publicly, because a correct code takes over the display.
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDisplayRequest'
+      responses:
+        '201':
+          description: The registered display.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or `displayCode` is missing;
+            `INVALID_INVESTIGATION_ID` (`MemberErrorResponse`) when the investigation id is not a UUID.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/MemberErrorResponse'
+        '404':
+          description: >
+            The investigation cannot be joined with that code (`INVESTIGATION_NOT_JOINABLE`). One generic answer covers a
+            malformed code, an unknown code, a code that belongs to another investigation and an investigation that is
+            canceled or finished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/members/detective:
+    post:
+      tags:
+        - RegisterDetective
+      operationId: registerDetective
+      summary: Register a detective in an investigation with an invite code.
+      description: >
+        Public by design: the invite code is the credential and no token is required. The server assigns the detective a
+        random name that is unique within the investigation. Only ongoing and paused investigations can be joined.
+        Known gaps: an invite code can be reused until it expires and an investigation has no member limit yet.
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDetectiveRequest'
+      responses:
+        '201':
+          description: The registered detective, with the name assigned to it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or `inviteCode` is missing;
+            `INVALID_INVESTIGATION_ID` (`MemberErrorResponse`) when the investigation id is not a UUID.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/MemberErrorResponse'
+        '404':
+          description: >
+            The investigation cannot be joined with that code (`INVESTIGATION_NOT_JOINABLE`). One generic answer covers a
+            malformed, tampered, unknown or expired code, a code issued for another investigation and an investigation that is
+            canceled or finished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: No unique detective name could be generated (`DETECTIVE_NAME_GENERATION_EXHAUSTED`); retry later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+  /v1/api/investigations/{investigationId}/members:
+    get:
+      tags:
+        - SearchMembers
+      operationId: searchMembers
+      summary: List the members of an investigation.
+      description: >
+        Returns the display and the detectives of the investigation ordered by `registeredAt` ascending. An investigation
+        without members, or an unknown one, answers an empty list. Temporary: this operation is open (no token) while
+        identity is not wired. Known gap: with a token, it is not yet checked that the caller leads the investigation.
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '200':
+          description: The members of the investigation, possibly none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `MemberErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/members/{memberId}:
+    delete:
+      tags:
+        - RemoveMember
+      operationId: removeMember
+      summary: Remove a member from an investigation.
+      description: >
+        Removes the display or the detective with that id from the investigation. Temporary: this operation is open (no
+        token) while identity is not wired. Known gap: with a token, it is not yet checked that the caller leads the
+        investigation.
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+        - $ref: '#/components/parameters/MemberIdPath'
+      responses:
+        '204':
+          description: The member was removed.
+        '400':
+          description: An id is not a UUID (`INVALID_INVESTIGATION_ID` or `INVALID_MEMBER_ID`, `MemberErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '404':
+          description: The investigation has no member with that id (`MEMBER_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   parameters:
     InvestigationIdPath:
@@ -221,6 +441,13 @@ components:
       in: path
       required: true
       description: Identifier (UUID) of the investigation. Validated by the domain.
+      schema:
+        type: string
+    MemberIdPath:
+      name: memberId
+      in: path
+      required: true
+      description: Identifier (UUID) of the member. Validated by the domain.
       schema:
         type: string
   schemas:
@@ -491,3 +718,83 @@ components:
           format: date-time
         payload:
           $ref: '#/components/schemas/InvestigationEventPayload'
+    InviteCodeResponse:
+      type: object
+      required:
+        - code
+        - expiresAt
+      properties:
+        code:
+          type: string
+          description: Signed, opaque invite code. Treat it as a secret until it expires.
+        expiresAt:
+          type: string
+          format: date-time
+    MemberErrorCode:
+      type: string
+      description: Stable codes for member failures, one per business failure of the model.
+      enum:
+        - INVALID_INVESTIGATION_ID
+        - INVALID_MEMBER_ID
+        - INVESTIGATION_NOT_JOINABLE
+        - MEMBER_NOT_FOUND
+        - DETECTIVE_NAME_GENERATION_EXHAUSTED
+    MemberErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - code
+        - error
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/MemberErrorCode'
+        error:
+          type: string
+          description: Short, stable, client-safe message.
+    MemberRole:
+      type: string
+      enum:
+        - DISPLAY
+        - DETECTIVE
+    RegisterDisplayRequest:
+      type: object
+      required:
+        - displayCode
+      properties:
+        displayCode:
+          type: string
+          description: Eight-digit display code of the investigation. Validated by the domain.
+    RegisterDetectiveRequest:
+      type: object
+      required:
+        - inviteCode
+      properties:
+        inviteCode:
+          type: string
+          description: Invite code issued for the investigation. Validated by the domain.
+    MemberResponse:
+      type: object
+      required:
+        - id
+        - investigationId
+        - role
+        - registeredAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        investigationId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/MemberRole'
+        name:
+          type: string
+          nullable: true
+          description: Name assigned to a `DETECTIVE`; null for the `DISPLAY`.
+        registeredAt:
+          type: string
+          format: date-time

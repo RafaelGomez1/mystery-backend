@@ -337,6 +337,74 @@ class MongoInvestigationRepositoryTest(
         }
     }
 
+    @Test
+    fun `find by id returns an investigation of any status`() = runTest {
+        val investigations =
+            listOf(
+                InvestigationMother.ongoing(),
+                InvestigationMother.paused(),
+                InvestigationMother.canceled(),
+                InvestigationMother.finished(),
+            )
+        investigations.forEach { repository.save(it) }
+
+        investigations.forEach { assertEquals(it, repository.find(FindInvestigationCriteria.ById(it.id)), "status ${it.status}") }
+    }
+
+    @Test
+    fun `find by id returns null for an unknown id`() = runTest {
+        repository.save(InvestigationMother.ongoing())
+
+        assertNull(repository.find(FindInvestigationCriteria.ById(InvestigationIdMother.random())))
+    }
+
+    @Test
+    fun `find active by display code returns an ongoing or paused investigation`() = runTest {
+        val ongoing = InvestigationMother.ongoing()
+        val paused = InvestigationMother.paused()
+        repository.save(ongoing)
+        repository.save(paused)
+
+        assertEquals(ongoing, repository.find(FindInvestigationCriteria.ActiveByDisplayCode(ongoing.displayCode)))
+        assertEquals(paused, repository.find(FindInvestigationCriteria.ActiveByDisplayCode(paused.displayCode)))
+    }
+
+    @Test
+    fun `find active by display code ignores finished and canceled investigations`() = runTest {
+        val finished = InvestigationMother.finished()
+        val canceled = InvestigationMother.canceled()
+        repository.save(finished)
+        repository.save(canceled)
+
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByDisplayCode(finished.displayCode)))
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByDisplayCode(canceled.displayCode)))
+    }
+
+    @Test
+    fun `find active by display code returns null for an unknown code and does not match other codes`() = runTest {
+        repository.save(InvestigationMother.ongoing(displayCode = DisplayCodeMother.of("00000011")))
+
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByDisplayCode(DisplayCodeMother.of("00000012"))))
+    }
+
+    @Test
+    fun `an investigation that becomes inactive is no longer found by its display code`() = runTest {
+        val ongoing = InvestigationMother.ongoing()
+        repository.save(ongoing)
+        val canceled =
+            InvestigationMother.canceled(
+                id = ongoing.id,
+                caseId = ongoing.caseId,
+                userId = ongoing.userId,
+                displayCode = ongoing.displayCode,
+            )
+
+        repository.save(canceled)
+
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByDisplayCode(ongoing.displayCode)))
+        assertEquals(canceled, repository.find(FindInvestigationCriteria.ById(ongoing.id)))
+    }
+
     private suspend fun assertActiveRoundTrip(investigation: Investigation) {
         repository.save(investigation)
 

@@ -1,0 +1,91 @@
+# Server-Sent Events of an investigation. A stream stays open until you stop it, so start the ones you want, then send events
+# with record-investigation-event.http while they run. Always send Accept: text/event-stream: a request that accepts only
+# application/json matches the endpoint and then hangs without a body.
+#
+# What to expect:
+#   - a ": heartbeat" comment on connect and every 20 seconds;
+#   - each event as id (its sequence), event (its type) and data (JSON with "replayed");
+#   - DISPLAY and LEAD receive stage.solutionRevealed, DETECTIVE does not (its ids skip);
+#   - without a last event id only new events arrive; with one, missed events arrive first with "replayed": true.
+
+### DISPLAY screen (live events only)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=DISPLAY
+Accept: text/event-stream
+
+### LEAD detective (live events only)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=LEAD
+Accept: text/event-stream
+
+### DETECTIVE phone (live events only)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=DETECTIVE
+Accept: text/event-stream
+
+### Replay everything from the start, then live (Last-Event-ID header, what a reconnecting browser sends)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=DISPLAY
+Accept: text/event-stream
+Last-Event-ID: 0
+
+### Replay after sequence 1 (lastEventId query parameter)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=DETECTIVE&lastEventId=1
+Accept: text/event-stream
+
+### Header wins over the query parameter (replays after 1, not after 5)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=DISPLAY&lastEventId=5
+Accept: text/event-stream
+Last-Event-ID: 1
+
+### Unknown role (400 INVALID_REQUEST)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=SPECTATOR
+Accept: text/event-stream
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}
+
+### Missing role (400 INVALID_REQUEST)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Accept: text/event-stream
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}
+
+### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
+GET {{baseUrl}}/v1/api/investigations/not-a-uuid/events?role=DISPLAY
+Accept: text/event-stream
+
+> {%
+    client.test("400 INVALID_INVESTIGATION_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    });
+%}
+
+### Negative last event id (400 INVALID_SEQUENCE_NUMBER)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=DISPLAY&lastEventId=-1
+Accept: text/event-stream
+
+> {%
+    client.test("400 INVALID_SEQUENCE_NUMBER", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_SEQUENCE_NUMBER", "Got " + response.body.code);
+    });
+%}
+
+### Non numeric Last-Event-ID header (400 INVALID_REQUEST)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events?role=DISPLAY
+Accept: text/event-stream
+Last-Event-ID: abc
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}

@@ -107,7 +107,7 @@ class UserConfirmer(private val repository: UserRepository) {
 
 ## Infrastructure layer (`<context>/<module>/infrastructure`)
 
-- `rest`: **OpenAPI-first.** `openapi.yaml` is the source of truth; request/response DTOs and endpoint
+- `rest`: **OpenAPI-first.** `openapi.yaml` is the source of truth (URL rules: `.claude/rules/api-urls.md`); request/response DTOs and endpoint
   interfaces are generated from it and never hand-written. WebFlux controllers (one per operation:
   `Create*Controller`, `Get*Controller`) implement the generated interfaces and map generated types
   to commands/queries with explicit mappers; generated types never enter application or domain. A controller
@@ -149,6 +149,13 @@ class UserDependencies {
 
 - Contexts talk through application-level ports or domain events, never through each other's
   `domain` or `infrastructure` packages.
+- **Modules of the same context** (for example `investigation.investigation`, `investigation.members`, `investigation.events`)
+  may use each other's **driven ports in their `application` layer**, mainly the sibling's repository
+  (`InvestigationRepository`, with its criteria) and its other ports such as `InviteCodeSigner`, plus the shared value
+  objects those ports use. Do not add a gateway or anti-corruption adapter between sibling modules. This does not extend
+  to a sibling's aggregates' behavior, `infrastructure`, or another context: sibling `application` code may read what the
+  port returns, but state changes to a sibling's aggregate stay in that module's own use cases. A module's `domain`
+  never imports a sibling module.
 - Shared kernel in `shared` stays tiny: ids/base types, error contracts, observability, security, and the cross-cutting
   driven ports every module needs (`Clock`, `IdGenerator`, `TransactionRunner`).
 - **Atomic multi-write use cases** (several writes that must commit together, such as a producer's own writes plus the
@@ -160,6 +167,8 @@ class UserDependencies {
 
 - Anemic domain: aggregates are bags of getters/setters and the use case holds the rules.
 - Framework annotation or type in `domain` or `application`.
+- A module reaching into a sibling's `domain` (outside its ports and shared value objects) or `infrastructure`, a sibling's
+  domain importing a module, or a use case changing a sibling's aggregate instead of calling that module.
 - A port interface placed in `application` (ports always go in the `domain` package).
 - A use case, command or handler placed outside its own `application/<use-case>/` package.
 - A port named after its technology (`MongoUserRepository` in `domain`).
@@ -187,7 +196,10 @@ class UserDependencies {
 - A `Jpa*` or `Mongo*` class outside `infrastructure/database` (or `shared/database`).
 - A test package that does not mirror the package of the code it tests.
 - OpenAPI documentation annotations (`@Operation`, `@Schema`, `@ApiResponse`) on controllers or DTOs: the spec, not the code, documents the API.
-- Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths.
+- Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths and the public registration endpoints guarded by their own code
+  (`POST /v1/api/investigations/{id}/members/display` and `/detective`).
+- A path in `openapi.yaml` that does not start with `/v{n}/api/`, or that contains a verb or an access keyword
+  (`public`, `internal`, `admin`, `private`), or a hard-coded `/api/` path in `SecurityConfiguration` instead of its `API_PREFIX` (`.claude/rules/api-urls.md`).
 - `try/catch`, `runCatching` or `ResponseEntity<*>`/`ResponseEntity<Any>` in a controller.
 - An `<Model>ExceptionHandler` missing a subclass, using `else`, or lacking highest precedence over the global handler.
 - Stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code.

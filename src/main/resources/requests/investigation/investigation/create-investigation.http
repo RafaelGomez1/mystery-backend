@@ -1,0 +1,19 @@
+# Start an investigation, or get the user's active one for the case. Open locally with OPEN_INVESTIGATION_CREATION=true.
+# Pick the "local" environment (http-client.env.json) in the run configuration selector.
+
+### Create (200). Sending it again returns the same investigation
+POST {{baseUrl}}/v1/api/investigations
+Content-Type: application/json
+
+{
+  "caseId": "{{caseId}}",
+  "userId": "{{userId}}"
+}
+
+> {%
+    client.test("200 with the investigation", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.status !== undefined, "Expected a status");
+    });
+    client.global.set("createdInvestigationId", response.body.id);
+%}

@@ -1,0 +1,115 @@
+# Append an event to an investigation's log. Open locally with OPEN_INVESTIGATION_EVENTS=true and SPRING_PROFILES_ACTIVE=local.
+# Run the stream requests (stream-investigation-events.http) first to watch these arrive.
+
+### stage.unlocked (204, audience: everyone)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Content-Type: application/json
+
+{
+  "type": "stage.unlocked",
+  "stage": "2",
+  "progressVersion": 3
+}
+
+> {%
+    client.test("204", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### stage.solutionRevealed (204, audience: display and lead only)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Content-Type: application/json
+
+{
+  "type": "stage.solutionRevealed",
+  "stage": "2",
+  "progressVersion": 4
+}
+
+> {%
+    client.test("204", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Unknown type (400 INVALID_REQUEST)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Content-Type: application/json
+
+{
+  "type": "stage.exploded",
+  "stage": "2",
+  "progressVersion": 3
+}
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}
+
+### Blank stage (400 INVALID_STAGE_ID)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Content-Type: application/json
+
+{
+  "type": "stage.unlocked",
+  "stage": "",
+  "progressVersion": 3
+}
+
+> {%
+    client.test("400 INVALID_STAGE_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_STAGE_ID", "Got " + response.body.code);
+    });
+%}
+
+### Negative progress version (400 INVALID_PROGRESS_VERSION)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Content-Type: application/json
+
+{
+  "type": "stage.unlocked",
+  "stage": "2",
+  "progressVersion": -1
+}
+
+> {%
+    client.test("400 INVALID_PROGRESS_VERSION", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_PROGRESS_VERSION", "Got " + response.body.code);
+    });
+%}
+
+### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
+POST {{baseUrl}}/v1/api/investigations/not-a-uuid/events
+Content-Type: application/json
+
+{
+  "type": "stage.unlocked",
+  "stage": "2",
+  "progressVersion": 3
+}
+
+> {%
+    client.test("400 INVALID_INVESTIGATION_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    });
+%}
+
+### Malformed body (400 INVALID_REQUEST)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Content-Type: application/json
+
+{ "type":
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}

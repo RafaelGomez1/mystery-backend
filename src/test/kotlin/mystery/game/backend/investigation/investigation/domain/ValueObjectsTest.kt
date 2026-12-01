@@ -11,6 +11,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
+import mystery.game.backend.investigation.investigation.mother.InviteCodeMother
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -119,5 +120,21 @@ class ValueObjectsTest {
     @Test
     fun `a random display code is valid`() {
         assertEquals(DisplayCode.LENGTH, DisplayCodeMother.random().value.length)
+    }
+
+    @Test
+    fun `an invite code accepts letters, digits, dot, underscore and dash up to the maximum length`() {
+        assertEquals("aZ09._-", InviteCodeMother.of("aZ09._-").value)
+        assertEquals(InviteCode.MAX_LENGTH, InviteCodeMother.of("a".repeat(InviteCode.MAX_LENGTH)).value.length)
+        assertEquals(true, InviteCodeMother.random().value.isNotEmpty())
+    }
+
+    @Test
+    fun `an invite code rejects empty, other characters and too long values`() {
+        listOf("", " ", "bad code!", "a b", "a/b", "a+b", "a=b", "a\nb", "a".repeat(InviteCode.MAX_LENGTH + 1)).forEach { raw ->
+            assertFailsWith<IllegalStateException>("raw=[$raw]") {
+                InviteCode.createOrElse(raw) { IllegalStateException("invalid") }
+            }
+        }
     }
 }

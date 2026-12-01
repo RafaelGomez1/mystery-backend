@@ -1,0 +1,66 @@
+# List the stored events of an investigation after a sequence number (all audiences). Open locally like the record requests.
+
+### All events (defaults: afterSequence=0, limit=50)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events/history
+Accept: application/json
+
+> {%
+    client.test("200 with a list", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(Array.isArray(response.body), "Expected an array");
+    });
+%}
+
+### After sequence 1, at most 10
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events/history?afterSequence=1&limit=10
+Accept: application/json
+
+> {%
+    client.test("200", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+%}
+
+### Negative sequence (400 INVALID_SEQUENCE_NUMBER)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events/history?afterSequence=-1
+Accept: application/json
+
+> {%
+    client.test("400 INVALID_SEQUENCE_NUMBER", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_SEQUENCE_NUMBER", "Got " + response.body.code);
+    });
+%}
+
+### Page size 0 (400 INVALID_PAGE_SIZE)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events/history?limit=0
+Accept: application/json
+
+> {%
+    client.test("400 INVALID_PAGE_SIZE", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_PAGE_SIZE", "Got " + response.body.code);
+    });
+%}
+
+### Page size above the maximum of 100 (400 INVALID_PAGE_SIZE)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events/history?limit=101
+Accept: application/json
+
+> {%
+    client.test("400 INVALID_PAGE_SIZE", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_PAGE_SIZE", "Got " + response.body.code);
+    });
+%}
+
+### Non numeric sequence (400 INVALID_REQUEST)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events/history?afterSequence=abc
+Accept: application/json
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}

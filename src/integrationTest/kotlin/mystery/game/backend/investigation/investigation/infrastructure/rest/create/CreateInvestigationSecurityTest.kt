@@ -20,6 +20,17 @@ class CreateInvestigationSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `creating an investigation without a token is unauthorized when the open property is off`() {
+        client.post().uri("/v1/api/investigations")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("""{"caseId": "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11", "userId": "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"}""")
+            .exchange()
+            .expectStatus().isUnauthorized
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `the old unversioned path is unauthorized without a token`() {
         client.post().uri("/api/investigations")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"caseId": "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11", "userId": "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"}""")

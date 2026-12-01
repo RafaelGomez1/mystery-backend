@@ -34,10 +34,13 @@ class FakeInvestigationRepository :
     override suspend fun find(criteria: FindInvestigationCriteria): Investigation? =
         willFailWith {
             when (criteria) {
+                is FindInvestigationCriteria.ById -> elements[criteria.id]
                 is FindInvestigationCriteria.ActiveByUserAndCase ->
                     elements.values.firstOrNull {
                         it.userId == criteria.userId && it.caseId == criteria.caseId && it.isActive()
                     }
+                is FindInvestigationCriteria.ActiveByDisplayCode ->
+                    elements.values.firstOrNull { it.displayCode == criteria.displayCode && it.isActive() }
             }
         }
 

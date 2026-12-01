@@ -17,7 +17,7 @@ class RecordAndListInvestigationEventsE2ETest : AbstractE2ETest() {
         val investigationId = UUID.randomUUID().toString()
         val stage = "stage-${UUID.randomUUID()}"
 
-        client.post().uri("/api/investigations/$investigationId/events")
+        client.post().uri("/v1/api/investigations/$investigationId/events")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(FileLoaderForTest.load("events/requests/record-stage-unlocked.json", "stage" to stage))
             .exchange()
@@ -25,7 +25,7 @@ class RecordAndListInvestigationEventsE2ETest : AbstractE2ETest() {
             .expectBody().isEmpty
 
         val listed =
-            client.get().uri("/api/investigations/$investigationId/events/history")
+            client.get().uri("/v1/api/investigations/$investigationId/events/history")
                 .accept(MediaType.APPLICATION_JSON)
                 .exchange()
                 .expectStatus().isOk

@@ -6,4 +6,6 @@ interface JpaInvestigationRepository : CoroutineCrudRepository<JpaInvestigation,
     suspend fun existsByDisplayCode(displayCode: String): Boolean
 
     suspend fun findByActiveKey(activeKey: String): JpaInvestigation?
+
+    suspend fun findByDisplayCodeAndActiveKeyNotNull(displayCode: String): JpaInvestigation?
 }

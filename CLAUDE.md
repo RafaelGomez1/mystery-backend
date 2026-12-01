@@ -87,11 +87,28 @@ saying anything is done. A person reviews and merges.
 
 ## Hard rules
 
-- Never read, print or commit secrets (`.env*`, keys, tokens, connection strings).
-- Profiles hold **dummy** values only, never real secrets: `application-local.properties` (profile `local`,
-  must be activated explicitly when running locally: `spring.profiles.active=local`) and
-  `src/test/resources/application-test.properties` (profile `test`, set automatically for all Gradle
-  test tasks). Real environments set `spring.profiles.active` and provide secrets externally.
+- Never read, print or commit secrets (`local.env`, `.env*`, keys, tokens, connection strings).
+- Configuration: `src/main/resources/application.properties` is the only main property file and holds placeholders only, no secrets and
+  no per-profile files. Required values have no default (a missing one stops the startup): `MONGO_DB_CONNECTION_STRING`, `MONGO_DB_NAME`,
+  `JWT_JWK_SET_URI`, `NEW_RELIC_API_KEY`, `NEW_RELIC_ACCOUNT_ID`, `INVITE_CODE_SIGNING_KEY` (at least 32 characters); `OPEN_INVESTIGATION_CREATION`, `OPEN_INVESTIGATION_EVENTS`
+  and `OPEN_INVESTIGATION_MEMBERS` default to `false`. Real environments provide them as environment variables. `src/test/resources/application-test.properties` (profile `test`, set
+  automatically for all Gradle test tasks) holds **dummy** values only and `local.env` is never loaded in tests, so tests never reach a real database
+  (Mongo comes from Testcontainers).
+- Running locally: put the variables in the untracked `local.env` in the project root, a plain env file of `NAME=value` lines, and pass that
+  file to the IDE run configuration of `MysteryApplication` so they reach the process as real environment variables (IntelliJ: the EnvFile
+  plugin's EnvFile tab, or the IDE's own env-file support if your version has it; not verified here). Spring resolves the `${...}` placeholders
+  from them, so nothing in the code or the build knows about the file and nothing local ships. Example: `SPRING_PROFILES_ACTIVE=local` (required
+  for the three `OPEN_INVESTIGATION_*` flags, which `SecurityConfiguration` only accepts with the `local` or `test` profile),
+  `MONGO_DB_CONNECTION_STRING=<Atlas SRV URI, password URL-encoded>`, `MONGO_DB_NAME=mystery-local`,
+  `JWT_JWK_SET_URI=http://localhost:9999/dummy-jwks.json`, `NEW_RELIC_API_KEY=dummy-local-api-key`, `NEW_RELIC_ACCOUNT_ID=000000`,
+  `INVITE_CODE_SIGNING_KEY=<any local string of 32+ characters>`, `OPEN_INVESTIGATION_CREATION=true`, `OPEN_INVESTIGATION_EVENTS=true`,
+  `OPEN_INVESTIGATION_MEMBERS=true`. Use the exact variable names above (no dotted Spring names). For
+  `./gradlew bootRun`, export the same variables in the shell first. Confirm the cluster host in the startup log (`org.mongodb.driver.cluster`).
+  Spring Boot 4 name: `spring.mongodb.uri` (`spring.data.mongodb.uri` is no longer valid). Run `MysteryApplication`, not `TestMysteryApplication`:
+  its Testcontainers connection overrides the connection string and the app would silently use Docker. Use a dedicated development cluster or
+  database user: the database name is the only guard. `local.env` is gitignored and tools must not read or write it.
+- Manual API requests live in `src/test/resources/requests` (IntelliJ HTTP client: `.http` files plus the shared `http-client.env.json`, environment
+  `local`). They are not packaged. Put tokens or other secrets only in `http-client.private.env.json` (gitignored), never in the shared file.
 - Aggregates are immutable: state only as primary-constructor `val`s, every behavior returns a copy, no `var`/`private set`
   and no properties declared in the class body unless the user explicitly accepts them (`.claude/rules/architecture.md`).
 - No explanatory comments. Names, types and small functions carry the meaning; add a comment only for a non-obvious
@@ -112,4 +129,6 @@ saying anything is done. A person reviews and merges.
   different data are sealed types (`.claude/skills/domain-patterns`).
 - OpenAPI-first: `src/main/resources/static/openapi.yaml` defines endpoints, requests, responses and
   error codes. Update it before the code; never hand-write API DTOs or endpoint interfaces.
+- URLs follow `.claude/rules/api-urls.md`: `/v{n}/api/<module>/...`, nouns only, no verbs and no `public`/`internal`/`admin`/`private` in a path,
+  the version written literally in each `openapi.yaml` path.
 - Web is a driving adapter only: controllers implement generated interfaces and contain no business rules.

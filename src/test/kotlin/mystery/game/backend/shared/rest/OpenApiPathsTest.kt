@@ -1,0 +1,109 @@
+package mystery.game.backend.shared.rest
+
+import org.junit.jupiter.api.Test
+import org.yaml.snakeyaml.Yaml
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class OpenApiPathsTest {
+    @Test
+    fun `the contract exposes exactly the expected paths`() {
+        val expected =
+            listOf(
+                "/v1/api/investigations",
+                "/v1/api/investigations/{investigationId}/events",
+                "/v1/api/investigations/{investigationId}/events/history",
+                "/v1/api/investigations/{investigationId}/invite-code",
+                "/v1/api/investigations/{investigationId}/members",
+                "/v1/api/investigations/{investigationId}/members/detective",
+                "/v1/api/investigations/{investigationId}/members/display",
+                "/v1/api/investigations/{investigationId}/members/{memberId}",
+            ).sorted()
+
+        assertEquals(expected, openApiPaths().sorted())
+    }
+
+    @Test
+    fun `every path respects the url rules`() {
+        val violations = violationsIn(openApiPaths())
+
+        assertTrue(violations.isEmpty(), "URL rule violations: $violations")
+    }
+
+    @Test
+    fun `the checker rejects a verb path`() {
+        assertEquals(1, violationsIn(listOf("/v1/api/investigations/create-case")).size)
+    }
+
+    @Test
+    fun `the checker rejects a verb in any hyphenated token`() {
+        assertEquals(1, violationsIn(listOf("/v1/api/investigations/{id}/members-remove")).size)
+    }
+
+    @Test
+    fun `the checker rejects an unversioned path`() {
+        assertEquals(1, violationsIn(listOf("/api/investigations")).size)
+    }
+
+    @Test
+    fun `the checker rejects an access keyword segment`() {
+        assertEquals(1, violationsIn(listOf("/v1/api/public/members")).size)
+    }
+
+    @Test
+    fun `the checker rejects a quoted key`() {
+        assertTrue(violationsIn(listOf("\"/v1/api/investigations\"")).isNotEmpty())
+    }
+
+    @Test
+    fun `the checker rejects a camelCase segment`() {
+        assertEquals(1, violationsIn(listOf("/v1/api/investigations/{id}/inviteCode")).size)
+    }
+
+    @Test
+    fun `the checker rejects an empty tail`() {
+        assertEquals(1, violationsIn(listOf("/v1/api/")).size)
+    }
+
+    @Test
+    fun `the checker accepts a valid path`() {
+        assertTrue(violationsIn(listOf("/v2/api/investigations/{investigationId}/invite-code")).isEmpty())
+    }
+
+    private fun openApiPaths(): List<String> {
+        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream("static/openapi.yaml")) { "static/openapi.yaml not on the classpath" }
+        val document = stream.use { Yaml().load<Map<String, Any?>>(it) }
+        val paths = checkNotNull(document["paths"] as? Map<*, *>) { "no paths section" }
+        return paths.keys.map { it.toString() }
+    }
+
+    private fun violationsIn(paths: List<String>): List<String> =
+        paths.flatMap { path ->
+            buildList {
+                val tail = VERSIONED_PREFIX.find(path)?.let { path.substring(it.value.length) }
+                if (tail == null) {
+                    add("$path: must start with /v<n>/api/")
+                } else if (tail.isEmpty()) {
+                    add("$path: nothing after /v<n>/api/")
+                }
+                val segments = (tail ?: path.removePrefix("/")).split('/').filter { it.isNotEmpty() }
+                segments.forEach { segment ->
+                    if (!KEBAB_CASE.matches(segment) && !PATH_PARAMETER.matches(segment)) add("$path: '$segment' is not lowercase kebab-case or a {camelCase} parameter")
+                    if (segment.split('-').any { it in VERBS }) add("$path: '$segment' contains a verb")
+                    if (segment in ACCESS_KEYWORDS) add("$path: '$segment' is an access keyword")
+                }
+            }
+        }
+
+    private companion object {
+        val VERSIONED_PREFIX = Regex("^/v\\d+/api/")
+        val KEBAB_CASE = Regex("[a-z0-9]+(-[a-z0-9]+)*")
+        val PATH_PARAMETER = Regex("\\{[a-z][a-zA-Z0-9]*}")
+        val VERBS =
+            setOf(
+                "create", "register", "issue", "search", "list", "start", "stop", "remove", "get", "add", "update", "delete", "find", "set",
+                "make", "generate", "send", "record", "stream", "join", "cancel", "pause", "resume", "finish", "confirm", "validate", "open", "close",
+            )
+        val ACCESS_KEYWORDS = setOf("public", "internal", "admin", "private")
+    }
+}

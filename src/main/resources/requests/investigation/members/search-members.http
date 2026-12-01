@@ -1,0 +1,23 @@
+# List the members of an investigation, ordered by registration time. Open locally with OPEN_INVESTIGATION_MEMBERS=true.
+
+### Members (200)
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/members
+Accept: application/json
+
+> {%
+    client.test("200 with a list", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(Array.isArray(response.body), "Expected an array");
+    });
+%}
+
+### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
+GET {{baseUrl}}/v1/api/investigations/not-a-uuid/members
+Accept: application/json
+
+> {%
+    client.test("400 INVALID_INVESTIGATION_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    });
+%}

@@ -1,13 +1,17 @@
 package mystery.game.backend.investigation.investigation.infrastructure.config
 
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.InviteCodeSigner
+import mystery.game.backend.investigation.investigation.infrastructure.generator.HmacInviteCodeSigner
 import mystery.game.backend.investigation.investigation.infrastructure.generator.SecureRandomCodeGenerator
 import mystery.game.backend.investigation.investigation.infrastructure.database.JpaInvestigationRepository
 import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -27,4 +31,16 @@ class InvestigationDependencies {
         idGenerator: IdGenerator,
         clock: Clock,
     ): CreateInvestigationCommandHandler = CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, clock)
+
+    @Bean
+    fun inviteCodeSigner(
+        @Value("\${mystery.invite.signing-key}") signingKey: String,
+    ): InviteCodeSigner = HmacInviteCodeSigner(signingKey)
+
+    @Bean
+    fun issueInviteCodeCommandHandler(
+        repository: InvestigationRepository,
+        signer: InviteCodeSigner,
+        clock: Clock,
+    ): IssueInviteCodeCommandHandler = IssueInviteCodeCommandHandler(repository, signer, clock)
 }

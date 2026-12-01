@@ -270,7 +270,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     companion object {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        private const val PATH = "/api/investigations/$INVESTIGATION_ID/events"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
 
         private fun errorJson(
             code: String,

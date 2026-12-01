@@ -1,0 +1,31 @@
+# Remove a member from an investigation. Open locally with OPEN_INVESTIGATION_MEMBERS=true.
+# {{memberId}} is set by register-detective.http.
+
+### Remove a member (204)
+DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/{{memberId}}
+
+> {%
+    client.test("204", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Member not in the investigation (404 MEMBER_NOT_FOUND)
+DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/00000000-0000-4000-8000-000000000000
+
+> {%
+    client.test("404 MEMBER_NOT_FOUND", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.code === "MEMBER_NOT_FOUND", "Got " + response.body.code);
+    });
+%}
+
+### Invalid member id (400 INVALID_MEMBER_ID)
+DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/not-a-uuid
+
+> {%
+    client.test("400 INVALID_MEMBER_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_MEMBER_ID", "Got " + response.body.code);
+    });
+%}

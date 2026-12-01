@@ -24,7 +24,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
 
         val replayedSeen = CompletableFuture<Unit>()
         val received =
-            client.get().uri("/api/investigations/$investigationId/events?role=DISPLAY&lastEventId=0")
+            client.get().uri("/v1/api/investigations/$investigationId/events?role=DISPLAY&lastEventId=0")
                 .accept(MediaType.TEXT_EVENT_STREAM)
                 .exchange()
                 .expectStatus().isOk
@@ -48,7 +48,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         investigationId: String,
         stage: String,
     ) {
-        client.post().uri("/api/investigations/$investigationId/events")
+        client.post().uri("/v1/api/investigations/$investigationId/events")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(FileLoaderForTest.load("events/requests/record-stage-unlocked.json", "stage" to stage))
             .exchange()
