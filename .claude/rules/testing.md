@@ -30,11 +30,11 @@ paths:
 
 ## Fakes
 
-- Live in `src/test/kotlin/.../<context>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
+- Live in `src/test/kotlin/.../<context>/<module>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
   aggregate repositories are `Fake<Aggregate>Repository` and implement the port **and**
   `FakeRepository<ID, T>` (`shared/fakes/FakeRepository.kt`); others are standalone (`FakeClock`,
   `FakeIdGenerator`, `FakeDomainEventPublisher`, `FakeNotificationSender`). Test mothers live in
-  `<context>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
+  `<context>/<module>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
 - Deterministic: no real clock, no random ids, no sleeping. `FakeClock` and `FakeIdGenerator` are
   queue-style: the test declares the values first (`clock.willReturn(...)`, `ids.generateIds(...)` or
   `ids.willReturnRandomIds()`), and an undeclared call fails loudly. Call `resetFake()` to clear.
@@ -46,7 +46,7 @@ paths:
   outcomes only (what the fake now holds), never call counts or order of calls.
   Keep each Fake faithful to the real adapter (same ordering, same "not found" result, same overwrite semantics).
 
-## Object mothers (`src/test/kotlin/.../<context>/mother`)
+## Object mothers (`src/test/kotlin/.../<context>/<module>/mother`)
 
 - **Every value object and every aggregate has an object mother** (`EmailMother`, `UserIdMother`, `UserMother`), the
   only way tests create domain objects. Entities inside an aggregate get one too. See the `test-mothers` skill.
@@ -70,16 +70,30 @@ paths:
   clumsy to reach through a use case.
 - Cover: happy path, each business-rule rejection (assert the domain exception type), idempotency,
   emitted domain events, and persistence outcome via the fake.
-- Use test mothers from `<context>/mother` (`UserMother`, `EmailMother`, `ClockMother`), not repeated constructors.
+- Use test mothers from `<context>/<module>/mother` (`UserMother`, `EmailMother`, `ClockMother`), not repeated constructors.
 - Coroutines: use `runTest` from `kotlinx-coroutines-test`.
 - Naming: `` `method_when<conditions>_should<result>` `` or plain-language backtick names that state
   the behavior. Be consistent within a context.
 
 ## Adapter integration tests (`src/integrationTest/kotlin`)
 
-- **Persistence**: exercise the adapter through its port (`save`, then `find`/`search`/`delete` for every criteria variant)
-  against a real MongoDB with Testcontainers (`MongoDBContainer`, pinned image tag, never `latest` in committed tests).
-  Share one container per test run. Also assert the document shape and indexes the adapter owns.
+- **Persistence**: exercise the adapter through its port (`save`, then `find`/`search`/`exists`/`delete` for every criteria
+  variant) against a real MongoDB with Testcontainers (`MongoDBContainer`, pinned image tag, never `latest` in committed tests).
+  Share one container per test run.
+  - The test depends on the **port** only. The Spring Data repository (`Jpa<Aggregate>Repository`) is allowed only in
+    special cases: saving a corrupt or legacy document the adapter could never write, and reading the stored document
+    back to assert its shape or to read what the port has no `find` for. **Never `ReactiveMongoTemplate`**
+    (or any other Mongo API) in a repository test.
+  - **Assertions go through the port first.** Before asserting on the Spring Data repository, ask whether a port function
+    (`find`, `search`, `exists`) can observe the same fact, and use it if so. A fact is provable through the port when its
+    effect is visible there: a replaced state (`find` returns the new version), a freed unique key (a new save succeeds and
+    `find` returns it), a saved aggregate being present (`exists`, `find`). Only what no port function can observe
+    (stored field shape, a null or absent stored field, an inactive aggregate when the port has no `find` for it) may be
+    asserted on the Spring Data repository, and only through one small named helper (for example `stored(...)`).
+    Never add a port method just to make a test easier; if the fact matters to a use case, raise it instead.
+  - Indexes are asserted by behavior through the port (a duplicate save throws the driver's exception, a sparse key does
+    not block), never by inspecting index metadata. Index creation may be asynchronous: wait for it through the port.
+  - No cleanup of collections: each test uses its own unique mother data.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,
   malformed body, and request shape (path, headers, auth, body).
 - **Wiring smoke test**: one `@SpringBootTest` that boots the full context with Testcontainers to

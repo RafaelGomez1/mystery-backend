@@ -1,0 +1,48 @@
+package mystery.game.backend.investigation.investigation
+
+import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.shared.AbstractE2ETest
+import mystery.game.backend.shared.loader.FileLoaderForTest
+import org.junit.jupiter.api.Test
+import org.skyscreamer.jsonassert.JSONAssert
+import org.skyscreamer.jsonassert.JSONCompareMode
+import org.springframework.http.MediaType
+import java.time.OffsetDateTime
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class StartInvestigationE2ETest : AbstractE2ETest() {
+    @Test
+    fun `a client can start an investigation without a token and gets the same one when starting it again`() {
+        val caseId = UUID.randomUUID().toString()
+        val userId = UUID.randomUUID().toString()
+        val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId, "userId" to userId)
+        val expected =
+            FileLoaderForTest.load("investigation/responses/investigation-created.json", "caseId" to caseId, "userId" to userId)
+
+        val created = start(request)
+
+        JSONAssert.assertEquals(expected, created, JSONCompareMode.LENIENT)
+        val id = UUID.fromString(JsonPath.read<String>(created, "$.id"))
+        val displayCode = JsonPath.read<String>(created, "$.displayCode")
+        assertTrue(Regex("""\d{8}""").matches(displayCode), "display code is not 8 digits: $displayCode")
+        OffsetDateTime.parse(JsonPath.read<String>(created, "$.startedAt"))
+
+        val repeated = start(request)
+
+        JSONAssert.assertEquals(expected, repeated, JSONCompareMode.LENIENT)
+        assertEquals(id.toString(), JsonPath.read<String>(repeated, "$.id"))
+        assertEquals(displayCode, JsonPath.read<String>(repeated, "$.displayCode"))
+    }
+
+    private fun start(request: String): String =
+        client.post().uri("/api/investigations")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(request)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
+}

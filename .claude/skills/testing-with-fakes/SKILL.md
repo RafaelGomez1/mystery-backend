@@ -3,7 +3,7 @@ name: testing-with-fakes
 description: How to write repository Fakes on the FakeRepository interface, other Fakes and application behavior tests without Mockito/MockK. Use when adding or changing a port, use case, or any unit/application test.
 ---
 
-Read `.claude/rules/testing.md`. Fakes live in `src/test/kotlin/.../<context>/fakes/`; the shared base
+Read `.claude/rules/testing.md`. Fakes live in `src/test/kotlin/.../<context>/<module>/fakes/`; the shared base
 is `shared/fakes/FakeRepository.kt` (read it before writing a fake).
 
 ## Which kind of fake
@@ -47,8 +47,8 @@ class FakeUserRepository :
         willFailWith { elements.saveOrUpdate(user, user.id) }
     }
 
-    // a repository port has only save / find / search / delete; find, search and delete each take their own sealed criteria
-    // and the fake handles every variant with an exhaustive `when`
+    // a repository port has only save / find / search / delete / exists; each of the last four takes its own sealed criteria
+    // and the fake handles every variant with an exhaustive `when` (`exists` returns a Boolean, e.g. `elements.values.any { ... }`)
     override suspend fun find(criteria: FindUserCriteria): User? =
         willFailWith {
             when (criteria) {
@@ -171,4 +171,4 @@ Notes:
 - Failures via `shouldFailWith(...)`, one queued error per guarded call.
 - Deterministic time and ids (`FakeClock.willReturn(...)`, `FakeIdGenerator.generateIds(...)`); an undeclared call fails loudly.
 - Every business rejection asserts the exact subclass of the model's sealed exception.
-- Test mothers from `<context>/mother`, `runTest` for suspend code, no Spring context.
+- Test mothers from `<context>/<module>/mother`, `runTest` for suspend code, no Spring context.

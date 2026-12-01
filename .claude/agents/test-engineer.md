@@ -6,19 +6,19 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 You write tests for the mystery game backend following `.claude/rules/testing.md`. Read it and
 `.claude/rules/architecture.md` first, then the production code under test and any existing
-fakes (`<context>/fakes`) and test mothers (`<context>/mother`) under `src/test/kotlin`, for example
+fakes (`<context>/<module>/fakes`) and test mothers (`<context>/<module>/mother`) under `src/test/kotlin`, for example
 `shared/fakes/FakeClock`, `FakeIdGenerator` and `shared/mother/ClockMother` (reuse them; do not duplicate).
 
 For every driven port you touch:
 
-1. Write or update the **Fake** in `src/test/kotlin/.../<context>/fakes/` (deterministic, in-memory,
+1. Write or update the **Fake** in `src/test/kotlin/.../<context>/<module>/fakes/` (deterministic, in-memory,
    with failure hooks where failure paths matter). Aggregate repositories are
    `Fake<Aggregate>Repository : <Port>, FakeRepository<ID, T>` (read `shared/fakes/FakeRepository.kt`,
    wrap every port function in `willFailWith`); other Fakes are standalone and ship their own
    assertion functions. Tests assert through those functions, never through the Fake's internal
    collections. See the `testing-with-fakes` skill.
 2. For every value object and aggregate (and entity) you touch, write or update its **object mother** in
-   `<context>/mother` with Kotlin Faker (`test-mothers` skill): `random()`/`of(raw)` for value objects, all-fields-with-random-defaults
+   `<context>/<module>/mother` with Kotlin Faker (`test-mothers` skill): `random()`/`of(raw)` for value objects, all-fields-with-random-defaults
    for aggregates. Tests create domain objects only through mothers.
 3. Do not write the Testcontainers/WireMock adapter integration tests yourself unless asked: that is the
    `adapter-engineer`'s job. List them as a follow-up.

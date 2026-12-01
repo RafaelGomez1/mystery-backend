@@ -7,13 +7,13 @@ description: Persistence adapters on Spring Data MongoDB (reactive, coroutines):
 > (`org.springframework.data.mongodb...`). Never add `jakarta.persistence`/Hibernate, `@Entity` or `JpaRepository`.
 
 ## The three pieces per aggregate
-All in `<context>/infrastructure/persistence/`. The application layer sees only the port.
+All in `<context>/<module>/infrastructure/persistence/`. The application layer sees only the port.
 
 | Piece | Name | Role |
 | --- | --- | --- |
 | Document + conversions | `Jpa<Aggregate>` (one file) | the stored shape (`@Document`) and the extension functions `toDocument()` / `toDomain()` |
 | Spring Data repository | `Jpa<Aggregate>Repository` | interface extending `CoroutineCrudRepository` |
-| Adapter | `Mongo<Aggregate>Repository` | implements the port from `application/port`, delegating to the Spring Data interface |
+| Adapter | `Mongo<Aggregate>Repository` | implements the port from the `domain` package, delegating to the Spring Data interface |
 
 There is **no mapper class**: conversions are extension functions in the document's file.
 
@@ -50,6 +50,7 @@ failure, and it ends as a `500`. The persistence layer never throws a domain exc
 ```kotlin
 interface JpaSessionRepository : CoroutineCrudRepository<JpaSession, String> {
     suspend fun findByCode(code: String): JpaSession?
+    suspend fun existsByCode(code: String): Boolean
     fun findAllByStatus(status: String): Flow<JpaSession>
 }
 ```
@@ -80,6 +81,11 @@ class MongoSessionRepository(
             is SearchSessionsCriteria.ByStatus -> repository.findAllByStatus(criteria.status.name).toList()
         }.map { it.toDomain() }
 
+    override suspend fun exists(criteria: ExistsSessionCriteria): Boolean =
+        when (criteria) {
+            is ExistsSessionCriteria.ByCode -> repository.existsByCode(criteria.code.value)
+        }
+
     override suspend fun delete(criteria: DeleteSessionCriteria) {
         when (criteria) {
             is DeleteSessionCriteria.ById -> repository.deleteById(criteria.id.value)
@@ -99,17 +105,22 @@ class MongoSessionRepository(
 - This follows `.claude/rules/error-handling.md`.
 
 ## Rules
-- The port has only `save(aggregate)`, `find(criteria): T?`, `search(criteria): List<T>` and `delete(criteria)` (see `architecture.md`);
-  the adapter turns each criteria variant into a Spring Data call with an exhaustive `when`. The Spring Data
-  interface keeps its own method names (`findByCode`, ...); the naming rule applies to the port.
+- The port has only `save(aggregate)`, `find(criteria): T?`, `search(criteria): List<T>`, `delete(criteria)` and
+  `exists(criteria): Boolean` (see `architecture.md`); the adapter turns each criteria variant into a Spring Data call
+  with an exhaustive `when`. `exists` maps to a derived `existsBy...` query, never to a fetch. The Spring Data
+  interface keeps its own method names (`findByCode`, `existsByCode`, ...); the naming rule applies to the port.
 - Idempotent writes: save by id (upsert); do not rely on catching duplicates.
 - Indexes: declare with `@Indexed`/`@CompoundIndex`. Index auto-creation may be off by default in Spring Data MongoDB, so
-  verify in the integration test that each index really exists, and enable
-  `spring.data.mongodb.auto-index-creation` or create indexes explicitly if it does not.
+  enable `spring.data.mongodb.auto-index-creation` (or create indexes explicitly), and prove in the integration test, by
+  behavior through the port, that each unique index really rejects a duplicate save (never by inspecting index metadata).
+  Creation can be asynchronous, so wait for it through the port before the tests that depend on it.
 - Store times as UTC instants.
 
 ## Testing
 Test the adapter through its port against a real MongoDB with Testcontainers (see `adapter-testing`): save and read
-back (including saving an existing aggregate again), every `find`, `search` and `delete` criteria, plus the document shape, the `toDocument()`/`toDomain()` round trip, and
-indexes. A failure test asserts that a driver failure (for example inserting a duplicate on a unique index)
-surfaces unchanged from the adapter, not wrapped in a domain exception.
+back (including saving an existing aggregate again), every `find`, `search`, `exists` and `delete` criteria, plus the
+document shape and the `toDocument()`/`toDomain()` round trip. The test uses the port; the Spring Data repository only
+for corrupt documents and stored-shape reads, and only for facts no port function (`find`, `search`, `exists`) can
+observe; never `ReactiveMongoTemplate`. Indexes are proven by behavior (a duplicate
+save on a unique index throws the driver's exception, unchanged and not wrapped in a domain exception; a sparse key
+does not block), not by inspecting index metadata.

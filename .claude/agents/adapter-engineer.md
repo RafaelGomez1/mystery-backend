@@ -19,10 +19,14 @@ For each adapter:
   try/catch** that never throws domain exceptions: let every database exception bubble up.
 - **Outbound clients**: let failures bubble up by default; handle a specific remote outcome only when the
   use case needs it, and return it through the port's type, never as a domain exception (`outbound-client` skill).
-- **Driven (persistence, client)**: implement the port from `application/port`. Keep documents and
+- **Driven (persistence, client)**: implement the port from the `domain` package. Keep documents and
   external DTOs private to the adapter with explicit mappers to and from domain types.
   Write the adapter's integration test against the real dependency, through the port:
-  Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP.
+  Testcontainers (`MongoDBContainer`, pinned tag) for persistence, WireMock for HTTP. A repository test depends on the
+  port only; use the Spring Data repository only to write corrupt documents or read the stored shape, and never
+  `ReactiveMongoTemplate` (prove indexes by behavior through the port). Assert through the port (`find`, `search`,
+  `exists`) whenever it can observe the fact; reach for the Spring Data repository in an assertion only for what the
+  port cannot see, via a small named helper.
 - **Driving (web)**: OpenAPI-first. Update `openapi.yaml` first (operation, schemas, error codes),
   regenerate, then write one controller per operation implementing the generated interface, with
   explicit mappers to commands/queries, calling the command/query handler. Controllers handle no errors. Add or update the model's

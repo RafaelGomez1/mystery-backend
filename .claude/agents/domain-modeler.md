@@ -27,9 +27,9 @@ Produce, in this order, and keep it short:
    case class (value objects in), result type, and the sequence (load, behavior, save, publish).
 7. **Driven ports**: signatures in domain language. For each function state which use case needs it
    and why existing functions cannot express it.
-   Repository ports use only `save(aggregate)`, `find(criteria): T?`, `search(criteria): List<T>` and
-   `delete(criteria)`, each of `find`/`search`/`delete` with its own sealed criteria carrying value objects
-   (`.claude/rules/architecture.md`).
+   Repository ports use only `save(aggregate)`, `find(criteria): T?`, `search(criteria): List<T>`,
+   `delete(criteria)` and `exists(criteria): Boolean`, each of `find`/`search`/`delete`/`exists` with its own sealed
+   criteria carrying value objects (`.claude/rules/architecture.md`). Prefer `exists` when only presence matters.
    Include `Clock`/`IdGenerator` if needed.
 8. **Fakes needed** for each new port (repositories implement `FakeRepository`), including assertion functions for non-repository fakes.
 9. **Open questions** that change the model. Ask, do not guess.
