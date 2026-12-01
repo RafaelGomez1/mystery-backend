@@ -1,13 +1,13 @@
 package mystery.game.backend.investigation.investigation.infrastructure.persistence
 
+import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.CaseId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
-import mystery.game.backend.investigation.investigation.domain.StageId
 import mystery.game.backend.shared.id.UserId
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.index.Indexed

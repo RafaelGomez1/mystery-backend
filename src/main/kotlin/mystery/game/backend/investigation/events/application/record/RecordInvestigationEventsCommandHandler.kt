@@ -1,0 +1,45 @@
+package mystery.game.backend.investigation.events.application.record
+
+import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
+import mystery.game.backend.investigation.events.domain.ProgressVersion
+import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
+import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
+import mystery.game.backend.investigation.events.domain.StageUnlocked
+import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
+import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
+import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
+import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.transaction.TransactionRunner
+
+class RecordInvestigationEventsCommandHandler(
+    repository: InvestigationEventRepository,
+    allocator: SequenceNumberAllocator,
+    clock: Clock,
+    transactions: TransactionRunner,
+) {
+    private val recorder = InvestigationEventRecorder(repository, allocator, clock, transactions)
+
+    suspend fun handle(commands: List<RecordInvestigationEventCommand>) {
+        recorder(commands.map { it.toEventToRecord() })
+    }
+
+    private fun RecordInvestigationEventCommand.toEventToRecord(): EventToRecord =
+        EventToRecord(
+            investigationId = InvestigationId.createOrElse(investigationId) { InvalidInvestigationId(investigationId) },
+            payload = toPayload(),
+        )
+
+    private fun RecordInvestigationEventCommand.toPayload(): InvestigationEventPayload =
+        when (this) {
+            is RecordStageUnlocked -> StageUnlocked(stageId(stage), progressVersion(progressVersion))
+            is RecordStageSolutionRevealed -> StageSolutionRevealed(stageId(stage), progressVersion(progressVersion))
+        }
+
+    private fun stageId(raw: String): StageId = StageId.createOrElse(raw) { InvalidStageId(raw) }
+
+    private fun progressVersion(raw: Long): ProgressVersion =
+        ProgressVersion.createOrElse(raw) { InvalidProgressVersion(raw) }
+}

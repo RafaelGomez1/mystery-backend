@@ -23,8 +23,9 @@ Read `.claude/rules/testing.md`.
   (Verify the slice picks up the coroutine repositories on first use.)
 - Add adapter-specific tests: document shape, `toDocument()`/`toDomain()` round trip, driver failures surfacing unchanged
   (no domain exception), unique and sparse indexes proven by behavior through the port (a duplicate save throws), concurrent writes.
-  Index creation can be asynchronous, so wait for it through the port (poll with a timeout until a duplicate save throws),
-  never by reading index metadata.
+  Index creation is asynchronous and a failed build is only logged, so `@Import` the shared test support
+  `MongoIndexesConfiguration` (`src/test`) next to `TestcontainersConfiguration`: it builds every index before any test runs.
+  Never poll for an index by saving duplicates (they make the unique index impossible to build), and never read index metadata.
 
 **Outbound HTTP (WireMock)**
 - Start WireMock on a random port, build the adapter's `WebClient` with that base URL.

@@ -1,10 +1,8 @@
 package mystery.game.backend.investigation.investigation.infrastructure.persistence
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import mystery.game.backend.shared.mother.InvestigationIdMother
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
@@ -15,11 +13,9 @@ import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
-import mystery.game.backend.investigation.investigation.mother.InvestigationIdMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.shared.mother.UserIdMother
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
@@ -33,19 +29,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoInvestigationRepository::class)
+@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoInvestigationRepository::class)
 class MongoInvestigationRepositoryTest(
     @Autowired private val repository: InvestigationRepository,
     @Autowired private val jpaRepository: JpaInvestigationRepository,
 ) {
-    @BeforeEach
-    fun setUp() {
-        if (!indexesReady) {
-            runTest { awaitIndexes() }
-            indexesReady = true
-        }
-    }
-
     @Test
     fun `save then find round-trips an ongoing investigation`() = runTest {
         assertActiveRoundTrip(InvestigationMother.ongoing(progress = progressWithHints(2)))
@@ -375,41 +363,4 @@ class MongoInvestigationRepositoryTest(
 
     private fun progressWithHints(hints: Int): Progress =
         ProgressMother.random().copy(hintsUsed = HintCountMother.of(hints))
-
-    private suspend fun awaitIndexes() {
-        withContext(Dispatchers.Default) {
-            withTimeout(INDEX_TIMEOUT_MS) {
-                while (!rejectsDuplicateDisplayCode() || !rejectsSecondActiveInvestigation()) delay(POLL_MS)
-            }
-        }
-    }
-
-    private suspend fun rejectsDuplicateDisplayCode(): Boolean {
-        val displayCode = DisplayCodeMother.random()
-        repository.save(InvestigationMother.finished(displayCode = displayCode))
-        return isRejected { repository.save(InvestigationMother.finished(displayCode = displayCode)) }
-    }
-
-    private suspend fun rejectsSecondActiveInvestigation(): Boolean {
-        val userId = UserIdMother.random()
-        val caseId = CaseIdMother.random()
-        repository.save(InvestigationMother.ongoing(userId = userId, caseId = caseId))
-        return isRejected { repository.save(InvestigationMother.ongoing(userId = userId, caseId = caseId)) }
-    }
-
-    private suspend fun isRejected(save: suspend () -> Unit): Boolean =
-        try {
-            save()
-            false
-        } catch (_: DuplicateKeyException) {
-            true
-        }
-
-    private companion object {
-        const val INDEX_TIMEOUT_MS = 10_000L
-        const val POLL_MS = 100L
-
-        @Volatile
-        var indexesReady = false
-    }
 }

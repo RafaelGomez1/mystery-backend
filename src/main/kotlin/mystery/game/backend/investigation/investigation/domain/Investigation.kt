@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing

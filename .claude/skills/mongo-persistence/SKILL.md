@@ -109,11 +109,22 @@ class MongoSessionRepository(
   `exists(criteria): Boolean` (see `architecture.md`); the adapter turns each criteria variant into a Spring Data call
   with an exhaustive `when`. `exists` maps to a derived `existsBy...` query, never to a fetch. The Spring Data
   interface keeps its own method names (`findByCode`, `existsByCode`, ...); the naming rule applies to the port.
-- Idempotent writes: save by id (upsert); do not rely on catching duplicates.
+- Idempotent writes: save by id (upsert); do not rely on catching duplicates. A repository `save` is a plain upsert. When
+  overwriting would be a bug (an append-only log), the **use case** guards it before saving (`exists`, then a sealed
+  exception); the unique index is only a safety net.
+- **Counters and other non-repository ports** (for example a per-aggregate sequence allocator) are ports of their own,
+  with an adapter that uses `ReactiveMongoTemplate` (`findAndModify` with `$inc`, `upsert`, `returnNew`) and a small
+  `@Document` for the counter. They are never exposed through a repository and never cleaned up by a TTL.
+- **Transactions**: writes that must commit together run through the shared `TransactionRunner` (see
+  `architecture.md`). Mongo transactions need a **replica set** (Atlas is one; the Testcontainers 2.x `MongoDBContainer` is
+  standalone unless you call `.withReplicaSet()`, which `TestcontainersConfiguration` does) and cannot build indexes, so indexes are built at startup. Two transactions writing one
+  document conflict; the runner retries a bounded number of times on `TransientTransactionError`.
 - Indexes: declare with `@Indexed`/`@CompoundIndex`. Index auto-creation may be off by default in Spring Data MongoDB, so
   enable `spring.data.mongodb.auto-index-creation` (or create indexes explicitly), and prove in the integration test, by
   behavior through the port, that each unique index really rejects a duplicate save (never by inspecting index metadata).
-  Creation can be asynchronous, so wait for it through the port before the tests that depend on it.
+  Creation is asynchronous, and a failed build is only logged, so the repository test imports the shared test support
+  `MongoIndexesConfiguration` (builds every index before any test runs). Never wait for an index by saving duplicates:
+  they make the unique index impossible to build.
 - Store times as UTC instants.
 
 ## Testing

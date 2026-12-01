@@ -1,6 +1,6 @@
 package mystery.game.backend.investigation.investigation.domain.exception
 
-import mystery.game.backend.investigation.investigation.domain.InvestigationId
+import mystery.game.backend.shared.id.InvestigationId
 import java.time.OffsetDateTime
 
 sealed class InvestigationException(message: String) : RuntimeException(message)

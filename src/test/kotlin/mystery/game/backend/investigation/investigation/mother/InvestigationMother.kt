@@ -1,9 +1,10 @@
 package mystery.game.backend.investigation.investigation.mother
 
+import mystery.game.backend.shared.mother.InvestigationIdMother
+import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.CaseId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished

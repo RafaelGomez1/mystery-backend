@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.infrastructure.web
 
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.InvestigationIdMother
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommand
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
@@ -19,10 +21,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Transit
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
-import mystery.game.backend.investigation.investigation.mother.InvestigationIdMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
-import mystery.game.backend.investigation.investigation.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.shared.web.AbstractControllerTest
 import org.junit.jupiter.api.Test

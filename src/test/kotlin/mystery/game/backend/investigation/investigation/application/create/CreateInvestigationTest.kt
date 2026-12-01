@@ -1,14 +1,14 @@
 package mystery.game.backend.investigation.investigation.application.create
 
+import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.InvestigationId
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Created
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Existing
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.Progress
-import mystery.game.backend.investigation.investigation.domain.StageId
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId

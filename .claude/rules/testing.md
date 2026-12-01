@@ -43,7 +43,9 @@ paths:
   `assertDoesNotContain`, `assertDoesNotContainId`, `assertEmpty` (note: the `assertContains*` pair
   passes if **any** argument matches, so assert one element per call). Non-repository fakes ship their
   own (`events.assertPublished(UserCreated(id))`, `events.assertNothingPublished()`). They check
-  outcomes only (what the fake now holds), never call counts or order of calls.
+  outcomes only (what the fake now holds), never call counts or order of calls. The one exception is
+  `FakeTransactionRunner`, which counts transactions because "this work ran inside a transaction" has no other
+  observable outcome with Fakes (rollback itself is proven against real Mongo, see the transactions bullet below).
   Keep each Fake faithful to the real adapter (same ordering, same "not found" result, same overwrite semantics).
 
 ## Object mothers (`src/test/kotlin/.../<context>/<module>/mother`)
@@ -92,8 +94,16 @@ paths:
     asserted on the Spring Data repository, and only through one small named helper (for example `stored(...)`).
     Never add a port method just to make a test easier; if the fact matters to a use case, raise it instead.
   - Indexes are asserted by behavior through the port (a duplicate save throws the driver's exception, a sparse key does
-    not block), never by inspecting index metadata. Index creation may be asynchronous: wait for it through the port.
+    not block), never by inspecting index metadata. Spring Data builds indexes **asynchronously** and only logs a failure,
+    so every repository test imports the shared test support `MongoIndexesConfiguration` (`src/test`), which builds all
+    indexes before any test runs. **Never probe for an index by saving conflicting data** (for example two documents with
+    the same unique value): if the index does not exist yet both saves succeed and the later index build fails on that
+    duplicate, so the index never exists and every test fails.
   - No cleanup of collections: each test uses its own unique mother data.
+  - **Transactions** are proven against real Mongo (the Testcontainers `MongoDBContainer().withReplicaSet()`; a standalone container fails with "Transaction numbers are only allowed on a replica set member") with the real `TransactionRunner`:
+    commit, rollback of every write (including counters), nested joining, bounded retry on a transient error, no retry
+    on anything else. Application tests use `FakeTransactionRunner` (shared/fakes), which only runs the block and counts
+    transactions; it does not simulate rollback, so never assert rollback with Fakes.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,
   malformed body, and request shape (path, headers, auth, body).
 - **Wiring smoke test**: one `@SpringBootTest` that boots the full context with Testcontainers to

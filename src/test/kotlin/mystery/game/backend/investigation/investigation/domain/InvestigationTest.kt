@@ -1,5 +1,8 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.InvestigationIdMother
+import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
@@ -11,10 +14,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Transit
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
-import mystery.game.backend.investigation.investigation.mother.InvestigationIdMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
-import mystery.game.backend.investigation.investigation.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime

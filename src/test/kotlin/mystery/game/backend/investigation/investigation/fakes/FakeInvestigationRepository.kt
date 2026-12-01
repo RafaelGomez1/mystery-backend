@@ -1,10 +1,10 @@
 package mystery.game.backend.investigation.investigation.fakes
 
+import mystery.game.backend.shared.id.InvestigationId
 import io.kotest.matchers.shouldBe
 import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.shared.fakes.FakeRepository
 

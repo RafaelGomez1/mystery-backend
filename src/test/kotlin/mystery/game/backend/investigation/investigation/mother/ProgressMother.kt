@@ -1,8 +1,9 @@
 package mystery.game.backend.investigation.investigation.mother
 
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Progress
-import mystery.game.backend.investigation.investigation.domain.StageId
 
 object ProgressMother {
     fun random(

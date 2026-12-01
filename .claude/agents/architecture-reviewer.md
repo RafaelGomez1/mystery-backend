@@ -41,9 +41,13 @@ Check, with evidence (file and line) for each finding:
   `save` taking loose value objects/primitives instead of the aggregate; `find`/`search`/`delete`/`exists` without their own
   sealed criteria (or sharing one); a `find` returning a list or a `search` returning one element; `exists` not returning
   `Boolean`; a `find` used only as a presence test where `exists` fits; an adapter or Fake `when` over criteria with `else`.
+- Transactions: `@Transactional` anywhere in `src/main`; a use case with several writes that must commit together and no
+  `TransactionRunner`; a catch in persistence code other than `MongoTransactionRunner`'s bounded retry.
 - Repository tests: `ReactiveMongoTemplate` (or any Mongo API) used, index metadata inspected, or the Spring Data repository
   used for anything but corrupt documents and stored-shape reads; an assertion on the Spring Data repository that a port
-  function (`find`, `search`, `exists`) could make instead; collection cleanup instead of unique data per test.
+  function (`find`, `search`, `exists`) could make instead; collection cleanup instead of unique data per test; a
+  repository test that does not import `MongoIndexesConfiguration`, or that "waits" for an index by saving conflicting
+  data (it makes the later asynchronous unique-index build fail, so the index never exists).
 
 **Immutability and comments**
 - An aggregate with a `var`, `private set`, mutable collection, or any property declared in the class body (the user must

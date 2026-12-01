@@ -64,7 +64,8 @@ Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/e
 | `src/main/resources/static/openapi.yaml` | API contract; generates interfaces and DTOs into `build/generated/openapi`; rendered by Scalar at `/scalar` | `./gradlew openApiGenerate` (also runs before `compileKotlin`) |
 
 `integrationTest` and `e2eTest` see `main` and the compiled `src/test` output, so they reuse the Fakes
-and mothers. Adapter integration tests and E2E tests need Docker; controller tests do not. Existing baseline: `FakeClock`,
+and mothers. Adapter integration tests and E2E tests need Docker; controller tests do not. MongoDB must be a replica set
+everywhere (transactions fail on a standalone `mongod`). Existing baseline: `FakeClock`,
 `FakeIdGenerator` (`shared/fakes`) and `ClockMother` (`shared/mother`).
 
 ## Workflow

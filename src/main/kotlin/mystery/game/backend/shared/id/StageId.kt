@@ -1,4 +1,4 @@
-package mystery.game.backend.investigation.investigation.domain
+package mystery.game.backend.shared.id
 
 @JvmInline
 value class StageId private constructor(val value: String) {

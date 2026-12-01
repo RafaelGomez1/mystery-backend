@@ -1,0 +1,21 @@
+package mystery.game.backend.investigation.events.domain.exception
+
+import mystery.game.backend.investigation.events.domain.SequenceNumber
+import mystery.game.backend.shared.id.InvestigationId
+
+sealed class InvestigationEventException(message: String) : RuntimeException(message)
+
+class InvalidInvestigationId(investigationId: String) :
+    InvestigationEventException("Invalid investigation id: $investigationId")
+
+class InvalidStageId(stageId: String) : InvestigationEventException("Invalid stage id: $stageId")
+
+class InvalidProgressVersion(progressVersion: Long) :
+    InvestigationEventException("Invalid progress version: $progressVersion")
+
+class InvalidSequenceNumber(sequence: Long) : InvestigationEventException("Invalid sequence number: $sequence")
+
+class InvalidPageSize(pageSize: Int) : InvestigationEventException("Invalid page size: $pageSize")
+
+class EventSequenceAlreadyRecorded(investigationId: InvestigationId, sequence: SequenceNumber) :
+    InvestigationEventException("Event ${sequence.value} of investigation ${investigationId.value} is already recorded")

@@ -12,7 +12,7 @@ class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     fun mongoDbContainer(): MongoDBContainer {
-        return MongoDBContainer(DockerImageName.parse("mongo:8.0"))
+        return MongoDBContainer(DockerImageName.parse("mongo:8.0")).withReplicaSet()
     }
 
 }

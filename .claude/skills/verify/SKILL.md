@@ -15,7 +15,8 @@ Run, read the output, and report. Never say "passing" without having run it.
   In controller tests, a `@MockitoBean` whose type is not a `*CommandHandler`/`*QueryHandler` or `Clock`, and any `@TestConfiguration`.
 - Framework leaks: `import org.springframework`, `import org.bson`, `import org.springframework.data`, `import tools.jackson` under any `*/domain/*` or `*/application/*` path in `src/main/kotlin`.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
-- Under `infrastructure/persistence`: any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
+- Under `infrastructure/persistence` (the transaction runner `shared/persistence/MongoTransactionRunner` is the one allowed
+  exception and must rethrow `CancellationException` before anything else): any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
   domain sealed hierarchy (adapters let failures bubble up), and any `*Mapper` class (conversions are extension functions).
 - Repository ports: in `*Repository.kt` interfaces under `*/domain/*`, any `fun` whose name is not `save`, `find`,
   `search`, `delete` or `exists` (for example `findById`, `findAll`, `update`); any `save` that does not take a single aggregate;
@@ -23,7 +24,9 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Repository tests (`src/integrationTest/**/persistence/*RepositoryTest.kt`): any `ReactiveMongoTemplate`, `ReactiveMongoOperations`,
   `MongoClient`, `IndexInfo` or `indexOps` usage; judge each `Jpa*Repository` injection (allowed only for corrupt documents and stored-shape reads);
   list every assertion that reads through the Spring Data repository (`jpaRepository.`, a `stored(...)` helper) and for each decide whether a
-  port function (`find`, `search`, `exists`) could assert the same fact; a hit that could is a finding.
+  port function (`find`, `search`, `exists`) could assert the same fact; a hit that could is a finding. Every
+  `*RepositoryTest.kt` must `@Import` `MongoIndexesConfiguration` (a test without it is a finding), and none may wait for
+  an index by saving conflicting data (grep for helpers named `await*Index*`, `rejects*`, `isRejected`).
 - Beans: `@Component`, `@Service`, `@Repository` in `src/main/kotlin` outside controllers (`@RestController`), `@RestControllerAdvice`
   classes and `@Configuration`/`@ConfigurationProperties` classes (a hit on a use case, mapper, domain service or adapter is a finding);
   `@Bean` outside `*Dependencies.kt`; a `@Configuration` in `infrastructure/config` not named `<Module>Dependencies`.

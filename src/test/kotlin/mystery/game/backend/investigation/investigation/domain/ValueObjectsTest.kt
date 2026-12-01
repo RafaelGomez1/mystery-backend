@@ -1,5 +1,9 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.InvestigationIdMother
+import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
@@ -7,8 +11,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
-import mystery.game.backend.investigation.investigation.mother.InvestigationIdMother
-import mystery.game.backend.investigation.investigation.mother.StageIdMother
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.assertEquals

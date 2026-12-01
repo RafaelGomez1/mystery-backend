@@ -145,7 +145,12 @@ class UserDependencies {
 
 - Contexts talk through application-level ports or domain events, never through each other's
   `domain` or `infrastructure` packages.
-- Shared kernel in `shared` stays tiny: ids/base types, error contracts, observability, security.
+- Shared kernel in `shared` stays tiny: ids/base types, error contracts, observability, security, and the cross-cutting
+  driven ports every module needs (`Clock`, `IdGenerator`, `TransactionRunner`).
+- **Atomic multi-write use cases** (several writes that must commit together, such as a producer's own writes plus the
+  events it records) run inside `TransactionRunner.inTransaction { ... }`, never `@Transactional` (no Spring in
+  `application`; a use case built with `X(dependencies)` is not a bean, so the annotation would be ignored). The runner
+  joins a transaction that is already active, so nested use cases need no extra code. Record events as the last write.
 
 ## Smell checklist (reject in review)
 

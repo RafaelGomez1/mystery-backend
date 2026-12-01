@@ -27,6 +27,10 @@ Templates are in the `web-api` skill.
   are checked in the use case/domain before saving; a unique index is only a safety net, so a concurrent
   duplicate surfaces as `500`, not `409`. Stored data that violates a domain rule is a data error
   (`IllegalStateException` from the adapter's `toDomain()`), not a business failure.
+- **One exception: the transaction runner** (`shared/persistence/MongoTransactionRunner`) catches, because Mongo asks
+  clients to retry a transaction that failed with the `TransientTransactionError` label (a write conflict). It retries a
+  bounded number of attempts, only at the outermost transaction, and rethrows every other failure, the last transient
+  one after the final attempt, and `CancellationException`. Repositories still never catch.
 - **Outbound client adapters follow the same default: let failures bubble up** (no catching, no domain
   exceptions). Exception, decided per use case: when a use case needs to react to a specific remote outcome, the
   adapter returns it through the port's type (`T?` or a sealed result) and the use case raises the model's

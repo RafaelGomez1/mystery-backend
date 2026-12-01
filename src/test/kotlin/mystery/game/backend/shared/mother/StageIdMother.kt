@@ -1,7 +1,6 @@
-package mystery.game.backend.investigation.investigation.mother
+package mystery.game.backend.shared.mother
 
-import mystery.game.backend.investigation.investigation.domain.StageId
-import mystery.game.backend.shared.mother.TestFaker
+import mystery.game.backend.shared.id.StageId
 
 object StageIdMother {
     fun random(): StageId = of("stage-${TestFaker.faker.random.nextInt(0..100_000)}")

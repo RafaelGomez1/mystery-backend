@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.application.create
 
+import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Existing
 import mystery.game.backend.investigation.investigation.domain.CaseId
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
@@ -8,7 +9,6 @@ import mystery.game.backend.investigation.investigation.domain.FindInvestigation
 import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria.ByDisplayCode
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ActiveByUserAndCase
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.shared.clock.Clock
