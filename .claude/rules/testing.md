@@ -84,6 +84,13 @@ paths:
     special cases: saving a corrupt or legacy document the adapter could never write, and reading the stored document
     back to assert its shape or to read what the port has no `find` for. **Never `ReactiveMongoTemplate`**
     (or any other Mongo API) in a repository test.
+  - **Assertions go through the port first.** Before asserting on the Spring Data repository, ask whether a port function
+    (`find`, `search`, `exists`) can observe the same fact, and use it if so. A fact is provable through the port when its
+    effect is visible there: a replaced state (`find` returns the new version), a freed unique key (a new save succeeds and
+    `find` returns it), a saved aggregate being present (`exists`, `find`). Only what no port function can observe
+    (stored field shape, a null or absent stored field, an inactive aggregate when the port has no `find` for it) may be
+    asserted on the Spring Data repository, and only through one small named helper (for example `stored(...)`).
+    Never add a port method just to make a test easier; if the fact matters to a use case, raise it instead.
   - Indexes are asserted by behavior through the port (a duplicate save throws the driver's exception, a sparse key does
     not block), never by inspecting index metadata. Index creation may be asynchronous: wait for it through the port.
   - No cleanup of collections: each test uses its own unique mother data.

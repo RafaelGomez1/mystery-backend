@@ -42,7 +42,8 @@ Check, with evidence (file and line) for each finding:
   sealed criteria (or sharing one); a `find` returning a list or a `search` returning one element; `exists` not returning
   `Boolean`; a `find` used only as a presence test where `exists` fits; an adapter or Fake `when` over criteria with `else`.
 - Repository tests: `ReactiveMongoTemplate` (or any Mongo API) used, index metadata inspected, or the Spring Data repository
-  used for anything but corrupt documents and stored-shape reads; collection cleanup instead of unique data per test.
+  used for anything but corrupt documents and stored-shape reads; an assertion on the Spring Data repository that a port
+  function (`find`, `search`, `exists`) could make instead; collection cleanup instead of unique data per test.
 
 **Immutability and comments**
 - An aggregate with a `var`, `private set`, mutable collection, or any property declared in the class body (the user must

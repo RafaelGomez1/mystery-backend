@@ -120,6 +120,7 @@ class MongoSessionRepository(
 Test the adapter through its port against a real MongoDB with Testcontainers (see `adapter-testing`): save and read
 back (including saving an existing aggregate again), every `find`, `search`, `exists` and `delete` criteria, plus the
 document shape and the `toDocument()`/`toDomain()` round trip. The test uses the port; the Spring Data repository only
-for corrupt documents and stored-shape reads; never `ReactiveMongoTemplate`. Indexes are proven by behavior (a duplicate
+for corrupt documents and stored-shape reads, and only for facts no port function (`find`, `search`, `exists`) can
+observe; never `ReactiveMongoTemplate`. Indexes are proven by behavior (a duplicate
 save on a unique index throws the driver's exception, unchanged and not wrapped in a domain exception; a sparse key
 does not block), not by inspecting index metadata.

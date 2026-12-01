@@ -21,7 +21,9 @@ Run, read the output, and report. Never say "passing" without having run it.
   `search`, `delete` or `exists` (for example `findById`, `findAll`, `update`); any `save` that does not take a single aggregate;
   any `find(...)` whose only use is a presence test (`== null`, `!= null`) instead of `exists`.
 - Repository tests (`src/integrationTest/**/persistence/*RepositoryTest.kt`): any `ReactiveMongoTemplate`, `ReactiveMongoOperations`,
-  `MongoClient`, `IndexInfo` or `indexOps` usage; judge each `Jpa*Repository` injection (allowed only for corrupt documents and stored-shape reads).
+  `MongoClient`, `IndexInfo` or `indexOps` usage; judge each `Jpa*Repository` injection (allowed only for corrupt documents and stored-shape reads);
+  list every assertion that reads through the Spring Data repository (`jpaRepository.`, a `stored(...)` helper) and for each decide whether a
+  port function (`find`, `search`, `exists`) could assert the same fact; a hit that could is a finding.
 - Beans: `@Component`, `@Service`, `@Repository` in `src/main/kotlin` outside controllers (`@RestController`), `@RestControllerAdvice`
   classes and `@Configuration`/`@ConfigurationProperties` classes (a hit on a use case, mapper, domain service or adapter is a finding);
   `@Bean` outside `*Dependencies.kt`; a `@Configuration` in `infrastructure/config` not named `<Module>Dependencies`.

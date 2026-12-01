@@ -11,6 +11,11 @@ Read `.claude/rules/testing.md`.
 - The test class depends on the port. Inject the Spring Data repository only for special cases (writing a corrupt or
   legacy document, reading the stored document back for shape or for what the port cannot find). Never inject
   `ReactiveMongoTemplate`. No collection cleanup: use unique mother data per test.
+- **Assert through the port whenever a port function can observe the fact** (`find`, `search`, `exists`): a replaced
+  aggregate (`find` returns the new version), a freed unique key (a new save succeeds and `find` returns it), a saved
+  aggregate (`exists`/`find`). Use the Spring Data repository in an assertion only for what no port function can see
+  (stored field shape, null or absent stored fields, inactive aggregates the port has no `find` for), and only through a
+  small named helper such as `stored(aggregate)`.
 - `MongoDBContainer` with a pinned tag (match production), one shared container per run
   (static/`companion object` or a shared `@TestConfiguration` with `@ServiceConnection`).
 - Use a Spring Data MongoDB slice (`@DataMongoTest`) with the Testcontainers `@ServiceConnection` container and

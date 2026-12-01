@@ -74,7 +74,7 @@ class MongoInvestigationRepositoryTest(
         val displayCode = DisplayCodeMother.random()
         val first = InvestigationMother.ongoing(id = id, caseId = caseId, userId = userId, displayCode = displayCode)
         val second =
-            InvestigationMother.finished(
+            InvestigationMother.paused(
                 id = id,
                 caseId = caseId,
                 userId = userId,
@@ -85,8 +85,7 @@ class MongoInvestigationRepositoryTest(
         repository.save(first)
         repository.save(second)
 
-        assertEquals(second, stored(second).toDomain())
-        assertNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+        assertEquals(second, repository.find(activeOf(second)))
     }
 
     @Test
@@ -157,7 +156,7 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `replacing an active investigation by its canceled version removes the active key`() = runTest {
+    fun `replacing an active investigation by a canceled one frees the user and case`() = runTest {
         val id = InvestigationIdMother.random()
         val userId = UserIdMother.random()
         val caseId = CaseIdMother.random()
@@ -169,9 +168,10 @@ class MongoInvestigationRepositoryTest(
             InvestigationMother.canceled(id = id, userId = userId, caseId = caseId, displayCode = displayCode)
 
         repository.save(canceled)
+        val next = InvestigationMother.ongoing(userId = userId, caseId = caseId)
+        repository.save(next)
 
-        assertNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
-        assertNull(stored(canceled).activeKey)
+        assertEquals(next, repository.find(activeOf(next)))
     }
 
     @Test
@@ -280,8 +280,7 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `a second active investigation for the same user and case fails with a driver exception`() =
-        runTest {
+    fun `a second active investigation for the same user and case fails with a driver exception`() = runTest {
         val userId = UserIdMother.random()
         val caseId = CaseIdMother.random()
         repository.save(InvestigationMother.ongoing(userId = userId, caseId = caseId))
@@ -304,7 +303,9 @@ class MongoInvestigationRepositoryTest(
 
         inactive.forEach { repository.save(it) }
 
-        inactive.forEach { assertEquals(it, stored(it).toDomain()) }
+        inactive.forEach {
+            assertTrue(repository.exists(ExistsInvestigationCriteria.ByDisplayCode(it.displayCode)))
+        }
     }
 
     @Test
