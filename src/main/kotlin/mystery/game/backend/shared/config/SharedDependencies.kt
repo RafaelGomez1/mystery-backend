@@ -2,7 +2,7 @@ package mystery.game.backend.shared.config
 
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
-import mystery.game.backend.shared.persistence.MongoTransactionRunner
+import mystery.game.backend.shared.database.MongoTransactionRunner
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

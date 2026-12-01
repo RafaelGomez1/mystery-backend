@@ -42,7 +42,7 @@ Check, with evidence (file and line) for each finding:
   sealed criteria (or sharing one); a `find` returning a list or a `search` returning one element; `exists` not returning
   `Boolean`; a `find` used only as a presence test where `exists` fits; an adapter or Fake `when` over criteria with `else`.
 - Transactions: `@Transactional` anywhere in `src/main`; a use case with several writes that must commit together and no
-  `TransactionRunner`; a catch in persistence code other than `MongoTransactionRunner`'s bounded retry.
+  `TransactionRunner`; a catch in database code other than `MongoTransactionRunner`'s bounded retry.
 - Repository tests: `ReactiveMongoTemplate` (or any Mongo API) used, index metadata inspected, or the Spring Data repository
   used for anything but corrupt documents and stored-shape reads; an assertion on the Spring Data repository that a port
   function (`find`, `search`, `exists`) could make instead; collection cleanup instead of unique data per test; a
@@ -68,7 +68,8 @@ Check, with evidence (file and line) for each finding:
   test built from them, `@BeforeEach` calling `resetFake()` on every fake (a missing reset, a shared
   `TestApp`/base class, a fake for something that should be real code).
 - Missing cases: each business-rule rejection, idempotency, emitted events, failure paths.
-- Adapters without Testcontainers (persistence) or WireMock (HTTP) coverage; `latest` image tags.
+- Layout: a package named `web`/`persistence`, a controller outside `infrastructure/rest/<operation>/`, an exception handler outside `rest/`, an operation package importing another one, `Jpa*`/`Mongo*` outside `infrastructure/database`, or tests not mirroring the main package.
+- Adapters without Testcontainers (database) or WireMock (HTTP) coverage; `latest` image tags.
 - Controller tests (`controller-testing`): a new or changed operation without a `@WebFluxTest` test; a controller
   tested by calling its method; a happy path that does not assert the entire body strictly, or whose expected JSON is built
   from the generated DTOs instead of being literal; a missing error scenario (a sealed subclass the operation can

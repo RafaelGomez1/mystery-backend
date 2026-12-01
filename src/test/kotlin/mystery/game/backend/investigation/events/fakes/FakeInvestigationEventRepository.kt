@@ -18,6 +18,10 @@ class FakeInvestigationEventRepository :
 
     private var saveFailure: Throwable? = null
     private var savesBeforeFailure = 0
+    private var searches = 0
+
+    // Counted because "one poll loop serves many subscribers" has no other observable outcome with a Fake.
+    fun searchesSoFar(): Int = searches
 
     fun shouldFailOnSaveWith(
         error: Throwable,
@@ -31,6 +35,7 @@ class FakeInvestigationEventRepository :
         super<FakeRepository>.resetFake()
         saveFailure = null
         savesBeforeFailure = 0
+        searches = 0
     }
 
     fun assertCount(expected: Int) = elements.size shouldBe expected
@@ -54,6 +59,7 @@ class FakeInvestigationEventRepository :
 
     override suspend fun search(criteria: SearchInvestigationEventsCriteria): List<InvestigationEvent> =
         willFailWith {
+            searches++
             when (criteria) {
                 is SearchInvestigationEventsCriteria.AfterSequence ->
                     elements.values

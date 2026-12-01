@@ -10,18 +10,18 @@ Run, read the output, and report. Never say "passing" without having run it.
 
 **1. Static rule checks** (use Grep; each must return nothing):
 - Mocking libraries: `import io.mockk`, `@MockBean` and `mockk` anywhere; `import org.mockito`, `@MockitoBean` and
-  `mockito` outside `src/integrationTest/**/infrastructure/web` and `src/integrationTest/**/shared/web` (controller
+  `mockito` outside `src/integrationTest/**/infrastructure/rest` and `src/integrationTest/**/shared/rest` (controller
   tests and their base class); `build.gradle.kts` may declare mockito only on the `integrationTest` classpath.
   In controller tests, a `@MockitoBean` whose type is not a `*CommandHandler`/`*QueryHandler` or `Clock`, and any `@TestConfiguration`.
 - Framework leaks: `import org.springframework`, `import org.bson`, `import org.springframework.data`, `import tools.jackson` under any `*/domain/*` or `*/application/*` path in `src/main/kotlin`.
 - Blocking calls in `src/main/kotlin`: `runBlocking`, `.block()`.
-- Under `infrastructure/persistence` (the transaction runner `shared/persistence/MongoTransactionRunner` is the one allowed
+- Under `infrastructure/database` (the transaction runner `shared/database/MongoTransactionRunner` is the one allowed
   exception and must rethrow `CancellationException` before anything else): any `catch`/`try`/`runCatching`, any `throw` of a `*Exception` that belongs to a
   domain sealed hierarchy (adapters let failures bubble up), and any `*Mapper` class (conversions are extension functions).
 - Repository ports: in `*Repository.kt` interfaces under `*/domain/*`, any `fun` whose name is not `save`, `find`,
   `search`, `delete` or `exists` (for example `findById`, `findAll`, `update`); any `save` that does not take a single aggregate;
   any `find(...)` whose only use is a presence test (`== null`, `!= null`) instead of `exists`.
-- Repository tests (`src/integrationTest/**/persistence/*RepositoryTest.kt`): any `ReactiveMongoTemplate`, `ReactiveMongoOperations`,
+- Repository tests (`src/integrationTest/**/database/*RepositoryTest.kt`): any `ReactiveMongoTemplate`, `ReactiveMongoOperations`,
   `MongoClient`, `IndexInfo` or `indexOps` usage; judge each `Jpa*Repository` injection (allowed only for corrupt documents and stored-shape reads);
   list every assertion that reads through the Spring Data repository (`jpaRepository.`, a `stored(...)` helper) and for each decide whether a
   port function (`find`, `search`, `exists`) could assert the same fact; a hit that could is a finding. Every
@@ -41,7 +41,20 @@ Run, read the output, and report. Never say "passing" without having run it.
 - Comments: report files whose comment-to-code ratio is high or that start with a block comment; list `//` lines in
   `src/main/kotlin` and judge each (only a non-obvious *why* is allowed).
 - Real JPA: `import jakarta.persistence`, `import org.hibernate`, `JpaRepository`, `@Entity` (persistence is Spring Data MongoDB only).
-- Spring Data repositories used outside `infrastructure/persistence`: `CoroutineCrudRepository`/`Jpa*Repository` imports elsewhere.
+- Spring Data repositories used outside `infrastructure/database`: `CoroutineCrudRepository`/`Jpa*Repository` imports elsewhere.
+- Package layout (run each command; it must print nothing unless stated):
+  - Old names: `find src -type d \( -path '*/infrastructure/web' -o -path '*/infrastructure/persistence' -o -path '*/shared/web' -o -path '*/shared/persistence' \)`.
+  - Technical names only: `find src -type d -path '*/infrastructure/*' | grep -v '\.claude' | sed -E 's|.*/infrastructure/([^/]+).*|\1|' | sort -u` may list only
+    `rest`, `database`, `client`, `config` and `generator`; any other name is a finding to raise with the user.
+  - Controllers: `find src/main -name '*Controller.kt' | grep -vE '/infrastructure/rest/[a-z]+/[A-Za-z]+Controller\.kt$'`, and each
+    `rest/<operation>/` package holds exactly one `*Controller.kt`.
+  - Exception handlers: `find src/main -name '*ExceptionHandler.kt' | grep -vE '/(infrastructure|shared)/rest/[A-Za-z]+ExceptionHandler\.kt$'`.
+  - Database classes: `find src/main \( -name 'Jpa*.kt' -o -name 'Mongo*.kt' \) | grep -vE '/database/'`.
+  - Operation isolation: a file under `rest/<operation>/` importing `...rest.<other-operation>.` (compare each file's own operation
+    with the `.rest.<x>.` segments of its imports; shared code belongs directly in `rest/`).
+  - Package equals directory, for every Kotlin file:
+    `for f in $(find src -name '*.kt'); do d=$(dirname "$f" | sed -E 's|^src/[^/]+/kotlin/||; s|/|.|g'); grep -q "^package $d$" "$f" || echo "$f"; done`.
+  - Tests mirror main: each directory under `src/integrationTest/**/infrastructure/` and `**/shared/` has a same-named directory under `src/main`.
 - Cancellation-unsafe error handling in `src/main/kotlin`: `runCatching`, `catch (e: Throwable)`, `catch (e: Exception)`
   (a hit is a finding unless it rethrows `CancellationException`).
 - Controllers (`*Controller.kt`): any `try`, `catch`, `runCatching`, `ResponseEntity<*>` or `ResponseEntity<Any>`.

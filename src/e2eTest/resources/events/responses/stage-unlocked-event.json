@@ -1,0 +1,9 @@
+[
+  {
+    "investigationId": "{{investigationId}}",
+    "sequence": 1,
+    "type": "stage.unlocked",
+    "audience": "EVERYONE",
+    "payload": { "stage": "{{stage}}", "progressVersion": 3 }
+  }
+]

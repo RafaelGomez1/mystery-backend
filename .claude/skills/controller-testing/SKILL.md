@@ -9,8 +9,8 @@ Read `.claude/rules/testing.md` and `.claude/rules/error-handling.md`.
 Errors are produced by the `@RestControllerAdvice` handlers (`<Model>ExceptionHandler`, `GlobalExceptionHandler`), which
 only run when a request goes through the web layer. So a controller is **never tested by calling its method**: use
 the WebFlux equivalent of `@WebMvcTest`, `@WebFluxTest` with `WebTestClient`. These tests need a Spring context but
-**no Docker**. They live in `src/integrationTest/kotlin/.../<context>/<module>/infrastructure/web/` and are named
-`<Operation>ControllerTest`.
+**no Docker**. They live in `src/integrationTest/kotlin/.../<context>/<module>/infrastructure/rest/<operation>/` (mirroring the controller's package) and are
+named `<Operation>ControllerTest`. A test spanning several operations of a module (for example security) sits in `.../infrastructure/rest/`.
 
 ## Mocks are allowed here, and only here
 The **command/query handler** (the only thing a controller depends on) is a `@MockitoBean`. This is the single place
@@ -24,7 +24,7 @@ Mockito is permitted (see `testing.md`):
 - Needs `mockito-kotlin` (`whenever`, `verifyBlocking`) on the `integrationTest` classpath. Pin its version in
   `build.gradle.kts` (Spring Boot does not manage it) and confirm Mockito itself comes in through the Spring test starters.
 
-## Base class: `AbstractControllerTest` (once, in `src/integrationTest/kotlin/.../shared/web/`)
+## Base class: `AbstractControllerTest` (once, in `src/integrationTest/kotlin/.../shared/rest/`)
 Holds only what every controller test needs: real security and global handler, the `WebTestClient`, a fixed clock
 (the handlers stamp `timestamp` from the `Clock` port), and an authenticated-client helper. No per-test
 `@TestConfiguration`.

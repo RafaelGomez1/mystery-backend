@@ -23,6 +23,8 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 Focused skills load automatically when relevant: `domain-patterns`, `testing-with-fakes`,
 `adapter-testing`, `controller-testing`, `e2e-testing`, `test-mothers`, `mongo-persistence`, `web-api`, `outbound-client`.
 
+Package layout under `infrastructure` is enforced by `/verify`: `rest/<operation>/`, `database/`, `client/`, `config/`.
+
 ## Where conventions live
 
 | Kind of instruction | Location |

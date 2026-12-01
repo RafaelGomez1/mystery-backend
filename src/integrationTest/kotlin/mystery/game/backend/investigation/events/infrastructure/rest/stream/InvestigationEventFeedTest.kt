@@ -1,0 +1,315 @@
+package mystery.game.backend.investigation.events.infrastructure.rest.stream
+
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
+import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.ParticipantRole
+import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
+import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
+import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
+import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.SequenceNumberMother
+import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.mother.InvestigationIdMother
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class InvestigationEventFeedTest {
+    private val repository = FakeInvestigationEventRepository()
+    private val investigationId = InvestigationIdMother.random()
+
+    @BeforeEach
+    fun setUp() {
+        repository.resetFake()
+    }
+
+    @Test
+    fun `without a last event id the backlog is skipped and only new events arrive`() =
+        runTest {
+            record(1)
+            record(2)
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+
+            record(3)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe listOf(3L)
+            subscription.replayed() shouldBe listOf(false)
+        }
+
+    @Test
+    fun `with a last event id the missed events arrive replayed and the following ones live`() =
+        runTest {
+            record(1)
+            record(2)
+            record(3)
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = 1)
+
+            record(4)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe listOf(2L, 3L, 4L)
+            subscription.replayed() shouldBe listOf(true, true, false)
+        }
+
+    @Test
+    fun `catching up pages through more events than fit in one page`() =
+        runTest {
+            (1L..250L).forEach { record(it) }
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = 0)
+
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe (1L..250L).toList()
+        }
+
+    @Test
+    fun `each role receives only the events of its audience`() =
+        runTest {
+            val feed = newFeed()
+            val display = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            val lead = subscribe(feed, ParticipantRole.LEAD, lastEventId = null)
+            val detective = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+
+            record(1, InvestigationEventPayloadMother.stageSolutionRevealed())
+            record(2, InvestigationEventPayloadMother.stageUnlocked())
+            passTime(2.seconds)
+
+            display.sequences() shouldBe listOf(1L, 2L)
+            lead.sequences() shouldBe listOf(1L, 2L)
+            detective.sequences() shouldBe listOf(2L)
+        }
+
+    @Test
+    fun `a subscriber joining while others are connected gets no gap and no duplicate`() =
+        runTest {
+            val feed = newFeed()
+            val first = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            record(1)
+            record(2)
+            record(3)
+            passTime(2.seconds)
+
+            val late = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = 1)
+            record(4)
+            passTime(2.seconds)
+
+            first.sequences() shouldBe listOf(1L, 2L, 3L, 4L)
+            late.sequences() shouldBe listOf(2L, 3L, 4L)
+        }
+
+    @Test
+    fun `many subscribers of one investigation share a single poll loop`() =
+        runTest {
+            val feed = newFeed()
+            subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            passTime(5.seconds)
+            val searchesWithOneSubscriber = searchesDuring(5.seconds)
+
+            subscribe(feed, ParticipantRole.LEAD, lastEventId = null)
+            subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+            subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+            passTime(1.seconds)
+            val searchesWithFourSubscribers = searchesDuring(5.seconds)
+
+            searchesWithFourSubscribers shouldBe searchesWithOneSubscriber
+        }
+
+    @Test
+    fun `when the last subscriber leaves the poll loop stops and the investigation is released`() =
+        runTest {
+            val feed = newFeed()
+            val first = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            val second = subscribe(feed, ParticipantRole.LEAD, lastEventId = null)
+            passTime(2.seconds)
+            feed.activeInvestigations() shouldBe 1
+
+            first.job.cancelAndJoin()
+            feed.activeInvestigations() shouldBe 1
+            second.job.cancelAndJoin()
+
+            feed.activeInvestigations() shouldBe 0
+            searchesDuring(5.seconds) shouldBe 0
+        }
+
+    @Test
+    fun `investigations are polled independently and released independently`() =
+        runTest {
+            val otherInvestigation = InvestigationIdMother.random()
+            val feed = newFeed()
+            val mine = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            val other = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null, of = otherInvestigation)
+
+            record(1)
+            record(1, of = otherInvestigation)
+            record(2, of = otherInvestigation)
+            passTime(2.seconds)
+
+            mine.sequences() shouldBe listOf(1L)
+            other.sequences() shouldBe listOf(1L, 2L)
+            feed.activeInvestigations() shouldBe 2
+            other.job.cancelAndJoin()
+            feed.activeInvestigations() shouldBe 1
+        }
+
+    @Test
+    fun `a failed read is retried without skipping events`() =
+        runTest {
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            passTime(2.seconds)
+
+            record(1)
+            record(2)
+            repository.shouldFailWith(IllegalStateException("database unavailable"))
+            passTime(5.seconds)
+
+            subscription.sequences() shouldBe listOf(1L, 2L)
+        }
+
+    @Test
+    fun `an invalid investigation id fails the subscription and starts no poll loop`() =
+        runTest {
+            val feed = newFeed()
+
+            assertFailsWith<InvalidInvestigationId> {
+                feed.subscribe("not-an-investigation-id", ParticipantRole.DISPLAY, null)
+            }
+            assertFailsWith<InvalidInvestigationId> {
+                feed.subscribe("not-an-investigation-id", ParticipantRole.DISPLAY, 3)
+            }
+
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `an invalid last event id fails the subscription and starts no poll loop`() =
+        runTest {
+            val feed = newFeed()
+
+            assertFailsWith<InvalidSequenceNumber> {
+                feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, -1)
+            }
+
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `a failing read while subscribing fails before any stream exists and starts no poll loop`() =
+        runTest {
+            val feed = newFeed()
+            repository.shouldFailWith(IllegalStateException("database unavailable"))
+
+            assertFailsWith<IllegalStateException> {
+                feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            }
+
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `an event recorded after subscribing but before the stream is collected is delivered once`() =
+        runTest {
+            val feed = newFeed()
+            val events = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            record(1)
+            val received = mutableListOf<FeedEvent>()
+            backgroundScope.launch { events.toList(received) }
+
+            passTime(3.seconds)
+
+            received.map { it.event.sequence.value } shouldBe listOf(1L)
+        }
+
+    @Test
+    fun `a slow subscriber does not hold back the others and still receives every event in order`() =
+        runTest {
+            val feed = newFeed()
+            val fast = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            val slowReceived = mutableListOf<Long>()
+            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            backgroundScope.launch {
+                slowEvents.collect {
+                    delay(1.seconds)
+                    slowReceived += it.event.sequence.value
+                }
+            }
+            runCurrent()
+
+            (1L..400L).forEach { record(it) }
+            passTime(3.seconds)
+
+            fast.sequences() shouldBe (1L..400L).toList()
+
+            passTime(500.seconds)
+
+            slowReceived shouldBe (1L..400L).toList()
+        }
+
+    private fun TestScope.newFeed() =
+        InvestigationEventFeed(
+            SearchInvestigationEventsQueryHandler(repository),
+            FindLatestSequenceQueryHandler(repository),
+            backgroundScope,
+        )
+
+    private suspend fun record(
+        sequence: Long,
+        payload: InvestigationEventPayload = InvestigationEventPayloadMother.stageUnlocked(),
+        of: InvestigationId = investigationId,
+    ) {
+        repository.save(InvestigationEventMother.of(payload, of, SequenceNumberMother.of(sequence)))
+    }
+
+    private fun TestScope.subscribe(
+        feed: InvestigationEventFeed,
+        role: ParticipantRole,
+        lastEventId: Long?,
+        of: InvestigationId = investigationId,
+    ): Subscription {
+        val received = mutableListOf<FeedEvent>()
+        val job = backgroundScope.launch { feed.subscribe(of.value.toString(), role, lastEventId).toList(received) }
+        runCurrent()
+        return Subscription(job, received)
+    }
+
+    private fun TestScope.passTime(duration: Duration) {
+        advanceTimeBy(duration)
+        runCurrent()
+    }
+
+    private fun TestScope.searchesDuring(duration: Duration): Int {
+        val before = repository.searchesSoFar()
+        passTime(duration)
+        return repository.searchesSoFar() - before
+    }
+
+    private class Subscription(
+        val job: Job,
+        private val received: List<FeedEvent>,
+    ) {
+        fun sequences(): List<Long> = received.map { it.event.sequence.value }
+
+        fun replayed(): List<Boolean> = received.map { it is FeedEvent.Replayed }
+    }
+}

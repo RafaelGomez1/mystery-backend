@@ -107,7 +107,7 @@ class UserConfirmer(private val repository: UserRepository) {
 
 ## Infrastructure layer (`<context>/<module>/infrastructure`)
 
-- `web`: **OpenAPI-first.** `openapi.yaml` is the source of truth; request/response DTOs and endpoint
+- `rest`: **OpenAPI-first.** `openapi.yaml` is the source of truth; request/response DTOs and endpoint
   interfaces are generated from it and never hand-written. WebFlux controllers (one per operation:
   `Create*Controller`, `Get*Controller`) implement the generated interfaces and map generated types
   to commands/queries with explicit mappers; generated types never enter application or domain. A controller
@@ -115,14 +115,18 @@ class UserConfirmer(private val repository: UserRepository) {
   Controllers have no error handling and no business rules. Errors are handled by one
   `<Model>ExceptionHandler` per sealed exception plus one `GlobalExceptionHandler`
   (see `error-handling.md`).
-- `persistence`: Spring Data MongoDB, three pieces per aggregate: a `Jpa<Aggregate>` `@Document` class
+  **Layout:** every operation has its own package under `rest`, named for the operation like its use case
+  (`rest/create/`, `rest/record/`, `rest/search/`), holding its controller, its mapper and any code only that
+  operation uses (for example an SSE feed). The module's `<Model>ExceptionHandler` and mappers shared by several
+  operations sit directly in `rest/`. An operation package never imports another operation package; move shared code up to `rest/`.
+- `database`: Spring Data MongoDB, three pieces per aggregate: a `Jpa<Aggregate>` `@Document` class
   (a **persistence model, separate from the domain object**) whose file also holds the `toDocument()`/`toDomain()`
   extension functions (no mapper class), a `Jpa<Aggregate>Repository` interface extending
   `CoroutineCrudRepository`, and a `Mongo<Aggregate>Repository` adapter that implements the port by delegating
   to that interface and **lets every exception bubble up** (no catching, no domain exceptions;
   see the `mongo-persistence` skill). The `Jpa` prefix is only a name:
   there is no JPA/Hibernate. Never annotate domain classes for Mongo or Jackson, and never expose the Spring
-  Data interface or the documents outside `persistence`.
+  Data interface or the documents outside `database`.
 - `client`: outbound adapters over `WebClient`, with timeouts, mapping external DTOs to domain
   concepts at the boundary. External models never leak inward.
 - `config`: one `@Configuration` class per module named `<Module>Dependencies` (`UserDependencies`,
@@ -176,6 +180,12 @@ class UserDependencies {
 - Exception message returned to the client; business failure thrown as anything but the model's sealed exception.
 - A hand-written API request/response DTO, or a controller that does not implement a generated interface.
 - A new endpoint or error code without the matching `openapi.yaml` change.
+- An `infrastructure` package named `web` or `persistence` (or a shared one), or any non-technical name: use `rest`,
+  `database`, `client`, `config`.
+- A controller outside `infrastructure/rest/<operation>/`, two controllers in one operation package, an exception handler
+  outside `rest/`, or an operation package importing another operation package.
+- A `Jpa*` or `Mongo*` class outside `infrastructure/database` (or `shared/database`).
+- A test package that does not mirror the package of the code it tests.
 - OpenAPI documentation annotations (`@Operation`, `@Schema`, `@ApiResponse`) on controllers or DTOs: the spec, not the code, documents the API.
 - Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths.
 - `try/catch`, `runCatching` or `ResponseEntity<*>`/`ResponseEntity<Any>` in a controller.

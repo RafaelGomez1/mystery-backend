@@ -1,6 +1,6 @@
 ---
 name: adapter-testing
-description: Integration tests for adapters using Testcontainers (MongoDB) and WireMock (outbound HTTP) for persistence and client adapters; controller and E2E tests have their own skills. Use when adding or changing a persistence or client adapter.
+description: Integration tests for adapters using Testcontainers (MongoDB) and WireMock (outbound HTTP) for database and client adapters; controller and E2E tests have their own skills. Use when adding or changing a database or client adapter.
 ---
 
 Read `.claude/rules/testing.md`.

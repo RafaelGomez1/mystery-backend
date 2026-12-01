@@ -13,7 +13,7 @@ paths:
 | --- | --- | --- | --- |
 | Application behavior tests | `src/test/kotlin` | none | Whole domain + application boundary through the command/query **handler**, ports replaced by Fakes |
 | Controller tests | `src/integrationTest/kotlin` | Spring WebFlux slice, no Docker | Every endpoint through the real web layer and exception handlers: strict happy-path payload and every error response |
-| Adapter integration tests | `src/integrationTest/kotlin` | Testcontainers, WireMock | Prove each persistence and client adapter really works against MongoDB and external HTTP APIs |
+| Adapter integration tests | `src/integrationTest/kotlin` | Testcontainers, WireMock | Prove each database and client adapter really works against MongoDB and external HTTP APIs |
 | E2E tests | `src/e2eTest/kotlin` | whole app on a random port, Testcontainers, WireMock (JWKS) | Happy-path client journeys through public endpoints only |
 
 ## No mocking libraries

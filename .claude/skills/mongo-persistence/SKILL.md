@@ -7,7 +7,7 @@ description: Persistence adapters on Spring Data MongoDB (reactive, coroutines):
 > (`org.springframework.data.mongodb...`). Never add `jakarta.persistence`/Hibernate, `@Entity` or `JpaRepository`.
 
 ## The three pieces per aggregate
-All in `<context>/<module>/infrastructure/persistence/`. The application layer sees only the port.
+All in `<context>/<module>/infrastructure/database/`. The application layer sees only the port.
 
 | Piece | Name | Role |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ interface JpaSessionRepository : CoroutineCrudRepository<JpaSession, String> {
 }
 ```
 Declare only the queries a port function needs. Use derived queries or `@Query`; for anything more complex inject
-`ReactiveMongoTemplate` into the adapter. Never expose this interface or `JpaSession` outside `persistence`.
+`ReactiveMongoTemplate` into the adapter. Never expose this interface or `JpaSession` outside `database`.
 
 ### 3. Adapter: no error handling
 No `@Component`: the adapter is a plain class, declared as a `@Bean` (returning the port type) in the module's

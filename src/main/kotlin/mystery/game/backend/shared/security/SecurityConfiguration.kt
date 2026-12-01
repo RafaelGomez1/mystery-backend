@@ -16,6 +16,8 @@ import org.springframework.security.web.server.SecurityWebFilterChain
 class SecurityConfiguration(
     @Value("\${mystery.security.open-investigation-creation:false}")
     private val openInvestigationCreation: Boolean,
+    @Value("\${mystery.security.open-investigation-events:false}")
+    private val openInvestigationEvents: Boolean,
     private val environment: Environment,
 ) {
 
@@ -24,11 +26,18 @@ class SecurityConfiguration(
         check(!openInvestigationCreation || environment.acceptsProfiles(Profiles.of("local", "test"))) {
             "mystery.security.open-investigation-creation can only be enabled with the local or test profile"
         }
+        check(!openInvestigationEvents || environment.acceptsProfiles(Profiles.of("local", "test"))) {
+            "mystery.security.open-investigation-events can only be enabled with the local or test profile"
+        }
         return http
             .csrf { it.disable() }
             .authorizeExchange { exchanges ->
                 exchanges.pathMatchers(*PUBLIC_PATHS).permitAll()
                 if (openInvestigationCreation) exchanges.pathMatchers(HttpMethod.POST, INVESTIGATIONS_PATH).permitAll()
+                if (openInvestigationEvents) {
+                    exchanges.pathMatchers(HttpMethod.POST, EVENTS_PATH).permitAll()
+                    exchanges.pathMatchers(HttpMethod.GET, EVENTS_PATH, EVENTS_HISTORY_PATH).permitAll()
+                }
                 exchanges.anyExchange().authenticated()
             }
             .oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
@@ -37,6 +46,8 @@ class SecurityConfiguration(
 
     private companion object {
         const val INVESTIGATIONS_PATH = "/api/investigations"
+        const val EVENTS_PATH = "/api/investigations/*/events"
+        const val EVENTS_HISTORY_PATH = "/api/investigations/*/events/history"
         val PUBLIC_PATHS = arrayOf("/scalar", "/scalar/**", "/openapi.yaml")
     }
 }

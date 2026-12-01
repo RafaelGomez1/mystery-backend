@@ -66,6 +66,13 @@ openApiGenerate {
     modelPackage.set("mystery.game.backend.infrastructure.contract")
     // Generate only API interfaces and models (no supporting files, docs or tests).
     globalProperties.set(mapOf("apis" to "", "models" to ""))
+    // Not generated: a typealias for ServerSentEvent<StreamedInvestigationEvent>, so the SSE operation can set id and event.
+    schemaMappings.set(
+        mapOf(
+            "StreamedInvestigationEventSse" to
+                "mystery.game.backend.investigation.events.infrastructure.rest.stream.StreamedInvestigationEventSse",
+        ),
+    )
     configOptions.set(
         mapOf(
             "useSpringBoot4" to "true",       // Jakarta + Jackson 3 (tools.jackson) by default

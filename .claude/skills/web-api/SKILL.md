@@ -51,7 +51,9 @@ Error rules are in `.claude/rules/error-handling.md`. The contract is `openapi.y
   validation `400`, auth `401`/`403`, business failures `409`/`422` per rule, unexpected `500`.
 
 ## Controller
-One controller per operation (`Create<Noun>Controller`), implementing the generated interface. Copy
+One controller per operation (`Create<Noun>Controller`), implementing the generated interface, in its own package
+`<context>/<module>/infrastructure/rest/<operation>/` together with its mapper and any code only that operation uses
+(the module's `<Model>ExceptionHandler` and mappers shared by several operations go directly in `rest/`). Copy
 the generated method signature exactly. No error handling, no business rules.
 ```kotlin
 @RestController
@@ -68,7 +70,7 @@ class CreateUserController(
 ```
 Controllers depend on the command/query **handler**, never on a use case or a repository. The mapper has no
 annotation and no state; if several controllers need it, each creates its own (or make it a Kotlin `object`).
-Generated types stay in `infrastructure/web`: map them to commands/queries and back with an explicit
+Generated types stay in `infrastructure/rest`: map them to commands/queries and back with an explicit
 mapper; they never enter application or domain. Validate request **shape** with Jakarta Validation
 in the spec (generated constraints); business rules stay in the domain.
 

@@ -4,8 +4,8 @@ import mystery.game.backend.investigation.investigation.application.create.Creat
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.infrastructure.generator.SecureRandomCodeGenerator
-import mystery.game.backend.investigation.investigation.infrastructure.persistence.JpaInvestigationRepository
-import mystery.game.backend.investigation.investigation.infrastructure.persistence.MongoInvestigationRepository
+import mystery.game.backend.investigation.investigation.infrastructure.database.JpaInvestigationRepository
+import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import org.springframework.context.annotation.Bean

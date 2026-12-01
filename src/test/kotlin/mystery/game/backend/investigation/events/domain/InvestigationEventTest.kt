@@ -25,6 +25,25 @@ class InvestigationEventTest {
     }
 
     @Test
+    fun `an event is visible to exactly the roles of its audience`() {
+        InvestigationEventPayloadMother.all().forEach { payload ->
+            val event = InvestigationEventMother.of(payload, investigationId, sequence)
+
+            ParticipantRole.entries.forEach { role ->
+                assertEquals(role in payload.audience().roles(), event.isVisibleTo(role), "payload=$payload role=$role")
+            }
+        }
+    }
+
+    @Test
+    fun `a solution revealed event is hidden from detectives`() {
+        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed())
+
+        assertEquals(false, event.isVisibleTo(ParticipantRole.DETECTIVE))
+        assertEquals(true, event.isVisibleTo(ParticipantRole.LEAD))
+    }
+
+    @Test
     fun `type and audience come from the payload`() {
         InvestigationEventPayloadMother.all().forEach { payload ->
             val event = InvestigationEventMother.of(payload, investigationId, sequence)

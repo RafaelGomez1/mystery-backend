@@ -16,6 +16,8 @@ data class InvestigationEvent private constructor(
 
     fun audience(): Audience = payload.audience()
 
+    fun isVisibleTo(role: ParticipantRole): Boolean = role in audience().roles()
+
     companion object {
         fun record(
             investigationId: InvestigationId,

@@ -41,13 +41,19 @@ mystery.game.backend.<context>.<module>/      e.g. investigation.investigation, 
                    ports (repositories, gateways, publishers, Clock, IdGenerator) directly in this package
   application/     one package per use case (command/query, handler, use case); pure Kotlin
     <use-case>/    e.g. create/: CreateUserCommand, CreateUserCommandHandler, UserCreator
-  infrastructure/
-    web/           driving adapters: controllers implementing generated OpenAPI interfaces, mappers, exception handlers
-    persistence/   Spring Data MongoDB: Jpa* documents + conversion extension functions, CoroutineCrudRepository interfaces, port adapters
+  infrastructure/  technical names only (`rest`, `database`, `client`, `config`, `generator`...), never `web` or `persistence`
+    rest/          driving adapters over HTTP; the module's <Model>ExceptionHandler sits directly here
+      <operation>/ one package per REST operation, like the application use cases (`create/`, `record/`, `search/`):
+                   its controller implementing the generated OpenAPI interface, its mapper, and any code only it uses
+    database/      Spring Data MongoDB: Jpa* documents + conversion extension functions, CoroutineCrudRepository interfaces, port adapters
     client/        outbound HTTP adapters (WebClient)
     config/        <Module>Dependencies: the one @Configuration declaring the module's beans (adapters and handlers)
-mystery.game.backend.shared/   cross-cutting: shared kernel types, error handling, observability, security config
+mystery.game.backend.shared/   cross-cutting: shared kernel types and the shared `rest/` (GlobalExceptionHandler), `database/`
+                   (TransactionRunner adapter), `security/` and `config/`
 ```
+
+Test packages mirror the main ones (`.../infrastructure/rest/<operation>/`, `.../infrastructure/database/`). Code shared by
+several operations goes up to `rest/`; an operation package never imports another operation package.
 
 Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/error-handling.md`
 (exceptions and HTTP mapping) and `.claude/rules/testing.md`; code templates are in the

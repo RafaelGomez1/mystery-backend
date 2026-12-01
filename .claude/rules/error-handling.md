@@ -27,7 +27,7 @@ Templates are in the `web-api` skill.
   are checked in the use case/domain before saving; a unique index is only a safety net, so a concurrent
   duplicate surfaces as `500`, not `409`. Stored data that violates a domain rule is a data error
   (`IllegalStateException` from the adapter's `toDomain()`), not a business failure.
-- **One exception: the transaction runner** (`shared/persistence/MongoTransactionRunner`) catches, because Mongo asks
+- **One exception: the transaction runner** (`shared/database/MongoTransactionRunner`) catches, because Mongo asks
   clients to retry a transaction that failed with the `TransientTransactionError` label (a write conflict). It retries a
   bounded number of attempts, only at the outermost transaction, and rethrows every other failure, the last transient
   one after the final attempt, and `CancellationException`. Repositories still never catch.
@@ -36,12 +36,12 @@ Templates are in the `web-api` skill.
   adapter returns it through the port's type (`T?` or a sealed result) and the use case raises the model's
   sealed exception. See the `outbound-client` skill.
 
-## Handling (web adapter only)
+## Handling (rest adapter only)
 
 - **Controllers handle no errors.** No `try/catch`, no `runCatching`, no error mapping. They
   return the generated success type, so they never need `ResponseEntity<*>`.
 - **One `<Model>ExceptionHandler` per sealed exception**, a `@RestControllerAdvice` in
-  `<context>/<module>/infrastructure/web` with a single `@ExceptionHandler(<Model>Exception::class)`
+  `<context>/<module>/infrastructure/rest` (directly, shared by all its operation packages) with a single `@ExceptionHandler(<Model>Exception::class)`
   function. It maps with an **exhaustive `when` and no `else`** and returns the generated
   `ResponseEntity<<Model>ErrorResponse>` (status, `code`, short `error` message). Adding a
   subclass must fail compilation until it is mapped.
@@ -51,7 +51,7 @@ Templates are in the `web-api` skill.
   response on the operations that can raise it in `openapi.yaml`, regenerate, then map it.
 - Client messages are short stable constants. Never return `exception.message`. Log the technical
   detail once, in the handler (`warn` for business failures, `error` with stack trace for unexpected).
-- `timestamp` comes from the `Clock` port, so web tests stay deterministic.
+- `timestamp` comes from the `Clock` port, so rest tests stay deterministic.
 - **Precedence matters.** Spring uses the first advice (by order) that has any matching handler, so
   `<Model>ExceptionHandler` is `@Order(Ordered.HIGHEST_PRECEDENCE)` and `GlobalExceptionHandler` is
   `@Order(Ordered.LOWEST_PRECEDENCE)`, otherwise the global `Exception` handler would shadow
