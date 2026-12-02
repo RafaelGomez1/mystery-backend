@@ -2,7 +2,8 @@ package mystery.game.backend.investigation.investigation.application.create
 
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Existing
-import mystery.game.backend.investigation.investigation.domain.CaseId
+import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
@@ -10,6 +11,7 @@ import mystery.game.backend.investigation.investigation.domain.ExistsInvestigati
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ActiveByUserAndCase
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
@@ -19,6 +21,7 @@ class InvestigationCreator(
     private val repository: InvestigationRepository,
     private val codeGenerator: CodeGenerator,
     private val idGenerator: IdGenerator,
+    private val caseRules: CaseRules,
     private val clock: Clock,
 ) {
     suspend operator fun invoke(
@@ -28,12 +31,15 @@ class InvestigationCreator(
         val active = repository.find(ActiveByUserAndCase(userId, caseId))
         if (active != null) return Existing(active)
 
+        val outline = caseRules.outline(caseId, userId) ?: throw CaseNotOwned(caseId, userId)
+
         val investigation =
             Investigation.start(
                 id = InvestigationId.from(idGenerator.generateId()),
                 caseId = caseId,
                 userId = userId,
                 displayCode = uniqueDisplayCode(),
+                firstStage = outline.firstStage(),
                 at = clock.now(),
             )
         repository.save(investigation)

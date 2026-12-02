@@ -1,6 +1,8 @@
 package mystery.game.backend.investigation.investigation.domain.exception
 
+import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.id.UserId
 import java.time.OffsetDateTime
 
 sealed class InvestigationException(message: String) : RuntimeException(message)
@@ -28,3 +30,8 @@ class InvestigationAlreadyFinished(id: InvestigationId) :
 
 class TransitionDateBeforeCurrentStatus(id: InvestigationId, at: OffsetDateTime, current: OffsetDateTime) :
     InvestigationException("Transition date $at is before the current state date $current of investigation ${id.value}")
+
+class CaseNotOwned(caseId: CaseId, userId: UserId) :
+    InvestigationException("Case ${caseId.value} is unknown or not owned by user ${userId.value}")
+
+class CaseWithoutStages(caseId: CaseId) : InvestigationException("Case ${caseId.value} has no stages")

@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest
 
 import mystery.game.backend.infrastructure.contract.InvestigationErrorCode
 import mystery.game.backend.infrastructure.contract.InvestigationErrorResponse
+import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
+import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
@@ -46,6 +48,9 @@ class InvestigationExceptionHandler(
                     InvestigationErrorCode.DISPLAY_CODE_GENERATION_EXHAUSTED,
                     "Could not generate a display code, retry later",
                 )
+            is CaseNotOwned -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.CASE_NOT_FOUND, "Case not found")
+            is CaseWithoutStages ->
+                respond(HttpStatus.UNPROCESSABLE_CONTENT, InvestigationErrorCode.CASE_WITHOUT_STAGES, "Case has no stages")
             is InvestigationNotFound ->
                 respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.INVESTIGATION_NOT_FOUND, "Investigation not found")
             is InvestigationAlreadyCanceled ->

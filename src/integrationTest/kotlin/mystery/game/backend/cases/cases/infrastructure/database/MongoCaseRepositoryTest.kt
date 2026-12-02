@@ -1,0 +1,190 @@
+package mystery.game.backend.cases.cases.infrastructure.database
+
+import kotlinx.coroutines.test.runTest
+import mystery.game.backend.MongoIndexesConfiguration
+import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.cases.cases.domain.CaseRepository
+import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
+import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByPurchaseId
+import mystery.game.backend.cases.cases.domain.SearchCasesCriteria.ByOwner
+import mystery.game.backend.cases.cases.mother.CaseMother
+import mystery.game.backend.cases.cases.mother.CaseTitleMother
+import mystery.game.backend.cases.cases.mother.HintIdMother
+import mystery.game.backend.cases.cases.mother.MessageContentMother
+import mystery.game.backend.cases.cases.mother.ObjectKeyMother
+import mystery.game.backend.cases.cases.mother.PhoneActionMother
+import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
+import mystery.game.backend.cases.cases.mother.PhoneEventMother
+import mystery.game.backend.cases.cases.mother.PurchaseIdMother
+import mystery.game.backend.cases.cases.mother.SenderMother
+import mystery.game.backend.cases.cases.mother.TriggerMother
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.UserIdMother
+import mystery.game.backend.cases.cases.mother.CharacterIdMother
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
+import org.springframework.context.annotation.Import
+import org.springframework.dao.DuplicateKeyException
+import java.time.OffsetDateTime
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+
+@DataMongoTest
+@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoCaseRepository::class)
+class MongoCaseRepositoryTest(
+    @Autowired private val repository: CaseRepository,
+    @Autowired private val jpaRepository: JpaCaseRepository,
+) {
+    @Test
+    fun `save then find by purchase id round-trips a case`() =
+        runTest {
+            val case = CaseMother.random()
+
+            repository.save(case)
+
+            assertEquals(case, repository.find(ByPurchaseId(case.purchaseId)))
+        }
+
+    @Test
+    fun `find by id and owner returns the case of its owner only`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertEquals(case, repository.find(ByIdAndOwner(case.id, case.ownerId)))
+            assertNull(repository.find(ByIdAndOwner(case.id, UserIdMother.random())))
+            assertNull(repository.find(ByIdAndOwner(CaseMother.random().id, case.ownerId)))
+        }
+
+    @Test
+    fun `every trigger, action, content and sender variant survives the round trip`() =
+        runTest {
+            val stage = StageIdMother.of("stage-1")
+            val case =
+                CaseMother.random(
+                    phoneEvents =
+                        listOf(
+                            PhoneEventMother.random(
+                                id = PhoneEventIdMother.of("e1"),
+                                trigger = TriggerMother.hintRevealed(stage, HintIdMother.of("hint-1-1")),
+                                action =
+                                    PhoneActionMother.textMessage(
+                                        SenderMother.unknown(),
+                                        MessageContentMother.image(ObjectKeyMother.random()),
+                                    ),
+                            ),
+                            PhoneEventMother.random(
+                                id = PhoneEventIdMother.of("e2"),
+                                trigger = TriggerMother.solutionRevealed(stage),
+                                action =
+                                    PhoneActionMother.textMessage(
+                                        SenderMother.known(CharacterIdMother.of("character-2")),
+                                        MessageContentMother.voiceNote(),
+                                    ),
+                            ),
+                            PhoneEventMother.random(
+                                id = PhoneEventIdMother.of("e3"),
+                                trigger = TriggerMother.stageUnlocked(stage),
+                                action = PhoneActionMother.call(SenderMother.known(CharacterIdMother.of("character-1"))),
+                            ),
+                            PhoneEventMother.random(
+                                id = PhoneEventIdMother.of("e4"),
+                                trigger = TriggerMother.stageUnlocked(stage),
+                                action = PhoneActionMother.call(SenderMother.unknown()),
+                            ),
+                        ),
+                )
+
+            repository.save(case)
+
+            assertEquals(case, repository.find(ByPurchaseId(case.purchaseId)))
+        }
+
+    @Test
+    fun `find by purchase id is null when nothing is stored for it`() =
+        runTest {
+            assertNull(repository.find(ByPurchaseId(PurchaseIdMother.random())))
+        }
+
+    @Test
+    fun `saving the same id twice replaces the stored case`() =
+        runTest {
+            val first = CaseMother.random()
+            val second = CaseMother.random(id = first.id, purchaseId = first.purchaseId, title = CaseTitleMother.random())
+
+            repository.save(first)
+            repository.save(second)
+
+            assertEquals(second, repository.find(ByPurchaseId(first.purchaseId)))
+        }
+
+    @Test
+    fun `two cases of one owner can be stored when their purchases differ`() =
+        runTest {
+            val owner = UserIdMother.random()
+            val first = CaseMother.random(ownerId = owner)
+            val second = CaseMother.random(ownerId = owner)
+
+            repository.save(first)
+            repository.save(second)
+
+            assertEquals(first, repository.find(ByPurchaseId(first.purchaseId)))
+            assertEquals(second, repository.find(ByPurchaseId(second.purchaseId)))
+        }
+
+    @Test
+    fun `a second case with the same purchase id is rejected by the unique index`() =
+        runTest {
+            val purchaseId = PurchaseIdMother.random()
+            val first = CaseMother.random(purchaseId = purchaseId)
+            repository.save(first)
+
+            assertFailsWith<DuplicateKeyException> { repository.save(CaseMother.random(purchaseId = purchaseId)) }
+
+            assertEquals(first, repository.find(ByPurchaseId(purchaseId)))
+        }
+
+    @Test
+    fun `a stored document with an unknown challenge type fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            val corrupt =
+                document.copy(
+                    stages = document.stages.map { it.copy(challenge = it.challenge.copy(type = "NOPE")) },
+                )
+            jpaRepository.save(corrupt)
+
+            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+        }
+
+    @Test
+    fun `a stored document with an invalid owner fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            jpaRepository.save(case.toDocument().copy(ownerId = "not-a-uuid"))
+
+            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+        }
+
+    @Test
+    fun `search by owner returns only that owner's cases, newest purchase first`() =
+        runTest {
+            val owner = UserIdMother.random()
+            val older = CaseMother.random(ownerId = owner, purchasedAt = OffsetDateTime.parse("2026-01-01T00:00:00Z"))
+            val newer = CaseMother.random(ownerId = owner, purchasedAt = OffsetDateTime.parse("2026-02-01T00:00:00Z"))
+            repository.save(older)
+            repository.save(newer)
+            repository.save(CaseMother.random())
+
+            assertEquals(listOf(newer, older), repository.search(ByOwner(owner)))
+        }
+
+    @Test
+    fun `search by owner is empty when the owner has no cases`() =
+        runTest {
+            assertEquals(emptyList(), repository.search(ByOwner(UserIdMother.random())))
+        }
+}

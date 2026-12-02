@@ -1,0 +1,21 @@
+package mystery.game.backend.cases.cases.domain
+
+import mystery.game.backend.shared.id.StageId
+
+data class Stage(
+    val id: StageId,
+    val title: StageTitle,
+    val challenge: Challenge,
+    val hints: List<Hint>,
+)
+
+data class Hint(
+    val id: HintId,
+    val text: HintText,
+)
+
+sealed interface Challenge {
+    data class Question(val text: QuestionText, val solution: SolutionText) : Challenge
+
+    data class CulpritSelection(val culprit: CharacterId, val walkthrough: WalkthroughText) : Challenge
+}

@@ -1,0 +1,30 @@
+package mystery.game.backend.cases.cases.mother
+
+import mystery.game.backend.cases.cases.domain.Challenge
+import mystery.game.backend.cases.cases.domain.CharacterId
+import mystery.game.backend.cases.cases.domain.Hint
+import mystery.game.backend.cases.cases.domain.Stage
+import mystery.game.backend.cases.cases.domain.StageTitle
+import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.mother.StageIdMother
+
+object StageMother {
+    fun random(
+        id: StageId = StageIdMother.random(),
+        title: StageTitle = StageTitleMother.random(),
+        challenge: Challenge = ChallengeMother.question(),
+        hints: List<Hint> = listOf(HintMother.random(), HintMother.random()),
+    ): Stage = Stage(id, title, challenge, hints)
+
+    fun distinct(
+        count: Int,
+        culprit: CharacterId,
+    ): List<Stage> =
+        (1..count).map { index ->
+            random(
+                id = StageIdMother.of("stage-$index"),
+                challenge = if (index == count) ChallengeMother.culpritSelection(culprit) else ChallengeMother.question(),
+                hints = listOf(HintMother.random(id = HintIdMother.of("hint-$index-1")), HintMother.random(id = HintIdMother.of("hint-$index-2"))),
+            )
+        }
+}

@@ -1,6 +1,5 @@
 package mystery.game.backend.investigation.investigation.application.create
 
-import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.InvestigationId
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Created
@@ -12,9 +11,12 @@ import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
+import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.fakes.FakeCodeGenerator
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
-import mystery.game.backend.investigation.investigation.mother.CaseIdMother
+import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.shared.fakes.FakeClock
@@ -33,10 +35,12 @@ class CreateInvestigationTest {
     private val codeGenerator = FakeCodeGenerator()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
-    private val handler = CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, clock)
+    private val caseRules = FakeCaseRules()
+    private val handler = CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock)
 
     private val caseId = CaseIdMother.random()
     private val userId = UserIdMother.random()
+    private val outline = CaseOutlineMother.random()
     private val command = CreateInvestigationCommand(caseId.value.toString(), userId.value.toString())
     private val newId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
@@ -47,6 +51,8 @@ class CreateInvestigationTest {
         codeGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
+        caseRules.resetFake()
+        caseRules.ownedBy(userId, caseId, outline)
     }
 
     private fun declareNewInvestigation(vararg codes: String) {
@@ -56,7 +62,7 @@ class CreateInvestigationTest {
     }
 
     @Test
-    fun `creating an investigation persists an ongoing one at the first stage with no hints`() =
+    fun `creating an investigation persists an ongoing one at the first stage of the case with no hints`() =
         runTest {
             declareNewInvestigation("12345678")
 
@@ -68,11 +74,12 @@ class CreateInvestigationTest {
                     caseId,
                     userId,
                     DisplayCodeMother.of("12345678"),
+                    outline.firstStage(),
                     now,
                 )
             assertEquals(Created(expected), result)
             assertEquals(Ongoing(now), result.investigation.status)
-            assertEquals(Progress(StageId.first(), HintCount.zero()), result.investigation.progress)
+            assertEquals(Progress(outline.firstStage(), HintCount.zero()), result.investigation.progress)
             repository.assertContains(expected)
         }
 
@@ -209,6 +216,27 @@ class CreateInvestigationTest {
             val result = handler.handle(command)
 
             assertEquals(DisplayCodeMother.of("22222222"), result.investigation.displayCode)
+        }
+
+    @Test
+    fun `a case the user does not own is rejected and nothing is persisted`() =
+        runTest {
+            val stranger = CreateInvestigationCommand(CaseIdMother.random().value.toString(), userId.value.toString())
+            declareNewInvestigation("12345678")
+
+            assertFailsWith<CaseNotOwned> { handler.handle(stranger) }
+
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `an existing active investigation is returned without asking the case`() =
+        runTest {
+            val active = InvestigationMother.ongoing(caseId = caseId, userId = userId)
+            repository.save(active)
+            caseRules.resetFake()
+
+            assertEquals(Existing(active), handler.handle(command))
         }
 
     @Test

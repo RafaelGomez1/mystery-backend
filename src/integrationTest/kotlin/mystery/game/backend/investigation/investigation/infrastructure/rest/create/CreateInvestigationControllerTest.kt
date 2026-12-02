@@ -13,10 +13,12 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
+import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
+import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
-import mystery.game.backend.investigation.investigation.mother.CaseIdMother
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -224,6 +226,8 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
                     "DISPLAY_CODE_GENERATION_EXHAUSTED",
                     "Could not generate a display code, retry later",
                 ),
+                Scenario(CaseNotOwned(CaseIdMother.random(), UserIdMother.random()), HttpStatus.NOT_FOUND, "CASE_NOT_FOUND", "Case not found"),
+                Scenario(CaseWithoutStages(CaseIdMother.random()), HttpStatus.UNPROCESSABLE_CONTENT, "CASE_WITHOUT_STAGES", "Case has no stages"),
                 Scenario(InvestigationNotFound(id), HttpStatus.NOT_FOUND, "INVESTIGATION_NOT_FOUND", "Investigation not found"),
                 Scenario(
                     InvestigationAlreadyCanceled(id),

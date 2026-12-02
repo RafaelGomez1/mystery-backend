@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.investigation
 
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
+import mystery.game.backend.shared.createCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
@@ -16,10 +17,10 @@ import kotlin.test.assertTrue
 class StartInvestigationE2ETest : AbstractE2ETest() {
     @Test
     fun `a signed-in client can start an investigation and gets the same one when starting it again`() {
-        val caseId = UUID.randomUUID().toString()
         val userId = UUID.randomUUID().toString()
-        val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
         val signedIn = clientAuthenticatedAs(userId)
+        val caseId = createCase(signedIn)
+        val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
         val expected =
             FileLoaderForTest.load("investigation/responses/investigation-created.json", "caseId" to caseId, "userId" to userId)
 
@@ -36,6 +37,18 @@ class StartInvestigationE2ETest : AbstractE2ETest() {
         JSONAssert.assertEquals(expected, repeated, JSONCompareMode.LENIENT)
         assertEquals(id.toString(), JsonPath.read<String>(repeated, "$.id"))
         assertEquals(displayCode, JsonPath.read<String>(repeated, "$.displayCode"))
+    }
+
+    @Test
+    fun `starting an investigation of a case the client does not own is not found`() {
+        val caseId = createCase(clientAuthenticatedAs(UUID.randomUUID().toString()))
+        val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
+
+        clientAuthenticatedAs(UUID.randomUUID().toString()).post().uri("/v1/api/investigations")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(request)
+            .exchange()
+            .expectStatus().isNotFound
     }
 
     private fun start(

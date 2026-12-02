@@ -1,12 +1,15 @@
 package mystery.game.backend.investigation.investigation.infrastructure.config
 
+import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
+import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InviteCodeSigner
+import mystery.game.backend.investigation.investigation.infrastructure.caserules.CasesCaseRules
 import mystery.game.backend.investigation.investigation.infrastructure.generator.HmacInviteCodeSigner
 import mystery.game.backend.investigation.investigation.infrastructure.generator.SecureRandomCodeGenerator
 import mystery.game.backend.investigation.investigation.infrastructure.database.JpaInvestigationRepository
@@ -28,12 +31,16 @@ class InvestigationDependencies {
     fun codeGenerator(): CodeGenerator = SecureRandomCodeGenerator()
 
     @Bean
+    fun caseRules(findOutline: FindCaseOutlineQueryHandler): CaseRules = CasesCaseRules(findOutline)
+
+    @Bean
     fun createInvestigationCommandHandler(
         repository: InvestigationRepository,
         codeGenerator: CodeGenerator,
         idGenerator: IdGenerator,
+        caseRules: CaseRules,
         clock: Clock,
-    ): CreateInvestigationCommandHandler = CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, clock)
+    ): CreateInvestigationCommandHandler = CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock)
 
     @Bean
     fun inviteCodeSigner(

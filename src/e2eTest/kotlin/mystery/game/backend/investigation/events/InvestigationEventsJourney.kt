@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.events
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.shared.createCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType
@@ -15,7 +16,7 @@ fun startInvestigation(owner: WebTestClient): String =
         .bodyValue(
             FileLoaderForTest.load(
                 "investigation/requests/create-investigation.json",
-                "caseId" to UUID.randomUUID().toString(),
+                "caseId" to createCase(owner),
             ),
         )
         .exchange()

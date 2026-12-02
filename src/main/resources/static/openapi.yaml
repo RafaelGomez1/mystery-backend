@@ -9,6 +9,12 @@ tags:
   - name: RegisterUser
     x-displayName: Register the user
     description: Register the signed-in user, or return the already registered one.
+  - name: CreateCase
+    x-displayName: Create a case
+    description: Create a purchased case for the signed-in user, or return the one already created for the purchase.
+  - name: SearchCases
+    x-displayName: List cases
+    description: List the cases of the signed-in user.
   - name: CreateInvestigation
     x-displayName: Start an investigation
     description: Start an investigation of a case, or return the active one.
@@ -43,6 +49,10 @@ x-tagGroups:
   - name: Users
     tags:
       - RegisterUser
+  - name: Cases
+    tags:
+      - CreateCase
+      - SearchCases
   - name: Investigations
     tags:
       - CreateInvestigation
@@ -118,6 +128,127 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/cases:
+    post:
+      tags:
+        - CreateCase
+      operationId: createCase
+      summary: Create a case for the signed-in user, or return the one already created for the purchase.
+      description: >
+        Creates a case owned by the signed-in user, identified by the access token. `purchaseId` is the idempotency
+        key: when a case already exists for it and it belongs to the same user, nothing is created, the request
+        content is ignored and the existing case id is returned with `200`. A first call answers `201`.
+        `caseReference` identifies the catalog case this one is a copy of; every copy shares it. `purchasedAt` cannot
+        be in the future. A case needs at least one stage and one character, and its last stage, and only that one,
+        is the culprit selection. Media (`portrait`, `recording`, image and voice-note `key`) are object keys in the
+        media storage, never URLs.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCaseRequest'
+      responses:
+        '201':
+          description: The case was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseCreatedResponse'
+        '200':
+          description: A case of the same user already exists for the `purchaseId`; its id is returned and nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseCreatedResponse'
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or a field is missing;
+            `INVALID_USER_ID`, `INVALID_PURCHASE_ID`, `INVALID_CASE_REFERENCE`, `INVALID_PURCHASED_AT` or
+            `INVALID_CASE_CONTENT` (`CaseErrorResponse`) when a value is not valid.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/CaseErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The `purchaseId` already belongs to another user (`CASE_PURCHASE_CONFLICT`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseErrorResponse'
+        '415':
+          description: The request is not `application/json` (`INVALID_REQUEST`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: >
+            The case breaks a rule (`CaseErrorResponse`): `PURCHASE_DATE_IN_THE_FUTURE`, `CASE_WITHOUT_STAGES`,
+            `CASE_WITHOUT_CHARACTERS`, `CASE_WITHOUT_CULPRIT_SELECTION`, `DUPLICATE_STAGE_ID`,
+            `DUPLICATE_CHARACTER_ID`, `DUPLICATE_HINT_ID`, `DUPLICATE_PHONE_EVENT_ID`,
+            `CULPRIT_SELECTION_NOT_ON_LAST_STAGE`, `CULPRIT_NOT_A_CHARACTER`, `PHONE_EVENT_REFERENCES_UNKNOWN_STAGE`,
+            `PHONE_EVENT_REFERENCES_UNKNOWN_HINT` or `PHONE_EVENT_REFERENCES_UNKNOWN_CHARACTER`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseErrorResponse'
+        '500':
+          description: >
+            Unexpected failure (`INTERNAL_SERVER_ERROR`). Two truly simultaneous creates for the same `purchaseId`
+            can also end here: the unique index keeps a single case and the losing request fails; retrying returns
+            the existing case.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+        - SearchCases
+      operationId: searchCases
+      summary: List the cases of the signed-in user.
+      description: >
+        Returns a summary of every case owned by the user identified by the access token, newest purchase first.
+        A user without cases gets an empty list.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The cases of the user, possibly none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CaseSummaryResponse'
+        '400':
+          description: The token's user id is not a UUID (`INVALID_USER_ID`, `CaseErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/api/investigations:
     post:
       tags:
@@ -159,6 +290,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The case does not exist or the signed-in user does not own it (`CASE_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '422':
+          description: The case has no stages, so there is nothing to start on (`CASE_WITHOUT_STAGES`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
         '500':
           description: >
             Unexpected failure (`INTERNAL_SERVER_ERROR`). Two truly simultaneous creates for the same user and
@@ -813,6 +956,366 @@ components:
         email:
           type: string
           description: The stored email address. Always present.
+    CaseErrorCode:
+      type: string
+      description: Stable codes for case failures, one per business failure of the model.
+      enum:
+        - INVALID_USER_ID
+        - INVALID_CASE_ID
+        - INVALID_PURCHASE_ID
+        - INVALID_CASE_REFERENCE
+        - INVALID_PURCHASED_AT
+        - INVALID_CASE_CONTENT
+        - PURCHASE_DATE_IN_THE_FUTURE
+        - CASE_PURCHASE_CONFLICT
+        - CASE_WITHOUT_STAGES
+        - CASE_WITHOUT_CHARACTERS
+        - CASE_WITHOUT_CULPRIT_SELECTION
+        - DUPLICATE_STAGE_ID
+        - DUPLICATE_CHARACTER_ID
+        - DUPLICATE_HINT_ID
+        - DUPLICATE_PHONE_EVENT_ID
+        - CULPRIT_SELECTION_NOT_ON_LAST_STAGE
+        - CULPRIT_NOT_A_CHARACTER
+        - PHONE_EVENT_REFERENCES_UNKNOWN_STAGE
+        - PHONE_EVENT_REFERENCES_UNKNOWN_HINT
+        - PHONE_EVENT_REFERENCES_UNKNOWN_CHARACTER
+    CaseErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - code
+        - error
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/CaseErrorCode'
+        error:
+          type: string
+          description: Short, stable, client-safe message.
+    CaseCreatedResponse:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    CaseSummaryResponse:
+      type: object
+      required:
+        - id
+        - caseReference
+        - title
+        - purchasedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        caseReference:
+          type: string
+          format: uuid
+          description: Catalog case this one is a copy of; the cover image is derived from it.
+        title:
+          type: string
+        purchasedAt:
+          type: string
+          format: date-time
+    CreateCaseRequest:
+      type: object
+      required:
+        - purchaseId
+        - caseReference
+        - purchasedAt
+        - title
+        - stages
+        - characters
+        - phoneEvents
+      properties:
+        purchaseId:
+          type: string
+          description: Idempotency key of the purchase (UUID). Validated by the domain.
+        caseReference:
+          type: string
+          description: Catalog case this one is a copy of (UUID). Validated by the domain.
+        purchasedAt:
+          type: string
+          format: date-time
+        title:
+          type: string
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseStageRequest'
+        characters:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseCharacterRequest'
+        phoneEvents:
+          type: array
+          items:
+            $ref: '#/components/schemas/CasePhoneEventRequest'
+    CaseStageRequest:
+      type: object
+      required:
+        - id
+        - title
+        - challenge
+        - hints
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        challenge:
+          $ref: '#/components/schemas/CaseChallengeRequest'
+        hints:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseHintRequest'
+    CaseHintRequest:
+      type: object
+      required:
+        - id
+        - text
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+    CaseChallengeRequest:
+      type: object
+      description: The challenge of a stage, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/QuestionChallengeRequest'
+        - $ref: '#/components/schemas/CulpritSelectionChallengeRequest'
+      discriminator:
+        propertyName: type
+        mapping:
+          question: '#/components/schemas/QuestionChallengeRequest'
+          culpritSelection: '#/components/schemas/CulpritSelectionChallengeRequest'
+    QuestionChallengeRequest:
+      type: object
+      required:
+        - type
+        - text
+        - solution
+      properties:
+        type:
+          type: string
+        text:
+          type: string
+        solution:
+          type: string
+    CulpritSelectionChallengeRequest:
+      type: object
+      required:
+        - type
+        - culprit
+        - walkthrough
+      properties:
+        type:
+          type: string
+        culprit:
+          type: string
+          description: Id of the character who did it.
+        walkthrough:
+          type: string
+    CaseCharacterRequest:
+      type: object
+      required:
+        - id
+        - name
+        - portrait
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        portrait:
+          type: string
+          description: Object key of the portrait in the media storage.
+    CasePhoneEventRequest:
+      type: object
+      required:
+        - id
+        - trigger
+        - delaySeconds
+        - action
+      properties:
+        id:
+          type: string
+        trigger:
+          $ref: '#/components/schemas/CaseTriggerRequest'
+        delaySeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        action:
+          $ref: '#/components/schemas/CasePhoneActionRequest'
+    CaseTriggerRequest:
+      type: object
+      description: What fires a phone event, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/StageUnlockedTriggerRequest'
+        - $ref: '#/components/schemas/HintRevealedTriggerRequest'
+        - $ref: '#/components/schemas/SolutionRevealedTriggerRequest'
+      discriminator:
+        propertyName: type
+        mapping:
+          stageUnlocked: '#/components/schemas/StageUnlockedTriggerRequest'
+          hintRevealed: '#/components/schemas/HintRevealedTriggerRequest'
+          solutionRevealed: '#/components/schemas/SolutionRevealedTriggerRequest'
+    StageUnlockedTriggerRequest:
+      type: object
+      required:
+        - type
+        - stage
+      properties:
+        type:
+          type: string
+        stage:
+          type: string
+    HintRevealedTriggerRequest:
+      type: object
+      required:
+        - type
+        - stage
+        - hint
+      properties:
+        type:
+          type: string
+        stage:
+          type: string
+        hint:
+          type: string
+    SolutionRevealedTriggerRequest:
+      type: object
+      required:
+        - type
+        - stage
+      properties:
+        type:
+          type: string
+        stage:
+          type: string
+    CasePhoneActionRequest:
+      type: object
+      description: What a phone event does, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/MessageActionRequest'
+        - $ref: '#/components/schemas/CallActionRequest'
+      discriminator:
+        propertyName: type
+        mapping:
+          message: '#/components/schemas/MessageActionRequest'
+          call: '#/components/schemas/CallActionRequest'
+    MessageActionRequest:
+      type: object
+      required:
+        - type
+        - sender
+        - content
+      properties:
+        type:
+          type: string
+        sender:
+          $ref: '#/components/schemas/CaseSenderRequest'
+        content:
+          $ref: '#/components/schemas/CaseMessageContentRequest'
+    CallActionRequest:
+      type: object
+      required:
+        - type
+        - caller
+        - recording
+      properties:
+        type:
+          type: string
+        caller:
+          $ref: '#/components/schemas/CaseSenderRequest'
+        recording:
+          type: string
+          description: Object key of the recorded call in the media storage.
+    CaseSenderRequest:
+      type: object
+      description: Who sends a message or calls, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/KnownSenderRequest'
+        - $ref: '#/components/schemas/UnknownSenderRequest'
+      discriminator:
+        propertyName: type
+        mapping:
+          known: '#/components/schemas/KnownSenderRequest'
+          unknown: '#/components/schemas/UnknownSenderRequest'
+    KnownSenderRequest:
+      type: object
+      required:
+        - type
+        - character
+      properties:
+        type:
+          type: string
+        character:
+          type: string
+          description: Id of a character of the case.
+    UnknownSenderRequest:
+      type: object
+      required:
+        - type
+        - label
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+    CaseMessageContentRequest:
+      type: object
+      description: The content of a message, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/TextContentRequest'
+        - $ref: '#/components/schemas/ImageContentRequest'
+        - $ref: '#/components/schemas/VoiceNoteContentRequest'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/TextContentRequest'
+          image: '#/components/schemas/ImageContentRequest'
+          voiceNote: '#/components/schemas/VoiceNoteContentRequest'
+    TextContentRequest:
+      type: object
+      required:
+        - type
+        - text
+      properties:
+        type:
+          type: string
+        text:
+          type: string
+    ImageContentRequest:
+      type: object
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+        key:
+          type: string
+          description: Object key of the image in the media storage.
+    VoiceNoteContentRequest:
+      type: object
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+        key:
+          type: string
+          description: Object key of the voice note in the media storage.
     InvestigationErrorCode:
       type: string
       description: Stable codes for investigation failures, one per business failure of the model.
@@ -823,6 +1326,8 @@ components:
         - INVALID_STAGE_ID
         - INVALID_DISPLAY_CODE
         - DISPLAY_CODE_GENERATION_EXHAUSTED
+        - CASE_NOT_FOUND
+        - CASE_WITHOUT_STAGES
         - INVESTIGATION_NOT_FOUND
         - INVESTIGATION_ALREADY_CANCELED
         - INVESTIGATION_ALREADY_FINISHED

@@ -18,7 +18,7 @@ class OpenApiTagGroupsTest {
     fun `the contract groups the sidebar by exactly the expected modules`() {
         val groups = openApiDocument()["x-tagGroups"] as? List<*> ?: emptyList<Any?>()
 
-        assertEquals(listOf("Users", "Investigations", "Members", "Events"), groups.map { (it as Map<*, *>)["name"] })
+        assertEquals(listOf("Users", "Cases", "Investigations", "Members", "Events"), groups.map { (it as Map<*, *>)["name"] })
     }
 
     @Test

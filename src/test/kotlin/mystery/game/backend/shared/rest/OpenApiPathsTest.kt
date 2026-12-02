@@ -10,6 +10,7 @@ class OpenApiPathsTest {
     fun `the contract exposes exactly the expected paths`() {
         val expected =
             listOf(
+                "/v1/api/cases",
                 "/v1/api/investigations",
                 "/v1/api/investigations/{investigationId}/completion",
                 "/v1/api/investigations/{investigationId}/events",

@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
 

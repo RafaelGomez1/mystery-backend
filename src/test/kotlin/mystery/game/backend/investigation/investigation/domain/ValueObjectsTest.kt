@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.id.StageId
@@ -8,7 +9,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
-import mystery.game.backend.investigation.investigation.mother.CaseIdMother
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InviteCodeMother
@@ -93,12 +94,6 @@ class ValueObjectsTest {
     @Test
     fun `a random hint count is not negative`() {
         assertEquals(true, HintCountMother.random().value >= 0)
-    }
-
-    @Test
-    fun `the first stage id is 1`() {
-        assertEquals(StageIdMother.of("1"), StageId.first())
-        assertEquals("1", StageId.first().value)
     }
 
     @Test

@@ -2,5 +2,5 @@
   "caseId": "{{caseId}}",
   "userId": "{{userId}}",
   "status": "ONGOING",
-  "progress": { "stage": "1", "hintsUsed": 0 }
+  "progress": { "stage": "s1", "hintsUsed": 0 }
 }

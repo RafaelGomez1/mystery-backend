@@ -9,7 +9,7 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
-import mystery.game.backend.investigation.investigation.mother.CaseIdMother
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -44,8 +44,9 @@ class InvestigationTest {
         val caseId = CaseIdMother.random()
         val userId = UserIdMother.random()
         val displayCode = DisplayCodeMother.random()
+        val firstStage = StageIdMother.random()
 
-        val investigation = Investigation.start(id, caseId, userId, displayCode, startedAt)
+        val investigation = Investigation.start(id, caseId, userId, displayCode, firstStage, startedAt)
 
         assertEquals(id, investigation.id)
         assertEquals(caseId, investigation.caseId)
@@ -53,7 +54,7 @@ class InvestigationTest {
         assertEquals(displayCode, investigation.displayCode)
         assertEquals(startedAt, investigation.startedAt)
         assertEquals(Ongoing(startedAt), investigation.status)
-        assertEquals(Progress(StageId.first(), HintCountMother.of(0)), investigation.progress)
+        assertEquals(Progress(firstStage, HintCountMother.of(0)), investigation.progress)
     }
 
     @Test
@@ -62,7 +63,7 @@ class InvestigationTest {
         val utc = OffsetDateTime.parse("2026-01-01T10:00:00Z")
 
         val investigation =
-            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), local)
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageIdMother.random(), local)
 
         assertEquals(ZoneOffset.UTC, investigation.startedAt.offset)
         assertEquals(utc, investigation.startedAt)
@@ -149,7 +150,7 @@ class InvestigationTest {
     @Test
     fun `startedAt is unchanged after cancel and finish`() {
         val investigation =
-            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), startedAt)
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageIdMother.random(), startedAt)
 
         assertEquals(startedAt, investigation.cancel(transitionDate).startedAt)
         assertEquals(startedAt, investigation.finish(transitionDate).startedAt)

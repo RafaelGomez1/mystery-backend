@@ -2,7 +2,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.database
 
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.InvestigationId
-import mystery.game.backend.investigation.investigation.domain.CaseId
+import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation

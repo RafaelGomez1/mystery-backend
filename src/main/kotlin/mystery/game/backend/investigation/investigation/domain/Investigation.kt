@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
@@ -97,10 +98,11 @@ data class Investigation private constructor(
             caseId: CaseId,
             userId: UserId,
             displayCode: DisplayCode,
+            firstStage: StageId,
             at: OffsetDateTime,
         ): Investigation {
             val now = at.utc()
-            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(StageId.first(), HintCount.zero()))
+            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(firstStage, HintCount.zero()))
         }
 
         fun restore(

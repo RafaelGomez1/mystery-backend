@@ -1,20 +1,20 @@
-package mystery.game.backend.investigation.investigation.domain
+package mystery.game.backend.cases.cases.domain
 
 import java.util.UUID
 
 @JvmInline
-value class CaseId private constructor(val value: UUID) {
+value class CaseReference private constructor(val value: UUID) {
     companion object {
         fun createOrElse(
             raw: String,
             onInvalid: () -> Throwable,
-        ): CaseId =
+        ): CaseReference =
             try {
-                CaseId(UUID.fromString(raw))
+                CaseReference(UUID.fromString(raw))
             } catch (_: IllegalArgumentException) {
                 throw onInvalid()
             }
 
-        fun from(uuid: UUID): CaseId = CaseId(uuid)
+        fun from(uuid: UUID): CaseReference = CaseReference(uuid)
     }
 }
