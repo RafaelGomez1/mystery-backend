@@ -48,6 +48,7 @@ Check, with evidence (file and line) for each finding:
   function (`find`, `search`, `exists`) could make instead; collection cleanup instead of unique data per test; a
   repository test that does not import `MongoIndexesConfiguration`, or that "waits" for an index by saving conflicting
   data (it makes the later asynchronous unique-index build fail, so the index never exists).
+- Code that only tests call: any public function, property or class added or touched in `src/main` with no caller in production code (search for its callers outside `src/test`, `src/integrationTest`, `src/e2eTest`); report it as a major finding to delete with its tests (`.claude/rules/architecture.md`).
 
 **Immutability and comments**
 - An aggregate with a `var`, `private set`, mutable collection, or any property declared in the class body (the user must
