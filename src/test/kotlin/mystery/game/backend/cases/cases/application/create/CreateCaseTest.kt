@@ -31,7 +31,7 @@ import mystery.game.backend.cases.cases.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.CharacterMother
 import mystery.game.backend.cases.cases.mother.CharacterNameMother
 import mystery.game.backend.cases.cases.mother.DelayMother
-import mystery.game.backend.cases.cases.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.mother.HintMother
 import mystery.game.backend.cases.cases.mother.HintTextMother
 import mystery.game.backend.cases.cases.mother.MessageContentMother

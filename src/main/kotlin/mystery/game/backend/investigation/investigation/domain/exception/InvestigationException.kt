@@ -1,7 +1,9 @@
 package mystery.game.backend.investigation.investigation.domain.exception
 
 import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.UserId
 import java.time.OffsetDateTime
 
@@ -14,6 +16,8 @@ class InvalidCaseId(caseId: String) : InvestigationException("Invalid case id: $
 class InvalidUserId(userId: String) : InvestigationException("Invalid user id: $userId")
 
 class InvalidStageId(stageId: String) : InvestigationException("Invalid stage id: $stageId")
+
+class InvalidHintId(hintId: String) : InvestigationException("Invalid hint id: $hintId")
 
 class InvalidDisplayCode(displayCode: String) : InvestigationException("Invalid display code: $displayCode")
 
@@ -35,3 +39,12 @@ class CaseNotOwned(caseId: CaseId, userId: UserId) :
     InvestigationException("Case ${caseId.value} is unknown or not owned by user ${userId.value}")
 
 class CaseWithoutStages(caseId: CaseId) : InvestigationException("Case ${caseId.value} has no stages")
+
+class StageNotFound(caseId: CaseId, stage: StageId) :
+    InvestigationException("Stage ${stage.value} does not exist in case ${caseId.value}")
+
+class HintNotFound(stage: StageId, hint: HintId) :
+    InvestigationException("Hint ${hint.value} does not exist in stage ${stage.value}")
+
+class StageNotCurrent(id: InvestigationId, stage: StageId) :
+    InvestigationException("Stage ${stage.value} is not the current stage of investigation ${id.value}")

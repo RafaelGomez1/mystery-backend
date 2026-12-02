@@ -12,6 +12,7 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
+import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
@@ -102,7 +103,7 @@ class RecordInvestigationEventsAtomicityTest(
         val patientHandler =
             RecordInvestigationEventsCommandHandler(repository, investigations, allocator, clock, MongoTransactionRunner(manager, 10))
         val throwawayId = ownedInvestigationId().value.toString()
-        patientHandler.handle(listOf(RecordStageUnlocked(throwawayId, "warm-up", 1)), ownerId)
+        patientHandler.handle(listOf(RecordStageUnlocked(throwawayId, "warm-up")), ownerId)
 
         withContext(Dispatchers.Default) {
             listOf("A", "B").map { stage -> async { patientHandler.handle(batch(investigationId, stage), ownerId) } }.awaitAll()
@@ -127,8 +128,8 @@ class RecordInvestigationEventsAtomicityTest(
         stage: String,
     ): List<RecordInvestigationEventCommand> =
         listOf(
-            RecordStageUnlocked(investigationId.value.toString(), stage, 1),
-            RecordStageSolutionRevealed(investigationId.value.toString(), stage, 1),
+            RecordStageUnlocked(investigationId.value.toString(), stage),
+            RecordStageSolutionRevealed(investigationId.value.toString(), stage),
         )
 
     private fun collidingEvent(
@@ -164,6 +165,7 @@ class RecordInvestigationEventsAtomicityTest(
         when (val payload = event.payload) {
             is StageUnlocked -> payload.stage.value
             is StageSolutionRevealed -> payload.stage.value
+            is HintRevealed -> payload.stage.value
             is InvestigationEnded -> error("An ended event has no stage")
         }
 }

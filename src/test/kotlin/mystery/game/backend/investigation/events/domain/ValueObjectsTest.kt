@@ -2,7 +2,6 @@ package mystery.game.backend.investigation.events.domain
 
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
-import mystery.game.backend.investigation.events.mother.ProgressVersionMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -61,17 +60,6 @@ class ValueObjectsTest {
     }
 
     @Test
-    fun `a progress version accepts zero and positives`() {
-        assertEquals(0, ProgressVersionMother.of(0).value)
-        assertEquals(5, ProgressVersionMother.of(5).value)
-    }
-
-    @Test
-    fun `a progress version rejects negatives`() {
-        assertFailsWith<IllegalArgumentException> { ProgressVersion.createOrElse(-1) { invalid } }
-    }
-
-    @Test
     fun `an event type rejects blank values and accepts a name`() {
         listOf("", "   ").forEach { raw ->
             assertFailsWith<IllegalArgumentException>("raw=[$raw]") { EventType.createOrElse(raw) { invalid } }
@@ -83,6 +71,5 @@ class ValueObjectsTest {
     fun `random mothers produce valid values`() {
         assertEquals(true, SequenceNumberMother.random().value >= 1)
         assertEquals(true, PageSizeMother.random().value in 1..PageSize.MAX)
-        assertEquals(true, ProgressVersionMother.random().value >= 0)
     }
 }

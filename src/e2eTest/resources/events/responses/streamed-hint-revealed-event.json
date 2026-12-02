@@ -1,0 +1,8 @@
+{
+  "investigationId": "{{investigationId}}",
+  "sequence": {{sequence}},
+  "type": "stage.hintRevealed",
+  "audience": "DISPLAY_AND_LEAD",
+  "payload": { "stage": "{{stage}}", "hint": "{{hint}}" },
+  "replayed": {{replayed}}
+}

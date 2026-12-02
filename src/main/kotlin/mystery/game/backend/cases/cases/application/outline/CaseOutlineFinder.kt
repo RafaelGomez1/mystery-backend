@@ -13,6 +13,6 @@ class CaseOutlineFinder(
         ownerId: UserId,
     ): CaseOutlineView? =
         repository.find(ByIdAndOwner(caseId, ownerId))?.let { case ->
-            CaseOutlineView(case.stages.map { StageOutlineView(it.id.value) })
+            CaseOutlineView(case.stages.map { StageOutlineView(it.id.value, it.hints.map { hint -> hint.id.value.toString() }) })
         }
 }

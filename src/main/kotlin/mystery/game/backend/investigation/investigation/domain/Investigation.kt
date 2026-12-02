@@ -2,12 +2,14 @@ package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.id.UserId
 import java.time.Duration
@@ -31,18 +33,6 @@ data class Investigation private constructor(
             is Canceled, is Finished -> false
         }
 
-    fun cancel(at: OffsetDateTime): Investigation {
-        val now = at.utc()
-        return when (status) {
-            is Ongoing -> {
-                checkNotBeforeCurrentStatus(now)
-                copy(status = Canceled(now))
-            }
-            is Canceled -> this
-            is Finished -> throw InvestigationAlreadyFinished(id)
-        }
-    }
-
     fun finish(at: OffsetDateTime): Investigation {
         val now = at.utc()
         return when (status) {
@@ -55,19 +45,20 @@ data class Investigation private constructor(
         }
     }
 
-    fun advanceTo(
+    fun revealHint(
         stage: StageId,
+        hint: HintId,
         at: OffsetDateTime,
     ): Investigation {
         requireOngoing()
         checkNotBeforeCurrentStatus(at.utc())
-        return if (progress.currentStage == stage) this else copy(progress = progress.copy(currentStage = stage))
-    }
-
-    fun useHint(at: OffsetDateTime): Investigation {
-        requireOngoing()
-        checkNotBeforeCurrentStatus(at.utc())
-        return copy(progress = progress.copy(hintsUsed = progress.hintsUsed.next()))
+        if (progress.currentStage != stage) throw StageNotCurrent(id, stage)
+        val revealed = RevealedHint(stage, hint)
+        return if (revealed in progress.revealedHints) {
+            this
+        } else {
+            copy(progress = progress.copy(hintsUsed = progress.hintsUsed.next(), revealedHints = progress.revealedHints + revealed))
+        }
     }
 
     fun inviteExpiresAt(at: OffsetDateTime): OffsetDateTime =

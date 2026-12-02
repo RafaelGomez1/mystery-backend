@@ -5,8 +5,10 @@ import mystery.game.backend.infrastructure.contract.InvestigationErrorResponse
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
@@ -14,6 +16,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.clock.Clock
 import org.slf4j.LoggerFactory
@@ -40,6 +44,11 @@ class InvestigationExceptionHandler(
             is InvalidCaseId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_CASE_ID, "Invalid case id")
             is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_USER_ID, "Invalid user id")
             is InvalidStageId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_STAGE_ID, "Invalid stage id")
+            is InvalidHintId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_HINT_ID, "Invalid hint id")
+            is StageNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.STAGE_NOT_FOUND, "Stage not found")
+            is HintNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.HINT_NOT_FOUND, "Hint not found")
+            is StageNotCurrent ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.STAGE_NOT_CURRENT, "Stage is not the current stage")
             is InvalidDisplayCode ->
                 respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_DISPLAY_CODE, "Invalid display code")
             is DisplayCodeGenerationExhausted ->

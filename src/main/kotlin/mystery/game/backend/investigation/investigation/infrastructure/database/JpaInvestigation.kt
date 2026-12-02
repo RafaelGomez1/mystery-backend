@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.CaseId
@@ -8,6 +9,7 @@ import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
+import mystery.game.backend.investigation.investigation.domain.RevealedHint
 import mystery.game.backend.shared.id.UserId
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.index.Indexed
@@ -34,6 +36,12 @@ data class JpaInvestigation(
 data class JpaProgress(
     val stage: String,
     val hintsUsed: Int,
+    val revealedHints: List<JpaRevealedHint>,
+)
+
+data class JpaRevealedHint(
+    val stage: String,
+    val hint: String,
 )
 
 internal fun activeKeyOf(
@@ -73,7 +81,12 @@ fun Investigation.toDocument(): JpaInvestigation {
         startedAt = startedAt.toInstant(),
         finishedAt = statusAt.takeIf { stored == StoredStatus.FINISHED },
         canceledAt = statusAt.takeIf { stored == StoredStatus.CANCELED },
-        progress = JpaProgress(stage = progress.currentStage.value, hintsUsed = progress.hintsUsed.value),
+        progress =
+            JpaProgress(
+                stage = progress.currentStage.value,
+                hintsUsed = progress.hintsUsed.value,
+                revealedHints = progress.revealedHints.map { JpaRevealedHint(it.stage.value, it.hint.value.toString()) },
+            ),
     )
 }
 
@@ -107,6 +120,14 @@ fun JpaInvestigation.toDomain(): Investigation {
                     HintCount.createOrElse(progress.hintsUsed) {
                         IllegalStateException("Stored investigation $id has an invalid hintsUsed: ${progress.hintsUsed}")
                     },
+                revealedHints =
+                    progress.revealedHints
+                        .map {
+                            RevealedHint(
+                                StageId.createOrElse(it.stage) { IllegalStateException("Stored investigation $id has an invalid revealed stage: ${it.stage}") },
+                                HintId.createOrElse(it.hint) { IllegalStateException("Stored investigation $id has an invalid revealed hint: ${it.hint}") },
+                            )
+                        }.toSet(),
             ),
     )
 }

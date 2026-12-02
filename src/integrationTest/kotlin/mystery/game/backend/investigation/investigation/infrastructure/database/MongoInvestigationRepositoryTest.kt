@@ -15,6 +15,8 @@ import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
+import mystery.game.backend.investigation.investigation.mother.RevealedHintMother
+import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -47,6 +49,66 @@ class MongoInvestigationRepositoryTest(
     @Test
     fun `a finished investigation is stored and restored unchanged`() = runTest {
         assertInactiveRoundTrip(InvestigationMother.finished(progress = progressWithHints(4)))
+    }
+
+    @Test
+    fun `revealed hints round-trip through the store`() = runTest {
+        val stage = StageIdMother.random()
+        val revealed = setOf(RevealedHintMother.random(stage), RevealedHintMother.random(stage), RevealedHintMother.random())
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(currentStage = stage, revealedHints = revealed))
+
+        repository.save(investigation)
+
+        assertEquals(revealed, repository.find(FindInvestigationCriteria.ById(investigation.id))!!.progress.revealedHints)
+        assertEquals(investigation, repository.find(activeOf(investigation)))
+    }
+
+    @Test
+    fun `a revealed hint added to a stored investigation replaces the stored one`() = runTest {
+        val id = InvestigationIdMother.random()
+        val caseId = CaseIdMother.random()
+        val userId = UserIdMother.random()
+        val displayCode = DisplayCodeMother.random()
+        val stage = StageIdMother.random()
+        val hint = RevealedHintMother.random(stage)
+        val original = InvestigationMother.ongoing(id, caseId, userId, displayCode, progress = ProgressMother.random(stage))
+        val revealed = InvestigationMother.ongoing(
+            id,
+            caseId,
+            userId,
+            displayCode,
+            startedAt = original.startedAt,
+            since = (original.status as InvestigationStatus.Ongoing).since,
+            progress = ProgressMother.random(stage, original.progress.hintsUsed, setOf(hint)),
+        )
+        repository.save(original)
+
+        repository.save(revealed)
+
+        assertEquals(setOf(hint), repository.find(activeOf(original))!!.progress.revealedHints)
+    }
+
+    @Test
+    fun `revealed hints are stored as stage and hint ids`() = runTest {
+        val hint = RevealedHintMother.random()
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(revealedHints = setOf(hint)))
+        repository.save(investigation)
+
+        assertEquals(
+            listOf(JpaRevealedHint(hint.stage.value, hint.hint.value.toString())),
+            stored(investigation).progress.revealedHints,
+        )
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when a stored revealed hint is not a uuid`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        jpaRepository.save(
+            document.copy(progress = document.progress.copy(revealedHints = listOf(JpaRevealedHint("stage-1", "not-a-uuid")))),
+        )
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
     }
 
     @Test

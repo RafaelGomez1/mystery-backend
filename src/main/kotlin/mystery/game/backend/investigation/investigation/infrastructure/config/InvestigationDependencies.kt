@@ -5,6 +5,7 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
+import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
@@ -61,4 +62,13 @@ class InvestigationDependencies {
         clock: Clock,
         transactions: TransactionRunner,
     ): FinishInvestigationCommandHandler = FinishInvestigationCommandHandler(repository, recordEvents, clock, transactions)
+
+    @Bean
+    fun revealHintCommandHandler(
+        repository: InvestigationRepository,
+        caseRules: CaseRules,
+        recordEvents: RecordInvestigationEventsCommandHandler,
+        clock: Clock,
+        transactions: TransactionRunner,
+    ): RevealHintCommandHandler = RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions)
 }

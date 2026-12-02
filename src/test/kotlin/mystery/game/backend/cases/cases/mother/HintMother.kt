@@ -1,7 +1,8 @@
 package mystery.game.backend.cases.cases.mother
 
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.domain.Hint
-import mystery.game.backend.cases.cases.domain.HintId
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.HintText
 
 object HintMother {

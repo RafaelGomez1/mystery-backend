@@ -1,5 +1,6 @@
 package mystery.game.backend.cases.cases.domain
 
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.StageId
 
 data class Stage(

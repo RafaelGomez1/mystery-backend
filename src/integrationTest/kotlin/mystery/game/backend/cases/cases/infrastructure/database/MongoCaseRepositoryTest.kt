@@ -9,7 +9,7 @@ import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByPurchaseId
 import mystery.game.backend.cases.cases.domain.SearchCasesCriteria.ByOwner
 import mystery.game.backend.cases.cases.mother.CaseMother
 import mystery.game.backend.cases.cases.mother.CaseTitleMother
-import mystery.game.backend.cases.cases.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.mother.MessageContentMother
 import mystery.game.backend.cases.cases.mother.ObjectKeyMother
 import mystery.game.backend.cases.cases.mother.PhoneActionMother

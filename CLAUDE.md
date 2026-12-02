@@ -108,6 +108,9 @@ saying anything is done. A person reviews and merges.
   `local`). They are not packaged. Put tokens or other secrets only in `http-client.private.env.json` (gitignored), never in the shared file.
 - Aggregates are immutable: state only as primary-constructor `val`s, every behavior returns a copy, no `var`/`private set`
   and no properties declared in the class body unless the user explicitly accepts them (`.claude/rules/architecture.md`).
+- No code that only tests call: every public function of an aggregate, value object, port or use case must have a production
+  caller (use case, adapter or other production code). Delete test-only code with its tests and add behavior only with its first
+  production caller (`.claude/rules/architecture.md`).
 - No explanatory comments. Names, types and small functions carry the meaning; add a comment only for a non-obvious
   *why* (a constraint, a workaround), never to restate what the code does, and never a header comment on every file or function.
 - Domain and application code must not import `org.springframework.*`, `org.springframework.data.*`,

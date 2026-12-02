@@ -10,7 +10,6 @@ import mystery.game.backend.investigation.events.infrastructure.rest.stream.Stre
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
-import mystery.game.backend.investigation.events.mother.ProgressVersionMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQuery
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
@@ -211,7 +210,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     private fun unlocked(sequence: Long) =
         InvestigationEventMother.of(
-            payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("2"), ProgressVersionMother.of(3)),
+            payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("2")),
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:00:00Z"),
@@ -219,7 +218,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     private fun revealed(sequence: Long) =
         InvestigationEventMother.of(
-            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), ProgressVersionMother.of(5)),
+            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3")),
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),

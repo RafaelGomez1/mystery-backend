@@ -1,0 +1,25 @@
+# Reveal a hint of the current stage of an investigation (display and lead receive stage.hintRevealed).
+# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# The investigation must be owned by that user: set investigationId in http-client.env.json to the id returned by create-investigation.http,
+# and stageId (the current stage) and hintId (a hint of that stage) in the same file.
+
+### Reveal a hint (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/stages/{{stageId}}/hints/{{hintId}}/reveal
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Invalid hint id (400 INVALID_HINT_ID)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/stages/{{stageId}}/hints/not-a-uuid/reveal
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("400 INVALID_HINT_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_HINT_ID", "Got " + response.body.code);
+    });
+%}

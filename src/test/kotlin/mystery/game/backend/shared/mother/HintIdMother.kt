@@ -1,6 +1,6 @@
-package mystery.game.backend.cases.cases.mother
+package mystery.game.backend.shared.mother
 
-import mystery.game.backend.cases.cases.domain.HintId
+import mystery.game.backend.shared.id.HintId
 import java.util.UUID
 
 object HintIdMother {

@@ -9,8 +9,7 @@ Content-Type: application/json
 
 {
   "type": "stage.unlocked",
-  "stage": "2",
-  "progressVersion": 3
+  "stage": "2"
 }
 
 > {%
@@ -26,8 +25,7 @@ Content-Type: application/json
 
 {
   "type": "stage.solutionRevealed",
-  "stage": "2",
-  "progressVersion": 4
+  "stage": "2"
 }
 
 > {%
@@ -43,8 +41,7 @@ Content-Type: application/json
 
 {
   "type": "stage.exploded",
-  "stage": "2",
-  "progressVersion": 3
+  "stage": "2"
 }
 
 > {%
@@ -61,32 +58,13 @@ Content-Type: application/json
 
 {
   "type": "stage.unlocked",
-  "stage": "",
-  "progressVersion": 3
+  "stage": ""
 }
 
 > {%
     client.test("400 INVALID_STAGE_ID", function () {
         client.assert(response.status === 400, "Expected 400, got " + response.status);
         client.assert(response.body.code === "INVALID_STAGE_ID", "Got " + response.body.code);
-    });
-%}
-
-### Negative progress version (400 INVALID_PROGRESS_VERSION)
-POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
-Authorization: Bearer {{accessToken}}
-Content-Type: application/json
-
-{
-  "type": "stage.unlocked",
-  "stage": "2",
-  "progressVersion": -1
-}
-
-> {%
-    client.test("400 INVALID_PROGRESS_VERSION", function () {
-        client.assert(response.status === 400, "Expected 400, got " + response.status);
-        client.assert(response.body.code === "INVALID_PROGRESS_VERSION", "Got " + response.body.code);
     });
 %}
 
@@ -97,8 +75,7 @@ Content-Type: application/json
 
 {
   "type": "stage.unlocked",
-  "stage": "2",
-  "progressVersion": 3
+  "stage": "2"
 }
 
 > {%

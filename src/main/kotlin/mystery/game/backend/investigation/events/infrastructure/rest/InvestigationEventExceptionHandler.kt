@@ -5,7 +5,7 @@ import mystery.game.backend.infrastructure.contract.InvestigationEventErrorRespo
 import mystery.game.backend.investigation.events.domain.exception.EventSequenceAlreadyRecorded
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidPageSize
-import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
+import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
@@ -38,8 +38,7 @@ class InvestigationEventExceptionHandler(
             is InvestigationNotFound ->
                 respond(HttpStatus.NOT_FOUND, InvestigationEventErrorCode.INVESTIGATION_NOT_FOUND, "Investigation not found")
             is InvalidStageId -> respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_STAGE_ID, "Invalid stage id")
-            is InvalidProgressVersion ->
-                respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_PROGRESS_VERSION, "Invalid progress version")
+            is InvalidHintId -> respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_HINT_ID, "Invalid hint id")
             is InvalidSequenceNumber ->
                 respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_SEQUENCE_NUMBER, "Invalid sequence number")
             is InvalidPageSize -> respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_PAGE_SIZE, "Invalid page size")

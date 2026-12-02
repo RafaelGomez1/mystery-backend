@@ -12,6 +12,7 @@ class InvestigationEventPayloadTest {
         listOf(
             Triple(StageUnlocked::class, "stage.unlocked", Audience.Everyone),
             Triple(StageSolutionRevealed::class, "stage.solutionRevealed", Audience.DisplayAndLead),
+            Triple(HintRevealed::class, "stage.hintRevealed", Audience.DisplayAndLead),
             Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
         )
 
@@ -53,6 +54,7 @@ class InvestigationEventPayloadTest {
         assertTrue(InvestigationEventMother.of(InvestigationEventPayloadMother.investigationEnded()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageUnlocked()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.hintRevealed()).isTerminal())
     }
 
     @Test

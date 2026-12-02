@@ -13,9 +13,7 @@ class RecordInvestigationEventApiMapper {
         request: RecordInvestigationEventRequest,
     ): RecordInvestigationEventCommand =
         when (request) {
-            is StageUnlockedEventRequest ->
-                RecordStageUnlocked(investigationId, request.stage, request.progressVersion)
-            is StageSolutionRevealedEventRequest ->
-                RecordStageSolutionRevealed(investigationId, request.stage, request.progressVersion)
+            is StageUnlockedEventRequest -> RecordStageUnlocked(investigationId, request.stage)
+            is StageSolutionRevealedEventRequest -> RecordStageSolutionRevealed(investigationId, request.stage)
         }
 }

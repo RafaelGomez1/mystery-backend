@@ -1,7 +1,7 @@
 package mystery.game.backend.cases.cases.domain.exception
 
 import mystery.game.backend.cases.cases.domain.CharacterId
-import mystery.game.backend.cases.cases.domain.HintId
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.PhoneEventId
 import mystery.game.backend.cases.cases.domain.PurchaseId
 import mystery.game.backend.shared.id.StageId

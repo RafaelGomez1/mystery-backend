@@ -15,8 +15,7 @@ class InvestigationNotFound(investigationId: InvestigationId) :
 
 class InvalidStageId(stageId: String) : InvestigationEventException("Invalid stage id: $stageId")
 
-class InvalidProgressVersion(progressVersion: Long) :
-    InvestigationEventException("Invalid progress version: $progressVersion")
+class InvalidHintId(hintId: String) : InvestigationEventException("Invalid hint id: $hintId")
 
 class InvalidSequenceNumber(sequence: Long) : InvestigationEventException("Invalid sequence number: $sequence")
 

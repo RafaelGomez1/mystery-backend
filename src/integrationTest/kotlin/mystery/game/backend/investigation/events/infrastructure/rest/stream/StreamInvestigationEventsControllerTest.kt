@@ -13,7 +13,6 @@ import mystery.game.backend.investigation.events.infrastructure.rest.Investigati
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
-import mystery.game.backend.investigation.events.mother.ProgressVersionMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
@@ -69,7 +68,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T09:00:00Z",
-                  "payload": {"stage": "2", "progressVersion": 3},
+                  "payload": {"stage": "2", "hint": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -97,7 +96,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T10:30:00Z",
-                  "payload": {"stage": null, "progressVersion": null},
+                  "payload": {"stage": null, "hint": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -164,7 +163,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
                   "createdAt": "2026-11-29T09:30:00Z",
-                  "payload": {"stage": "3", "progressVersion": 5},
+                  "payload": {"stage": "3", "hint": null},
                   "replayed": true
                 }
                 """.trimIndent(),
@@ -313,7 +312,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     private fun unlocked(sequence: Long) =
         InvestigationEventMother.of(
-            payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("2"), ProgressVersionMother.of(3)),
+            payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("2")),
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:00:00Z"),
@@ -329,7 +328,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     private fun revealed(sequence: Long) =
         InvestigationEventMother.of(
-            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), ProgressVersionMother.of(5)),
+            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3")),
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),

@@ -4,10 +4,12 @@ import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Progress
+import mystery.game.backend.investigation.investigation.domain.RevealedHint
 
 object ProgressMother {
     fun random(
         currentStage: StageId = StageIdMother.random(),
         hintsUsed: HintCount = HintCountMother.random(),
-    ): Progress = Progress(currentStage, hintsUsed)
+        revealedHints: Set<RevealedHint> = emptySet(),
+    ): Progress = Progress(currentStage, hintsUsed, revealedHints)
 }

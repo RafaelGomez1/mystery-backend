@@ -1,0 +1,130 @@
+package mystery.game.backend.investigation.investigation.infrastructure.database
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import mystery.game.backend.MongoIndexesConfiguration
+import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.events.domain.HintRevealed
+import mystery.game.backend.investigation.events.domain.InvestigationEvent
+import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
+import mystery.game.backend.investigation.events.domain.LastSeenSequence
+import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
+import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
+import mystery.game.backend.investigation.events.infrastructure.database.MongoInvestigationEventRepository
+import mystery.game.backend.investigation.events.infrastructure.database.MongoSequenceNumberAllocator
+import mystery.game.backend.investigation.events.mother.PageSizeMother
+import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommand
+import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
+import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
+import mystery.game.backend.investigation.investigation.domain.Investigation
+import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
+import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.HintCountMother
+import mystery.game.backend.investigation.investigation.mother.InvestigationMother
+import mystery.game.backend.investigation.investigation.mother.ProgressMother
+import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
+import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.config.SharedDependencies
+import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.transaction.TransactionRunner
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
+import org.springframework.context.annotation.Import
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import kotlin.test.assertEquals
+
+@DataMongoTest
+@Import(
+    TestcontainersConfiguration::class,
+    MongoIndexesConfiguration::class,
+    SharedDependencies::class,
+    MongoInvestigationRepository::class,
+    MongoInvestigationEventRepository::class,
+    MongoSequenceNumberAllocator::class,
+)
+class RevealHintConcurrencyTest(
+    @Autowired private val investigations: InvestigationRepository,
+    @Autowired private val events: InvestigationEventRepository,
+    @Autowired private val allocator: SequenceNumberAllocator,
+    @Autowired private val clock: Clock,
+    @Autowired transactions: TransactionRunner,
+) {
+    private val caseRules = FakeCaseRules()
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, investigations, allocator, clock, transactions)
+    private val handler = RevealHintCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
+    private val stage: StageId = StageIdMother.random()
+
+    @Test
+    fun `parallel reveals of the same hint reveal it once and record one event`() = runBlocking(Dispatchers.Default) {
+        val hint = HintIdMother.random()
+        val investigation = ongoingInvestigation(listOf(hint))
+
+        reveal(investigation, List(PARALLEL_REQUESTS) { hint })
+
+        val stored = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
+        assertEquals(1, stored.progress.hintsUsed.value)
+        assertEquals(1, stored.progress.revealedHints.size)
+        assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
+    }
+
+    @Test
+    fun `parallel reveals of different hints reveal each once with one event each`() = runBlocking(Dispatchers.Default) {
+        val hints = List(PARALLEL_REQUESTS) { HintIdMother.random() }
+        val investigation = ongoingInvestigation(hints)
+
+        reveal(investigation, hints)
+
+        val stored = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
+        assertEquals(hints.size, stored.progress.hintsUsed.value)
+        assertEquals(hints.toSet(), stored.progress.revealedHints.map { it.hint }.toSet())
+        val recorded = storedEvents(investigation.id)
+        assertEquals((1L..hints.size).toList(), recorded.map { it.sequence.value })
+        assertEquals(hints.toSet(), recorded.map { (it.payload as HintRevealed).hint }.toSet())
+    }
+
+    private suspend fun reveal(
+        investigation: Investigation,
+        hints: List<HintId>,
+    ) = coroutineScope {
+        hints
+            .map { hint -> async { handler.handle(commandFor(investigation, hint)) } }
+            .awaitAll()
+    }
+
+    private suspend fun ongoingInvestigation(hints: List<HintId>): Investigation {
+        val startedAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1).truncatedTo(ChronoUnit.MILLIS)
+        val investigation =
+            InvestigationMother.ongoing(
+                startedAt = startedAt,
+                since = startedAt,
+                progress = ProgressMother.random(currentStage = stage, hintsUsed = HintCountMother.of(0), revealedHints = emptySet()),
+            )
+        investigations.save(investigation)
+        caseRules.ownedBy(investigation.userId, investigation.caseId, CaseOutlineMother.random(listOf(StageOutlineMother.random(stage, hints))))
+        return investigation
+    }
+
+    private fun commandFor(
+        investigation: Investigation,
+        hint: HintId,
+    ) = RevealHintCommand(investigation.id.value.toString(), stage.value, hint.value.toString(), investigation.userId.value.toString())
+
+    private suspend fun storedEvents(investigationId: InvestigationId): List<InvestigationEvent> =
+        events.search(SearchInvestigationEventsCriteria.AfterSequence(investigationId, LastSeenSequence.none(), PageSizeMother.of(50)))
+
+    private companion object {
+        const val PARALLEL_REQUESTS = 6
+    }
+}

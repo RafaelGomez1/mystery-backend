@@ -1,5 +1,6 @@
 package mystery.game.backend.cases.cases.domain
 
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.mother.DelayMother
 import mystery.game.backend.cases.cases.mother.ObjectKeyMother
 import org.junit.jupiter.api.Test

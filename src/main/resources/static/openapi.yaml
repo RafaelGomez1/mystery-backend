@@ -21,6 +21,9 @@ tags:
   - name: FinishInvestigation
     x-displayName: Finish an investigation
     description: Finish an investigation and close every open event stream.
+  - name: RevealHint
+    x-displayName: Reveal a hint
+    description: Reveal a hint of the current stage to the display and the lead.
   - name: IssueInviteCode
     x-displayName: Issue an invite code
     description: Issue the short-lived code a detective uses to join.
@@ -57,6 +60,7 @@ x-tagGroups:
     tags:
       - CreateInvestigation
       - FinishInvestigation
+      - RevealHint
       - IssueInviteCode
   - name: Members
     tags:
@@ -359,8 +363,8 @@ paths:
         '400':
           description: >
             Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or its `type` is
-            missing or unknown; `INVALID_INVESTIGATION_ID`, `INVALID_USER_ID`, `INVALID_STAGE_ID` or
-            `INVALID_PROGRESS_VERSION` (`InvestigationEventErrorResponse`) when a value is rejected by the domain.
+            missing or unknown; `INVALID_INVESTIGATION_ID`, `INVALID_USER_ID` or
+            `INVALID_STAGE_ID` (`InvestigationEventErrorResponse`) when a value is rejected by the domain.
           content:
             application/json:
               schema:
@@ -580,6 +584,78 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: The investigation was canceled (`INVESTIGATION_ALREADY_CANCELED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '422':
+          description: >
+            The current time is before the date of the investigation's current status
+            (`TRANSITION_DATE_BEFORE_CURRENT_STATUS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/stages/{stageId}/hints/{hintId}/reveal:
+    post:
+      tags:
+        - RevealHint
+      operationId: revealHint
+      summary: Reveal a hint of the current stage.
+      description: >
+        Marks the hint as revealed for the current stage of the investigation and records the `stage.hintRevealed`
+        event, both in one transaction. Revealing an already revealed hint changes nothing and records no new event.
+        Only the user who owns the investigation (the lead) can reveal a hint.
+      x-required-scopes:
+        - investigations:reveal-hint
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+        - $ref: '#/components/parameters/StageIdPath'
+        - $ref: '#/components/parameters/HintIdPath'
+      responses:
+        '204':
+          description: The hint is revealed.
+        '400':
+          description: >
+            The investigation id, the stage id or the hint id is not valid (`INVALID_INVESTIGATION_ID`,
+            `INVALID_STAGE_ID`, `INVALID_HINT_ID`, `INVALID_USER_ID`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`,
+            `CASE_NOT_FOUND`), the stage is not a stage of the case (`STAGE_NOT_FOUND`) or the hint is not a hint of the
+            stage (`HINT_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '409':
+          description: >
+            The investigation was canceled or is finished (`INVESTIGATION_ALREADY_CANCELED`,
+            `INVESTIGATION_ALREADY_FINISHED`) or the stage is not the current stage (`STAGE_NOT_CURRENT`).
           content:
             application/json:
               schema:
@@ -940,6 +1016,20 @@ components:
       in: path
       required: true
       description: Identifier (UUID) of the investigation. Validated by the domain.
+      schema:
+        type: string
+    StageIdPath:
+      name: stageId
+      in: path
+      required: true
+      description: Identifier (UUID) of the stage of the case. Validated by the domain.
+      schema:
+        type: string
+    HintIdPath:
+      name: hintId
+      in: path
+      required: true
+      description: Identifier (UUID) of the hint of the stage. Validated by the domain.
       schema:
         type: string
     MemberIdPath:
@@ -1386,11 +1476,15 @@ components:
         - INVALID_CASE_ID
         - INVALID_USER_ID
         - INVALID_STAGE_ID
+        - INVALID_HINT_ID
         - INVALID_DISPLAY_CODE
         - DISPLAY_CODE_GENERATION_EXHAUSTED
         - CASE_NOT_FOUND
         - CASE_WITHOUT_STAGES
         - INVESTIGATION_NOT_FOUND
+        - STAGE_NOT_FOUND
+        - HINT_NOT_FOUND
+        - STAGE_NOT_CURRENT
         - INVESTIGATION_ALREADY_CANCELED
         - INVESTIGATION_ALREADY_FINISHED
         - TRANSITION_DATE_BEFORE_CURRENT_STATUS
@@ -1474,7 +1568,7 @@ components:
         - INVALID_USER_ID
         - INVESTIGATION_NOT_FOUND
         - INVALID_STAGE_ID
-        - INVALID_PROGRESS_VERSION
+        - INVALID_HINT_ID
         - INVALID_SEQUENCE_NUMBER
         - INVALID_PAGE_SIZE
         - EVENT_SEQUENCE_ALREADY_RECORDED
@@ -1509,29 +1603,21 @@ components:
       required:
         - type
         - stage
-        - progressVersion
       properties:
         type:
           type: string
         stage:
           type: string
-        progressVersion:
-          type: integer
-          format: int64
     StageSolutionRevealedEventRequest:
       type: object
       required:
         - type
         - stage
-        - progressVersion
       properties:
         type:
           type: string
         stage:
           type: string
-        progressVersion:
-          type: integer
-          format: int64
     InvestigationEventAudience:
       type: string
       enum:
@@ -1541,14 +1627,14 @@ components:
     InvestigationEventPayload:
       type: object
       description: >
-        Facts of the event. `stage` and `progressVersion` are set on stage events and `null` on events that carry
-        no data, such as `investigation.ended`.
+        Facts of the event. `stage` is set on stage and hint events and `hint` only on hint events; both are `null`
+        on events that carry no data, such as `investigation.ended`.
       properties:
         stage:
           type: string
-        progressVersion:
-          type: integer
-          format: int64
+        hint:
+          type: string
+          format: uuid
     StreamedInvestigationEventSse:
       type: object
       description: >

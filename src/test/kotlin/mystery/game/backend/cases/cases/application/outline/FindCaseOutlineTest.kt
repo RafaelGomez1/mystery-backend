@@ -7,7 +7,9 @@ import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.mother.CaseMother
 import mystery.game.backend.cases.cases.mother.CharacterMother
 import mystery.game.backend.cases.cases.mother.ChallengeMother
+import mystery.game.backend.cases.cases.mother.HintMother
 import mystery.game.backend.cases.cases.mother.StageMother
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
@@ -31,11 +33,14 @@ class FindCaseOutlineTest {
     fun `the outline lists the stage ids in the order of the case`() =
         runTest {
             val characters = CharacterMother.distinct(2)
+            val hintA = HintIdMother.random()
+            val hintB = HintIdMother.random()
+            val hintC = HintIdMother.random()
             val stages =
                 listOf(
-                    StageMother.random(id = StageIdMother.of("arrival")),
-                    StageMother.random(id = StageIdMother.of("dinner")),
-                    StageMother.random(id = StageIdMother.of("accusation"), challenge = ChallengeMother.culpritSelection(characters.first().id)),
+                    StageMother.random(id = StageIdMother.of("arrival"), hints = listOf(HintMother.random(id = hintA), HintMother.random(id = hintB))),
+                    StageMother.random(id = StageIdMother.of("dinner"), hints = emptyList()),
+                    StageMother.random(id = StageIdMother.of("accusation"), hints = listOf(HintMother.random(id = hintC)), challenge = ChallengeMother.culpritSelection(characters.first().id)),
                 )
             val case = CaseMother.random(ownerId = owner, characters = characters, stages = stages, phoneEvents = emptyList())
             repository.save(case)
@@ -43,7 +48,13 @@ class FindCaseOutlineTest {
             val outline = handler.handle(FindCaseOutlineQuery(case.id.value.toString(), owner.value.toString()))
 
             assertEquals(
-                CaseOutlineView(listOf(StageOutlineView("arrival"), StageOutlineView("dinner"), StageOutlineView("accusation"))),
+                CaseOutlineView(
+                    listOf(
+                        StageOutlineView("arrival", listOf(hintA.value.toString(), hintB.value.toString())),
+                        StageOutlineView("dinner", emptyList()),
+                        StageOutlineView("accusation", listOf(hintC.value.toString())),
+                    ),
+                ),
                 outline,
             )
         }

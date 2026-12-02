@@ -15,10 +15,10 @@ import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
-import mystery.game.backend.investigation.events.mother.ProgressVersionMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -131,16 +131,13 @@ class MongoInvestigationEventRepositoryTest(
             event(
                 investigationId,
                 1,
-                InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("1"), ProgressVersionMother.of(1)),
+                InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("1")),
             )
         val second =
             event(
                 investigationId,
                 1,
-                InvestigationEventPayloadMother.stageSolutionRevealed(
-                    StageIdMother.of("2"),
-                    ProgressVersionMother.of(2),
-                ),
+                InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("2")),
                 OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(1),
             )
         repository.save(first)
@@ -201,7 +198,7 @@ class MongoInvestigationEventRepositoryTest(
     @Test
     fun `a stored unlocked event has the expected shape`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        val payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("3"), ProgressVersionMother.of(7))
+        val payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("3"))
         repository.save(event(investigationId, 4, payload))
 
         val document = stored(investigationId, 4)
@@ -211,21 +208,20 @@ class MongoInvestigationEventRepositoryTest(
         assertEquals(4L, document.seq)
         assertEquals("stage.unlocked", document.type)
         assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
-        assertEquals(mapOf("stage" to "3", "progressVersion" to 7L), document.payload)
+        assertEquals(mapOf("stage" to "3"), document.payload)
     }
 
     @Test
     fun `a stored solution revealed event has the expected shape`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        val payload =
-            InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), ProgressVersionMother.of(7))
+        val payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"))
         repository.save(event(investigationId, 1, payload))
 
         val document = stored(investigationId, 1)
 
         assertEquals("stage.solutionRevealed", document.type)
         assertEquals(setOf("DISPLAY", "LEAD"), document.audience.toSet())
-        assertEquals(mapOf("stage" to "3", "progressVersion" to 7L), document.payload)
+        assertEquals(mapOf("stage" to "3"), document.payload)
     }
 
     @Test
@@ -254,31 +250,70 @@ class MongoInvestigationEventRepositoryTest(
     }
 
     @Test
-    fun `golden stored documents decode whether the progress version is an int or a long`() = runTest {
+    fun `a hint revealed event round-trips through the store`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val saved = event(investigationId, 2, InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), HintIdMother.random()))
+        repository.save(saved)
+
+        val found = searchAll(investigationId).single()
+
+        assertEquals(saved, found)
+        assertEquals(saved, repository.find(FindInvestigationEventCriteria.LatestOf(investigationId)))
+    }
+
+    @Test
+    fun `a stored hint revealed event has the expected shape`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val hint = HintIdMother.random()
+        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), hint)))
+
+        val document = stored(investigationId, 1)
+
+        assertEquals("stage.hintRevealed", document.type)
+        assertEquals(setOf("DISPLAY", "LEAD"), document.audience.toSet())
+        assertEquals(mapOf("stage" to "3", "hint" to hint.value.toString()), document.payload)
+    }
+
+    @Test
+    fun `golden stored documents with a legacy progress version still decode`() = runTest {
         val stage = StageIdMother.of("3")
-        val version = ProgressVersionMother.of(7)
         val expected =
             mapOf(
-                "stage.unlocked" to InvestigationEventPayloadMother.stageUnlocked(stage, version),
-                "stage.solutionRevealed" to InvestigationEventPayloadMother.stageSolutionRevealed(stage, version),
+                "stage.unlocked" to InvestigationEventPayloadMother.stageUnlocked(stage),
+                "stage.solutionRevealed" to InvestigationEventPayloadMother.stageSolutionRevealed(stage),
             )
 
         expected.forEach { (type, payload) ->
-            listOf<Number>(7, 7L).forEach { number ->
+            listOf<Map<String, Any>>(
+                mapOf("stage" to "3"),
+                mapOf("stage" to "3", "progressVersion" to 7),
+                mapOf("stage" to "3", "progressVersion" to 7L),
+            ).forEach { fields ->
                 val investigationId = InvestigationIdMother.random()
-                jpaRepository.save(golden(investigationId, type, mapOf("stage" to "3", "progressVersion" to number)))
+                jpaRepository.save(golden(investigationId, type, fields))
 
                 val found = searchAll(investigationId).single()
 
-                assertEquals(payload, found.payload, "$type with ${number::class.simpleName}")
+                assertEquals(payload, found.payload, "$type with $fields")
             }
         }
     }
 
     @Test
+    fun `golden stored hint revealed document decodes`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val hint = HintIdMother.of("5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001")
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to hint.value.toString())))
+
+        val found = searchAll(investigationId).single()
+
+        assertEquals(InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), hint), found.payload)
+    }
+
+    @Test
     fun `search fails with IllegalStateException when the stored type is unknown`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        jpaRepository.save(golden(investigationId, "stage.unknown", mapOf("stage" to "3", "progressVersion" to 7)))
+        jpaRepository.save(golden(investigationId, "stage.unknown", mapOf("stage" to "3")))
 
         assertFailsWith<IllegalStateException> { searchAll(investigationId) }
     }
@@ -286,23 +321,23 @@ class MongoInvestigationEventRepositoryTest(
     @Test
     fun `search fails with IllegalStateException when the stored payload has no stage`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        jpaRepository.save(golden(investigationId, "stage.unlocked", mapOf("progressVersion" to 7)))
+        jpaRepository.save(golden(investigationId, "stage.unlocked", emptyMap()))
 
         assertFailsWith<IllegalStateException> { searchAll(investigationId) }
     }
 
     @Test
-    fun `search fails with IllegalStateException when the stored progress version is not a number`() = runTest {
+    fun `search fails with IllegalStateException when the stored hint revealed payload has no hint`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        jpaRepository.save(golden(investigationId, "stage.unlocked", mapOf("stage" to "3", "progressVersion" to "7")))
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3")))
 
         assertFailsWith<IllegalStateException> { searchAll(investigationId) }
     }
 
     @Test
-    fun `search fails with IllegalStateException when the stored progress version is negative`() = runTest {
+    fun `search fails with IllegalStateException when the stored hint is not a uuid`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        jpaRepository.save(golden(investigationId, "stage.unlocked", mapOf("stage" to "3", "progressVersion" to -1)))
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to "not-a-uuid")))
 
         assertFailsWith<IllegalStateException> {
             repository.find(FindInvestigationEventCriteria.LatestOf(investigationId))

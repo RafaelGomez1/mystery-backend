@@ -37,7 +37,7 @@ import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnk
 import mystery.game.backend.cases.cases.domain.exception.PurchaseDateInTheFuture
 import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
-import mystery.game.backend.cases.cases.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.mother.StageIdMother

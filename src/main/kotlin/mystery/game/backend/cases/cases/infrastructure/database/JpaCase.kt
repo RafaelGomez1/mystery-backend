@@ -9,7 +9,7 @@ import mystery.game.backend.cases.cases.domain.CharacterId
 import mystery.game.backend.cases.cases.domain.CharacterName
 import mystery.game.backend.cases.cases.domain.Delay
 import mystery.game.backend.cases.cases.domain.Hint
-import mystery.game.backend.cases.cases.domain.HintId
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.HintText
 import mystery.game.backend.cases.cases.domain.MessageContent
 import mystery.game.backend.cases.cases.domain.MessageText

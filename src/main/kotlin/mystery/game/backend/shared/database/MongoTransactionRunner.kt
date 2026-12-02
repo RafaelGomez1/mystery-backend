@@ -10,6 +10,7 @@ import org.springframework.transaction.ReactiveTransactionManager
 import org.springframework.transaction.reactive.TransactionContext
 import org.springframework.transaction.reactive.TransactionalOperator
 import org.springframework.transaction.reactive.executeAndAwait
+import kotlin.random.Random
 
 class MongoTransactionRunner(
     manager: ReactiveTransactionManager,
@@ -36,7 +37,7 @@ class MongoTransactionRunner(
                 throw e
             } catch (e: RuntimeException) {
                 if (attempt >= maxAttempts || !e.isTransient()) throw e
-                delay(RETRY_DELAY_MS * attempt)
+                delay(RETRY_DELAY_MS * attempt + Random.nextLong(RETRY_JITTER_MS))
                 attempt++
             }
         }
@@ -50,8 +51,9 @@ class MongoTransactionRunner(
     private class Outcome<T>(val value: T)
 
     private companion object {
-        const val DEFAULT_MAX_ATTEMPTS = 3
+        const val DEFAULT_MAX_ATTEMPTS = 10
         const val RETRY_DELAY_MS = 20L
+        const val RETRY_JITTER_MS = 20L
         const val MAX_CAUSE_DEPTH = 10
     }
 }

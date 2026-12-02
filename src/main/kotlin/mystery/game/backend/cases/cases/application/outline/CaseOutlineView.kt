@@ -6,4 +6,5 @@ data class CaseOutlineView(
 
 data class StageOutlineView(
     val id: String,
+    val hints: List<String>,
 )

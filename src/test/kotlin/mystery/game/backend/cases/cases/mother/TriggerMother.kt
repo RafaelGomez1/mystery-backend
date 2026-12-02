@@ -1,6 +1,6 @@
 package mystery.game.backend.cases.cases.mother
 
-import mystery.game.backend.cases.cases.domain.HintId
+import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.Trigger
 import mystery.game.backend.shared.id.StageId
 

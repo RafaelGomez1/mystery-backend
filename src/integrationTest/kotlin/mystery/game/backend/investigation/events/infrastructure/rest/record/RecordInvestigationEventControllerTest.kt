@@ -7,7 +7,7 @@ import mystery.game.backend.investigation.events.application.record.RecordStageU
 import mystery.game.backend.investigation.events.domain.exception.EventSequenceAlreadyRecorded
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidPageSize
-import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
+import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
@@ -85,7 +85,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a missing type is answered with 400 INVALID_REQUEST`() {
-        post("""{"stage": "1", "progressVersion": 3}""")
+        post("""{"stage": "1"}""")
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -94,7 +94,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
 
     @Test
     fun `an unknown type is answered with 400 INVALID_REQUEST`() {
-        post("""{"type": "stage.exploded", "stage": "1", "progressVersion": 3}""")
+        post("""{"type": "stage.exploded", "stage": "1"}""")
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -103,25 +103,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a missing stage is answered with 400 INVALID_REQUEST`() {
-        post("""{"type": "stage.unlocked", "progressVersion": 3}""")
-            .expectStatus().isBadRequest
-            .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
-
-        Mockito.verifyNoInteractions(handler)
-    }
-
-    @Test
-    fun `a missing progressVersion is answered with 400 INVALID_REQUEST`() {
-        post("""{"type": "stage.solutionRevealed", "stage": "1"}""")
-            .expectStatus().isBadRequest
-            .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
-
-        Mockito.verifyNoInteractions(handler)
-    }
-
-    @Test
-    fun `a non numeric progressVersion is answered with 400 INVALID_REQUEST`() {
-        post("""{"type": "stage.unlocked", "stage": "1", "progressVersion": "three"}""")
+        post("""{"type": "stage.unlocked"}""")
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -190,10 +172,10 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
-        private const val UNLOCKED_REQUEST = """{"type": "stage.unlocked", "stage": "2", "progressVersion": 3}"""
-        private const val REVEALED_REQUEST = """{"type": "stage.solutionRevealed", "stage": "2", "progressVersion": 4}"""
-        private val UNLOCKED_COMMAND = RecordStageUnlocked(INVESTIGATION_ID, "2", 3)
-        private val REVEALED_COMMAND = RecordStageSolutionRevealed(INVESTIGATION_ID, "2", 4)
+        private const val UNLOCKED_REQUEST = """{"type": "stage.unlocked", "stage": "2"}"""
+        private const val REVEALED_REQUEST = """{"type": "stage.solutionRevealed", "stage": "2"}"""
+        private val UNLOCKED_COMMAND = RecordStageUnlocked(INVESTIGATION_ID, "2")
+        private val REVEALED_COMMAND = RecordStageSolutionRevealed(INVESTIGATION_ID, "2")
 
         private fun errorJson(
             code: String,
@@ -212,7 +194,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
                     "Investigation not found",
                 ),
                 Scenario(InvalidStageId("x"), HttpStatus.BAD_REQUEST, "INVALID_STAGE_ID", "Invalid stage id"),
-                Scenario(InvalidProgressVersion(-1), HttpStatus.BAD_REQUEST, "INVALID_PROGRESS_VERSION", "Invalid progress version"),
+                Scenario(InvalidHintId("x"), HttpStatus.BAD_REQUEST, "INVALID_HINT_ID", "Invalid hint id"),
                 Scenario(InvalidSequenceNumber(-1), HttpStatus.BAD_REQUEST, "INVALID_SEQUENCE_NUMBER", "Invalid sequence number"),
                 Scenario(InvalidPageSize(0), HttpStatus.BAD_REQUEST, "INVALID_PAGE_SIZE", "Invalid page size"),
                 Scenario(

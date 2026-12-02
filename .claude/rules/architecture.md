@@ -33,6 +33,13 @@ live directly in the `domain` package; the domain and application layers never n
   caches, event lists) unless the user has explicitly approved that property. One repository per aggregate root.
   Reference other aggregates by id, never by object. Keep constructors private and use factories
   (`create(...)` for new, `restore(...)` for rehydration with no events). Equality is the data class equality.
+- **No code that only tests call.** Every public function, property or class in `src/main` (aggregate behaviors, value
+  object helpers, ports, use cases) must be reached from production code: a use case, an adapter or another production
+  function. Something that only `src/test` (or `src/integrationTest`/`src/e2eTest`) calls is dead code: delete it
+  together with its tests. Never keep a behavior "for later" or "for symmetry" (a `cancel` with no cancel use case, an
+  `advanceTo` with no endpoint that advances); it is added in the change that adds its first production caller, test
+  first. The only allowed exceptions are the framework entry points (`main`, controllers, `@Bean` methods, generated
+  interfaces) and `restore(...)` factories called by the persistence adapter.
 - **Domain events** are part of the aggregate's constructor state: `val events: List<<Model>Event>`. A factory or
   behavior returns a copy whose `events` has the new event appended; `restore` starts with an empty list. After
   saving the returned aggregate, the use case publishes its `events` and drops the aggregate. Persistence ignores `events`.
@@ -202,6 +209,8 @@ class UserDependencies {
   that answers `investigation`'s `CaseRules` port by calling the `cases` query handler).
 - Any import of `mystery.game.backend.investigation` from `mystery.game.backend.cases`: the dependency runs only
   `investigation` -> `cases`, through application-level handlers.
+- A public function, property or class in `src/main` whose only callers are tests (check each behavior added to an
+  aggregate or value object with a search for its callers outside `src/test`, `src/integrationTest` and `src/e2eTest`).
 - A controller outside `infrastructure/rest/<operation>/`, two controllers in one operation package, an exception handler
   outside `rest/`, or an operation package importing another operation package.
 - A `Jpa*` or `Mongo*` class outside `infrastructure/database` (or `shared/database`).

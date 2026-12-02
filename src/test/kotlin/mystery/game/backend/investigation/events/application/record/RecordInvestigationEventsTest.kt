@@ -6,13 +6,12 @@ import mystery.game.backend.investigation.events.domain.exception.EventSequenceA
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.events.domain.exception.InvestigationNotFound
-import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
+import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
-import mystery.game.backend.investigation.events.mother.ProgressVersionMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -20,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -46,13 +46,13 @@ class RecordInvestigationEventsTest {
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
     private val stage = StageIdMother.of("stage-a")
     private val otherStage = StageIdMother.of("stage-b")
-    private val version = ProgressVersionMother.of(3)
-    private val otherVersion = ProgressVersionMother.of(4)
+    private val hint = HintIdMother.random()
 
     private val commandFactories: Map<KClass<out RecordInvestigationEventCommand>, CommandFactory> =
         mapOf(
-            RecordStageUnlocked::class to { id -> RecordStageUnlocked(id, stage.value, version.value) },
-            RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value, version.value) },
+            RecordStageUnlocked::class to { id -> RecordStageUnlocked(id, stage.value) },
+            RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
+            RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString()) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
         )
 
@@ -73,8 +73,7 @@ class RecordInvestigationEventsTest {
     private fun unlocked(
         id: InvestigationId = investigationId,
         rawStage: String = stage.value,
-        rawVersion: Long = version.value,
-    ) = RecordStageUnlocked(id.value.toString(), rawStage, rawVersion)
+    ) = RecordStageUnlocked(id.value.toString(), rawStage)
 
     private fun event(
         payload: InvestigationEventPayload,
@@ -91,7 +90,7 @@ class RecordInvestigationEventsTest {
             handler.handle(listOf(unlocked()), ownerRaw)
 
             repository.assertCount(1)
-            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 1))
+            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage), 1))
         }
 
     @Test
@@ -120,12 +119,23 @@ class RecordInvestigationEventsTest {
             clock.willReturn(now)
 
             handler.handle(
-                listOf(RecordStageSolutionRevealed(investigationId.value.toString(), stage.value, version.value)),
+                listOf(RecordStageSolutionRevealed(investigationId.value.toString(), stage.value)),
                 ownerRaw,
             )
 
             repository.assertCount(1)
-            repository.assertContains(event(InvestigationEventPayloadMother.stageSolutionRevealed(stage, version), 1))
+            repository.assertContains(event(InvestigationEventPayloadMother.stageSolutionRevealed(stage), 1))
+        }
+
+    @Test
+    fun `one hint revealed command saves the matching payload`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordHintRevealed(investigationId.value.toString(), stage.value, hint.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            repository.assertContains(event(InvestigationEventPayloadMother.hintRevealed(stage, hint), 1))
         }
 
     @Test
@@ -147,15 +157,15 @@ class RecordInvestigationEventsTest {
             handler.handle(
                 listOf(
                     unlocked(),
-                    RecordStageSolutionRevealed(investigationId.value.toString(), otherStage.value, otherVersion.value),
+                    RecordStageSolutionRevealed(investigationId.value.toString(), otherStage.value),
                 ),
                 ownerRaw,
             )
 
             repository.assertCount(2)
-            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 1))
+            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage), 1))
             repository.assertContains(
-                event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage, otherVersion), 2),
+                event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage), 2),
             )
             allocator.assertLastAllocated(investigationId, SequenceNumberMother.of(2))
         }
@@ -170,8 +180,8 @@ class RecordInvestigationEventsTest {
             handler.handle(listOf(unlocked(investigationId), unlocked(other), unlocked(investigationId)), ownerRaw)
 
             repository.assertCount(3)
-            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 1, other))
-            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 2))
+            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage), 1, other))
+            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage), 2))
             allocator.assertLastAllocated(investigationId, SequenceNumberMother.of(2))
             allocator.assertLastAllocated(other, SequenceNumberMother.of(1))
         }
@@ -184,7 +194,7 @@ class RecordInvestigationEventsTest {
 
             handler.handle(listOf(unlocked()), ownerRaw)
 
-            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 42))
+            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage), 42))
         }
 
     @Test
@@ -210,7 +220,7 @@ class RecordInvestigationEventsTest {
             clock.willReturn(now)
 
             assertFailsWith<InvalidInvestigationId> {
-                handler.handle(listOf(unlocked(), RecordStageUnlocked("not-a-uuid", stage.value, version.value)), ownerRaw)
+                handler.handle(listOf(unlocked(), RecordStageUnlocked("not-a-uuid", stage.value)), ownerRaw)
             }
 
             repository.assertEmpty()
@@ -231,11 +241,13 @@ class RecordInvestigationEventsTest {
         }
 
     @Test
-    fun `a negative progress version is rejected and nothing is saved`() =
+    fun `an invalid hint is rejected and nothing is saved`() =
         runTest {
             clock.willReturn(now)
 
-            assertFailsWith<InvalidProgressVersion> { handler.handle(listOf(unlocked(), unlocked(rawVersion = -1)), ownerRaw) }
+            assertFailsWith<InvalidHintId> {
+                handler.handle(listOf(unlocked(), RecordHintRevealed(investigationId.value.toString(), stage.value, "not-a-uuid")), ownerRaw)
+            }
 
             repository.assertEmpty()
             allocator.assertNothingAllocated()
@@ -307,7 +319,7 @@ class RecordInvestigationEventsTest {
     @Test
     fun `an event already recorded at the allocated sequence is not overwritten`() =
         runTest {
-            val existing = event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage, otherVersion), 42)
+            val existing = event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage), 42)
             repository.save(existing)
             allocator.startAfter(investigationId, SequenceNumberMother.of(41))
             clock.willReturn(now)
@@ -321,14 +333,14 @@ class RecordInvestigationEventsTest {
     @Test
     fun `a collision on the second event keeps the first saved and the existing one untouched`() =
         runTest {
-            val existing = event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage, otherVersion), 2)
+            val existing = event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage), 2)
             repository.save(existing)
             clock.willReturn(now)
 
             assertFailsWith<EventSequenceAlreadyRecorded> { handler.handle(listOf(unlocked(), unlocked()), ownerRaw) }
 
             repository.assertCount(2)
-            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 1))
+            repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage), 1))
             repository.assertContains(existing)
         }
 

@@ -1,6 +1,8 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
@@ -30,6 +32,8 @@ class InvestigationTest {
     private val transitionDate = OffsetDateTime.parse("2026-01-01T12:00:00Z")
     private val stage = StageIdMother.of("stage-a")
     private val otherStage = StageIdMother.of("stage-b")
+    private val hint = HintIdMother.random()
+    private val otherHint = HintIdMother.random()
     private val progress = ProgressMother.random(currentStage = stage, hintsUsed = HintCountMother.of(2))
 
     private fun ongoing() = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = progress)
@@ -88,16 +92,6 @@ class InvestigationTest {
     }
 
     @Test
-    fun `canceling an ongoing investigation returns a canceled one and leaves the original ongoing`() {
-        val investigation = ongoing()
-
-        val canceled = investigation.cancel(transitionDate)
-
-        assertEquals(Canceled(transitionDate), canceled.status)
-        assertEquals(Ongoing(stateDate), investigation.status)
-    }
-
-    @Test
     fun `finishing an ongoing investigation returns a finished one and leaves the original ongoing`() {
         val investigation = ongoing()
 
@@ -108,32 +102,12 @@ class InvestigationTest {
     }
 
     @Test
-    fun `canceling a canceled investigation is a no-op that keeps the original date`() {
-        val investigation = canceled()
-
-        val canceledAgain = investigation.cancel(transitionDate)
-
-        assertEquals(investigation, canceledAgain)
-        assertSame(investigation, canceledAgain)
-        assertEquals(Canceled(stateDate), canceledAgain.status)
-    }
-
-    @Test
     fun `finishing a canceled investigation is rejected as already canceled`() {
         val investigation = canceled()
 
         assertFailsWith<InvestigationAlreadyCanceled> { investigation.finish(transitionDate) }
 
         assertEquals(Canceled(stateDate), investigation.status)
-    }
-
-    @Test
-    fun `canceling a finished investigation is rejected as already finished`() {
-        val investigation = finished()
-
-        assertFailsWith<InvestigationAlreadyFinished> { investigation.cancel(transitionDate) }
-
-        assertEquals(Finished(stateDate), investigation.status)
     }
 
     @Test
@@ -148,11 +122,10 @@ class InvestigationTest {
     }
 
     @Test
-    fun `startedAt is unchanged after cancel and finish`() {
+    fun `startedAt is unchanged after finish`() {
         val investigation =
             Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageIdMother.random(), startedAt)
 
-        assertEquals(startedAt, investigation.cancel(transitionDate).startedAt)
         assertEquals(startedAt, investigation.finish(transitionDate).startedAt)
     }
 
@@ -182,103 +155,68 @@ class InvestigationTest {
     fun `a transition date before the current state date fails and changes nothing`() {
         val beforeState = stateDate.minusSeconds(1)
 
-        val ongoingForCancel = ongoing()
-        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForCancel.cancel(beforeState) }
-        assertEquals(Ongoing(stateDate), ongoingForCancel.status)
-
         val ongoingForFinish = ongoing()
         assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForFinish.finish(beforeState) }
         assertEquals(Ongoing(stateDate), ongoingForFinish.status)
 
-        val ongoingForAdvance = ongoing()
-        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForAdvance.advanceTo(otherStage, beforeState) }
-        assertEquals(progress, ongoingForAdvance.progress)
-
         val ongoingForHint = ongoing()
-        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForHint.useHint(beforeState) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForHint.revealHint(stage, hint, beforeState) }
         assertEquals(progress, ongoingForHint.progress)
     }
 
     @Test
-    fun `advancing an ongoing investigation moves the stage, keeps the hint count and leaves the original untouched`() {
+    fun `revealing a hint adds it to the revealed set, counts it, keeps the stage and leaves the original untouched`() {
         val investigation = ongoing()
 
-        val advanced = investigation.advanceTo(otherStage, transitionDate)
+        val revealed = investigation.revealHint(stage, hint, transitionDate)
 
-        assertEquals(Progress(otherStage, progress.hintsUsed), advanced.progress)
+        assertEquals(Progress(stage, HintCountMother.of(3), setOf(RevealedHint(stage, hint))), revealed.progress)
         assertEquals(progress, investigation.progress)
     }
 
     @Test
-    fun `advancing to the current stage is a no-op`() {
+    fun `revealing different hints counts each one`() {
         val investigation = ongoing()
 
-        val advanced = investigation.advanceTo(stage, transitionDate)
+        val revealed = investigation.revealHint(stage, hint, transitionDate).revealHint(stage, otherHint, transitionDate)
 
-        assertEquals(investigation, advanced)
-        assertSame(investigation, advanced)
+        assertEquals(HintCountMother.of(4), revealed.progress.hintsUsed)
+        assertEquals(setOf(RevealedHint(stage, hint), RevealedHint(stage, otherHint)), revealed.progress.revealedHints)
     }
 
     @Test
-    fun `advancing keeps the ongoing status date`() {
-        val investigation = ongoing()
+    fun `revealing the same hint again returns the same instance`() {
+        val once = ongoing().revealHint(stage, hint, transitionDate)
 
-        val advanced = investigation.advanceTo(otherStage, transitionDate)
+        val twice = once.revealHint(stage, hint, transitionDate)
 
-        assertEquals(Ongoing(stateDate), advanced.status)
+        assertSame(once, twice)
+        assertEquals(HintCountMother.of(3), twice.progress.hintsUsed)
     }
 
     @Test
-    fun `advancing a canceled investigation is rejected as already canceled`() {
+    fun `revealing a hint of a stage that is not the current one is rejected`() {
+        val investigation = ongoing()
+
+        assertFailsWith<StageNotCurrent> { investigation.revealHint(otherStage, hint, transitionDate) }
+
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `revealing a hint on a canceled investigation is rejected as already canceled`() {
         val investigation = canceled()
 
-        assertFailsWith<InvestigationAlreadyCanceled> { investigation.advanceTo(otherStage, transitionDate) }
+        assertFailsWith<InvestigationAlreadyCanceled> { investigation.revealHint(stage, hint, transitionDate) }
 
         assertEquals(progress, investigation.progress)
     }
 
     @Test
-    fun `advancing a finished investigation is rejected as already finished`() {
+    fun `revealing a hint on a finished investigation is rejected as already finished`() {
         val investigation = finished()
 
-        assertFailsWith<InvestigationAlreadyFinished> { investigation.advanceTo(otherStage, transitionDate) }
-
-        assertEquals(progress, investigation.progress)
-    }
-
-    @Test
-    fun `using a hint on an ongoing investigation adds one, keeps the stage and leaves the original untouched`() {
-        val investigation = ongoing()
-
-        val hinted = investigation.useHint(transitionDate)
-
-        assertEquals(Progress(stage, HintCountMother.of(3)), hinted.progress)
-        assertEquals(progress, investigation.progress)
-    }
-
-    @Test
-    fun `using hints repeatedly counts each one`() {
-        val investigation = ongoing()
-
-        val hinted = investigation.useHint(transitionDate).useHint(transitionDate)
-
-        assertEquals(HintCountMother.of(4), hinted.progress.hintsUsed)
-    }
-
-    @Test
-    fun `using a hint on a canceled investigation is rejected as already canceled`() {
-        val investigation = canceled()
-
-        assertFailsWith<InvestigationAlreadyCanceled> { investigation.useHint(transitionDate) }
-
-        assertEquals(progress, investigation.progress)
-    }
-
-    @Test
-    fun `using a hint on a finished investigation is rejected as already finished`() {
-        val investigation = finished()
-
-        assertFailsWith<InvestigationAlreadyFinished> { investigation.useHint(transitionDate) }
+        assertFailsWith<InvestigationAlreadyFinished> { investigation.revealHint(stage, hint, transitionDate) }
 
         assertEquals(progress, investigation.progress)
     }
@@ -297,10 +235,8 @@ class InvestigationTest {
                 investigation.progress,
             )
 
-        investigation.cancel(transitionDate)
         investigation.finish(transitionDate)
-        investigation.advanceTo(otherStage, transitionDate)
-        investigation.useHint(transitionDate)
+        investigation.revealHint(stage, hint, transitionDate)
 
         assertEquals(copyBefore, investigation)
     }

@@ -7,7 +7,6 @@ sealed interface RecordInvestigationEventCommand {
 data class RecordStageUnlocked(
     override val investigationId: String,
     val stage: String,
-    val progressVersion: Long,
 ) : RecordInvestigationEventCommand
 
 data class RecordInvestigationEnded(
@@ -17,5 +16,10 @@ data class RecordInvestigationEnded(
 data class RecordStageSolutionRevealed(
     override val investigationId: String,
     val stage: String,
-    val progressVersion: Long,
+) : RecordInvestigationEventCommand
+
+data class RecordHintRevealed(
+    override val investigationId: String,
+    val stage: String,
+    val hint: String,
 ) : RecordInvestigationEventCommand
