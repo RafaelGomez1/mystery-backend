@@ -5,6 +5,7 @@ import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.FindInvestigationEventCriteria
+import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
@@ -225,6 +226,31 @@ class MongoInvestigationEventRepositoryTest(
         assertEquals("stage.solutionRevealed", document.type)
         assertEquals(setOf("DISPLAY", "LEAD"), document.audience.toSet())
         assertEquals(mapOf("stage" to "3", "progressVersion" to 7L), document.payload)
+    }
+
+    @Test
+    fun `an investigation ended event round-trips through the store`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val saved = event(investigationId, 3, InvestigationEventPayloadMother.investigationEnded())
+        repository.save(saved)
+
+        val found = searchAll(investigationId).single()
+
+        assertEquals(saved, found)
+        assertEquals(InvestigationEnded, found.payload)
+        assertEquals(saved, repository.find(FindInvestigationEventCriteria.LatestOf(investigationId)))
+    }
+
+    @Test
+    fun `a stored investigation ended event has an empty payload and every audience`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.investigationEnded()))
+
+        val document = stored(investigationId, 1)
+
+        assertEquals("investigation.ended", document.type)
+        assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
+        assertEquals(emptyMap(), document.payload)
     }
 
     @Test

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,12 +55,29 @@ class InvestigationEventFeed(
         return flow {
             val subscription = join(investigationId, latestAtConnect)
             try {
-                if (lastEventId != null) emitAll(replay(investigationId, lastEventId, subscription.joinedAt, role))
-                emitAll(subscription.events.receiveAsFlow().filter { it.isVisibleTo(role) }.map { FeedEvent.Live(it) })
+                val events =
+                    flow {
+                        if (lastEventId != null) emitAll(replay(investigationId, lastEventId, subscription.joinedAt, role))
+                        if (!hasEndedAt(investigationId, subscription.joinedAt)) {
+                            emitAll(subscription.events.receiveAsFlow().filter { it.isVisibleTo(role) }.map { FeedEvent.Live(it) })
+                        }
+                    }
+                emitAll(events.transformWhile { emit(it); !it.event.isTerminal() })
             } finally {
                 leave(investigationId, subscription)
             }
         }
+    }
+
+    // An investigation that ended before this subscriber joined never publishes its terminal event again, so without
+    // this check the stream would stay open and silent.
+    private suspend fun hasEndedAt(
+        investigationId: String,
+        joinedAt: Long,
+    ): Boolean {
+        if (joinedAt <= 0) return false
+        val last = search.handle(SearchInvestigationEventsQuery(investigationId, joinedAt - 1, 1)).firstOrNull()
+        return last != null && last.sequence.value == joinedAt && last.isTerminal()
     }
 
     suspend fun activeInvestigations(): Int = lock.withLock { hubs.size }

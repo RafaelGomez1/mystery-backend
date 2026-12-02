@@ -14,7 +14,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationPaused
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
 import mystery.game.backend.investigation.investigation.mother.CaseIdMother
@@ -226,7 +225,6 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
                     "Could not generate a display code, retry later",
                 ),
                 Scenario(InvestigationNotFound(id), HttpStatus.NOT_FOUND, "INVESTIGATION_NOT_FOUND", "Investigation not found"),
-                Scenario(InvestigationPaused(id), HttpStatus.CONFLICT, "INVESTIGATION_PAUSED", "Investigation is paused"),
                 Scenario(
                     InvestigationAlreadyCanceled(id),
                     HttpStatus.CONFLICT,

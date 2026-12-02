@@ -27,7 +27,7 @@ live directly in the `domain` package; the domain and application layers never n
   subtype per variant holding exactly its own fields, and consume it with an exhaustive `when`
   (no `else`). Do not use an enum plus nullable fields or boolean flags.
 - **Aggregates are immutable.** Every state is a `val` in the primary constructor; there is no `var`, no
-  `private set` and no mutable collection. Every behavior (`accuse(...)`, `pause(at)`) is an intention-revealing
+  `private set` and no mutable collection. Every behavior (`accuse(...)`, `finish(at)`) is an intention-revealing
   function that returns a **copy** of the aggregate with the change applied (`copy(...)`), and the caller keeps the
   returned value; a no-op transition returns `this`. Do not declare properties in the class body (backing state,
   caches, event lists) unless the user has explicitly approved that property. One repository per aggregate root.
@@ -72,7 +72,8 @@ live directly in the `domain` package; the domain and application layers never n
   `application/confirm/`, `application/find/`. Each holds three pieces:
   - `<Verb><Noun>Command` / `Find<Noun>Query`: a plain data class of **raw** input (strings, numbers), no value objects.
   - `<Verb><Noun>CommandHandler` / `Find<Noun>QueryHandler`: the **driving port**. Its constructor takes **only the ports**
-    the use case needs. It builds the use case itself as a `private val` from those ports, turns the raw command
+    the use case needs, plus, when the use case must change state owned by a sibling module, that module's command
+    handler (see Cross-context rules). It builds the use case itself as a `private val` from those ports, turns the raw command
     into value objects with `createOrElse(raw) { <Model>Exception }`, and calls the use case. It is the only thing
     controllers depend on. Public function: `suspend fun handle(command)`.
   - the **use case** (a verb-agent noun in the ubiquitous language: `UserConfirmer`, `SuspectAccuser`, `CaseFinder`): one class,
@@ -156,6 +157,12 @@ class UserDependencies {
   to a sibling's aggregates' behavior, `infrastructure`, or another context: sibling `application` code may read what the
   port returns, but state changes to a sibling's aggregate stay in that module's own use cases. A module's `domain`
   never imports a sibling module.
+- **Changing a sibling module's state** goes through that module's **command handler**: the use case receives the
+  sibling's `<Verb><Noun>CommandHandler` and calls `handle(...)` with a sibling command (for example the finish use case
+  calls `RecordInvestigationEventsCommandHandler` with `RecordInvestigationEnded`). Never rebuild the sibling's use case
+  from its ports, and never call a sibling's use case class directly. The command carries raw input, so the sibling
+  keeps its own validation and exceptions. Query handlers of a sibling may be used the same way for reads. Use this
+  only between modules of the same context; across contexts keep using application-level ports or domain events.
 - Shared kernel in `shared` stays tiny: ids/base types, error contracts, observability, security, and the cross-cutting
   driven ports every module needs (`Clock`, `IdGenerator`, `TransactionRunner`).
 - **Atomic multi-write use cases** (several writes that must commit together, such as a producer's own writes plus the
@@ -179,9 +186,10 @@ class UserDependencies {
 - A public value-object constructor, or validation outside `createOrElse`.
 - An enum plus nullable fields, or boolean flags, where a sealed type would model the variants.
 - A `when` over a sealed type with an `else` branch.
-- A use case calling another use case instead of sharing a domain service or a port.
+- A use case calling another module's use case class directly instead of that module's command handler, a shared
+  domain service or a port.
 - A controller (or anything else) depending on a use case instead of the handler; a handler that receives a use case,
-  mapper or domain service instead of ports, or that holds rules; a use case receiving raw strings/numbers.
+  mapper or domain service instead of ports (a sibling module's command or query handler is allowed), or that holds rules; a use case receiving raw strings/numbers.
 - `@Component`, `@Service`, `@Repository` or `@Bean` on a use case, mapper, domain service or adapter, or `@Bean`
   outside a `<Module>Dependencies` class.
 - Persistence document returned from a use case or controller, or a use case/controller depending on a Spring Data repository instead of the port.

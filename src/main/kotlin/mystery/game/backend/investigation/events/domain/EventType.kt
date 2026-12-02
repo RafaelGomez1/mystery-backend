@@ -5,6 +5,7 @@ value class EventType private constructor(val value: String) {
     companion object {
         val StageUnlocked = EventType("stage.unlocked")
         val StageSolutionRevealed = EventType("stage.solutionRevealed")
+        val InvestigationEnded = EventType("investigation.ended")
 
         fun createOrElse(
             raw: String,

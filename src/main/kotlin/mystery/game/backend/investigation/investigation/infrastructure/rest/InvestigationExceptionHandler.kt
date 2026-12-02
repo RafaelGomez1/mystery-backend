@@ -12,7 +12,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationPaused
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.clock.Clock
 import org.slf4j.LoggerFactory
@@ -49,8 +48,6 @@ class InvestigationExceptionHandler(
                 )
             is InvestigationNotFound ->
                 respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.INVESTIGATION_NOT_FOUND, "Investigation not found")
-            is InvestigationPaused ->
-                respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_PAUSED, "Investigation is paused")
             is InvestigationAlreadyCanceled ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_CANCELED, "Investigation is already canceled")
             is InvestigationAlreadyFinished ->

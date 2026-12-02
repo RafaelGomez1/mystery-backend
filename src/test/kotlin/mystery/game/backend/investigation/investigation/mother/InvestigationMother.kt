@@ -9,7 +9,6 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
-import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Paused
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.shared.id.UserId
 import mystery.game.backend.shared.mother.TestFaker
@@ -46,16 +45,6 @@ object InvestigationMother {
         progress: Progress = ProgressMother.random(),
     ): Investigation = random(id, caseId, userId, displayCode, startedAt, Ongoing(since), progress)
 
-    fun paused(
-        id: InvestigationId = InvestigationIdMother.random(),
-        caseId: CaseId = CaseIdMother.random(),
-        userId: UserId = UserIdMother.random(),
-        displayCode: DisplayCode = DisplayCodeMother.random(),
-        startedAt: OffsetDateTime = randomStartedAt(),
-        at: OffsetDateTime = onOrAfter(startedAt),
-        progress: Progress = ProgressMother.random(),
-    ): Investigation = random(id, caseId, userId, displayCode, startedAt, Paused(at), progress)
-
     fun canceled(
         id: InvestigationId = InvestigationIdMother.random(),
         caseId: CaseId = CaseIdMother.random(),
@@ -84,10 +73,9 @@ object InvestigationMother {
 
     private fun randomStatus(startedAt: OffsetDateTime): InvestigationStatus {
         val date = onOrAfter(startedAt)
-        return when (TestFaker.faker.random.nextInt(0..3)) {
+        return when (TestFaker.faker.random.nextInt(0..2)) {
             0 -> Ongoing(date)
-            1 -> Paused(date)
-            2 -> Canceled(date)
+            1 -> Canceled(date)
             else -> Finished(date)
         }
     }

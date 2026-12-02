@@ -1,6 +1,8 @@
 package mystery.game.backend.investigation.investigation.infrastructure.config
 
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
@@ -11,6 +13,7 @@ import mystery.game.backend.investigation.investigation.infrastructure.database.
 import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
+import mystery.game.backend.shared.transaction.TransactionRunner
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -43,4 +46,12 @@ class InvestigationDependencies {
         signer: InviteCodeSigner,
         clock: Clock,
     ): IssueInviteCodeCommandHandler = IssueInviteCodeCommandHandler(repository, signer, clock)
+
+    @Bean
+    fun finishInvestigationCommandHandler(
+        repository: InvestigationRepository,
+        recordEvents: RecordInvestigationEventsCommandHandler,
+        clock: Clock,
+        transactions: TransactionRunner,
+    ): FinishInvestigationCommandHandler = FinishInvestigationCommandHandler(repository, recordEvents, clock, transactions)
 }

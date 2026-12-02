@@ -90,19 +90,6 @@ class RegisterDetectiveTest {
         }
 
     @Test
-    fun `registering a detective into a paused investigation is allowed`() =
-        runTest {
-            val investigation = stored(InvestigationMother.paused())
-            val code = signer.sign(investigation.id, validUntil)
-            nameGenerator.willReturn(listOf(DetectiveNameMother.random()))
-            declareRegistration(firstId)
-
-            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
-
-            members.assertContains(detective)
-        }
-
-    @Test
     fun `a taken name is skipped and the next free name is used`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing())

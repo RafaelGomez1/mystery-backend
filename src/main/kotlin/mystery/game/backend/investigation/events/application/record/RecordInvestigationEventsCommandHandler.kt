@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.application.record
 
+import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.ProgressVersion
@@ -42,6 +43,7 @@ class RecordInvestigationEventsCommandHandler(
 
     private fun RecordInvestigationEventCommand.toPayload(): InvestigationEventPayload =
         when (this) {
+            is RecordInvestigationEnded -> InvestigationEnded
             is RecordStageUnlocked -> StageUnlocked(stageId(stage), progressVersion(progressVersion))
             is RecordStageSolutionRevealed -> StageSolutionRevealed(stageId(stage), progressVersion(progressVersion))
         }

@@ -1,8 +1,10 @@
 package mystery.game.backend.investigation.events.domain
 
+import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class InvestigationEventPayloadTest {
@@ -10,6 +12,7 @@ class InvestigationEventPayloadTest {
         listOf(
             Triple(StageUnlocked::class, "stage.unlocked", Audience.Everyone),
             Triple(StageSolutionRevealed::class, "stage.solutionRevealed", Audience.DisplayAndLead),
+            Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
         )
 
     @Test
@@ -36,6 +39,20 @@ class InvestigationEventPayloadTest {
             assertEquals(name, payload.type().value, "type=$type")
             assertEquals(audience, payload.audience(), "type=$type")
         }
+    }
+
+    @Test
+    fun `only the investigation ended payload is terminal`() {
+        val terminal = InvestigationEventPayloadMother.factories.filterValues { it().isTerminal() }.keys
+
+        assertEquals(setOf(InvestigationEnded::class), terminal)
+    }
+
+    @Test
+    fun `an event is terminal exactly when its payload is`() {
+        assertTrue(InvestigationEventMother.of(InvestigationEventPayloadMother.investigationEnded()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageUnlocked()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed()).isTerminal())
     }
 
     @Test

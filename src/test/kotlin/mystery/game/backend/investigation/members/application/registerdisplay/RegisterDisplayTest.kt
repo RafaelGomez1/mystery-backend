@@ -77,20 +77,6 @@ class RegisterDisplayTest {
         }
 
     @Test
-    fun `registering a display for a paused investigation is allowed`() =
-        runTest {
-            val investigation = stored(InvestigationMother.paused(displayCode = displayCode))
-            idGenerator.generateIds(firstId)
-            tokenGenerator.willReturn(MemberTokenMother.random())
-            clock.willReturn(now)
-
-            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)).member
-
-            assertEquals(investigation.id, display.investigationId)
-            members.assertContains(display)
-        }
-
-    @Test
     fun `a second registration replaces the first display inside a transaction`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))

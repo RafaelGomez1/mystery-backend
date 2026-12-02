@@ -105,17 +105,6 @@ class CreateInvestigationTest {
         }
 
     @Test
-    fun `a paused investigation counts as active`() =
-        runTest {
-            val paused = InvestigationMother.paused(caseId = caseId, userId = userId)
-            repository.save(paused)
-
-            val result = handler.handle(command)
-
-            assertEquals(Existing(paused), result)
-        }
-
-    @Test
     fun `a canceled investigation does not block a new one`() =
         runTest {
             val canceled = InvestigationMother.canceled(caseId = caseId, userId = userId)

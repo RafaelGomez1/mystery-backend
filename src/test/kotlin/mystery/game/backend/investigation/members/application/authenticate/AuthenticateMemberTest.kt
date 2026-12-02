@@ -111,16 +111,6 @@ class AuthenticateMemberTest {
         }
 
     @Test
-    fun `a member of a paused investigation still authenticates`() =
-        runTest {
-            val investigation = stored(InvestigationMother.paused())
-            val token = MemberTokenMother.random()
-            val lead = storedMember(MemberMother.lead(investigationId = investigation.id, tokenHash = token.hash()))
-
-            assertEquals(lead, handler.handle(AuthenticateMemberQuery(token.value)))
-        }
-
-    @Test
     fun `a member whose investigation does not exist does not authenticate`() =
         runTest {
             val token = MemberTokenMother.random()

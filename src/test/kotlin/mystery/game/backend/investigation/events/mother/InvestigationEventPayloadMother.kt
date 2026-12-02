@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.mother
 
+import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.ProgressVersion
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
@@ -14,6 +15,7 @@ object InvestigationEventPayloadMother {
         mapOf(
             StageUnlocked::class to { stageUnlocked() },
             StageSolutionRevealed::class to { stageSolutionRevealed() },
+            InvestigationEnded::class to { investigationEnded() },
         )
 
     fun all(): List<InvestigationEventPayload> = factories.values.map { it() }
@@ -22,6 +24,8 @@ object InvestigationEventPayloadMother {
         val factory = factories.values.toList()
         return factory[TestFaker.faker.random.nextInt(factory.indices)]()
     }
+
+    fun investigationEnded(): InvestigationEnded = InvestigationEnded
 
     fun stageUnlocked(
         stage: StageId = StageIdMother.random(),

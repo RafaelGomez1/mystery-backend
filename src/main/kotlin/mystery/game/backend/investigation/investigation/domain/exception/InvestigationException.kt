@@ -20,8 +20,6 @@ class DisplayCodeGenerationExhausted(attempts: Int) :
 
 class InvestigationNotFound(id: InvestigationId) : InvestigationException("Investigation not found: ${id.value}")
 
-class InvestigationPaused(id: InvestigationId) : InvestigationException("Investigation is paused: ${id.value}")
-
 class InvestigationAlreadyCanceled(id: InvestigationId) :
     InvestigationException("Investigation is already canceled: ${id.value}")
 

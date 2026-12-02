@@ -12,6 +12,7 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
+import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
@@ -163,5 +164,6 @@ class RecordInvestigationEventsAtomicityTest(
         when (val payload = event.payload) {
             is StageUnlocked -> payload.stage.value
             is StageSolutionRevealed -> payload.stage.value
+            is InvestigationEnded -> error("An ended event has no stage")
         }
 }

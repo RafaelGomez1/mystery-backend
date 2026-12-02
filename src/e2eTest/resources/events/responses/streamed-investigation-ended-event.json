@@ -1,0 +1,7 @@
+{
+  "investigationId": "{{investigationId}}",
+  "sequence": {{sequence}},
+  "type": "investigation.ended",
+  "audience": "EVERYONE",
+  "replayed": {{replayed}}
+}

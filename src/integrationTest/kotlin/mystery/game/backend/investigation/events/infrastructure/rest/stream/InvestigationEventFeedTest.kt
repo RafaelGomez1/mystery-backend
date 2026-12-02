@@ -371,6 +371,155 @@ class InvestigationEventFeedTest {
             subscription.job.isActive shouldBe true
         }
 
+    @Test
+    fun `the stream of every role completes after the ended event and the events before it are delivered`() =
+        runTest {
+            val feed = newFeed()
+            val subscriptions = ParticipantRole.entries.associateWith { subscribe(feed, it, lastEventId = null) }
+
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationEnded())
+            passTime(2.seconds)
+
+            subscriptions.values.forEach { subscription ->
+                subscription.sequences() shouldBe listOf(1L, 2L)
+                subscription.job.isCompleted shouldBe true
+                subscription.job.isCancelled shouldBe false
+            }
+        }
+
+    @Test
+    fun `events recorded after the ended event are not delivered`() =
+        runTest {
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+
+            record(1, InvestigationEventPayloadMother.investigationEnded())
+            record(2)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe listOf(1L)
+            subscription.job.isCompleted shouldBe true
+        }
+
+    @Test
+    fun `the investigation is released once its streams completed after the ended event`() =
+        runTest {
+            val feed = newFeed()
+            subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+            feed.activeInvestigations() shouldBe 1
+
+            record(1, InvestigationEventPayloadMother.investigationEnded())
+            passTime(2.seconds)
+
+            feed.activeInvestigations() shouldBe 0
+            searchesDuring(5.seconds) shouldBe 0
+        }
+
+    @Test
+    fun `the ended event of one investigation leaves the stream of another investigation open`() =
+        runTest {
+            val otherInvestigation = InvestigationIdMother.random()
+            val feed = newFeed()
+            val ended = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            val other = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null, of = otherInvestigation)
+
+            record(1, InvestigationEventPayloadMother.investigationEnded())
+            passTime(2.seconds)
+            record(1, of = otherInvestigation)
+            passTime(2.seconds)
+
+            ended.job.isCompleted shouldBe true
+            other.job.isActive shouldBe true
+            other.sequences() shouldBe listOf(1L)
+            feed.activeInvestigations() shouldBe 1
+        }
+
+    @Test
+    fun `a replay stops at the ended event and the stream completes`() =
+        runTest {
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationEnded())
+            record(3)
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = 0)
+
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe listOf(1L, 2L)
+            subscription.replayed() shouldBe listOf(true, true)
+            subscription.job.isCompleted shouldBe true
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `subscribing after the ended event when no hub exists completes without emitting`() =
+        runTest {
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationEnded())
+            val feed = newFeed()
+
+            val subscription = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe emptyList()
+            subscription.job.isCompleted shouldBe true
+            subscription.job.isCancelled shouldBe false
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `subscribing after the ended event was published to a connected subscriber completes without emitting`() =
+        runTest {
+            val feed = newFeed()
+            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            backgroundScope.launch { slowEvents.collect { delay(100.seconds) } }
+            runCurrent()
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationEnded())
+            passTime(2.seconds)
+            feed.activeInvestigations() shouldBe 1
+
+            val late = subscribe(feed, ParticipantRole.LEAD, lastEventId = null)
+            passTime(2.seconds)
+
+            late.sequences() shouldBe emptyList()
+            late.job.isCompleted shouldBe true
+            late.job.isCancelled shouldBe false
+        }
+
+    @Test
+    fun `subscribing with the sequence of the ended event as last event id completes without emitting`() =
+        runTest {
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationEnded())
+            val feed = newFeed()
+
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = 2)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe emptyList()
+            subscription.job.isCompleted shouldBe true
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `a late subscriber of an investigation that has not ended stays open`() =
+        runTest {
+            val otherInvestigation = InvestigationIdMother.random()
+            record(1, InvestigationEventPayloadMother.investigationEnded())
+            record(1, of = otherInvestigation)
+            val feed = newFeed()
+
+            val late = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null, of = otherInvestigation)
+            record(2, of = otherInvestigation)
+            passTime(2.seconds)
+
+            late.job.isActive shouldBe true
+            late.sequences() shouldBe listOf(2L)
+        }
+
     private fun TestScope.newFeed() =
         InvestigationEventFeed(
             SearchInvestigationEventsQueryHandler(repository),

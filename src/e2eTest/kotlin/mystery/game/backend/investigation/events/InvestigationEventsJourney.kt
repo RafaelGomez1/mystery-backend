@@ -84,4 +84,33 @@ fun openStream(
         .collectList()
         .toFuture()
 
+fun finishInvestigation(
+    owner: WebTestClient,
+    investigationId: String,
+) {
+    owner.post().uri("/v1/api/investigations/$investigationId/completion")
+        .exchange()
+        .expectStatus().isNoContent
+}
+
+fun openStreamUntilClosed(
+    client: WebTestClient,
+    investigationId: String,
+    cookieValue: String,
+    lastEventId: Long,
+    firstEventSeen: CompletableFuture<Unit>,
+): CompletableFuture<List<ServerSentEvent<String>>?> =
+    client.get().uri("/v1/api/investigations/$investigationId/events")
+        .accept(MediaType.TEXT_EVENT_STREAM)
+        .header("Last-Event-ID", lastEventId.toString())
+        .cookie("part-$investigationId", cookieValue)
+        .exchange()
+        .expectStatus().isOk
+        .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})
+        .responseBody
+        .filter { it.data() != null }
+        .doOnNext { firstEventSeen.complete(Unit) }
+        .collectList()
+        .toFuture()
+
 fun idOf(investigation: String): String = JsonPath.read(investigation, "$.id")

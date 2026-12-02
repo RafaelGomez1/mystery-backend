@@ -12,6 +12,9 @@ tags:
   - name: CreateInvestigation
     x-displayName: Start an investigation
     description: Start an investigation of a case, or return the active one.
+  - name: FinishInvestigation
+    x-displayName: Finish an investigation
+    description: Finish an investigation and close every open event stream.
   - name: IssueInviteCode
     x-displayName: Issue an invite code
     description: Issue the short-lived code a detective uses to join.
@@ -43,6 +46,7 @@ x-tagGroups:
   - name: Investigations
     tags:
       - CreateInvestigation
+      - FinishInvestigation
       - IssueInviteCode
   - name: Members
     tags:
@@ -104,7 +108,7 @@ paths:
       summary: Start an investigation of a case, or return the active one.
       description: >
         Creates an investigation for the signed-in user and the case; the user is the one identified by the
-        access token. When the user already has an active (ongoing or paused) investigation of that case,
+        access token. When the user already has an active (ongoing) investigation of that case,
         nothing is created and the existing one is returned. Both cases answer `200` with the same body.
       security:
         - bearerAuth: []
@@ -229,8 +233,10 @@ paths:
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
         gets no body. A seat exists only for a real investigation, so an unknown investigation is answered `401`. A
         client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
-        The seat is checked only when the stream opens: a removed member or an ended investigation keeps an open
-        stream until it disconnects and is refused on reconnect (revoking open streams is a known follow-up). The
+        The seat is checked when the stream opens. When the investigation is finished the stream receives
+        `investigation.ended` and the server then closes it, so clients must close their `EventSource` on that event
+        instead of reconnecting (a reconnect is answered `401`). A removed member keeps an open stream until it
+        disconnects and is refused on reconnect (revoking open streams is a known follow-up). The
         cookie is sent only if the frontend and the API share the same registrable domain (`SameSite=Lax`) and the
         frontend asks for it: `credentials: 'include'` with `fetch`, `withCredentials: true` with `EventSource`.
       security:
@@ -293,7 +299,7 @@ paths:
       summary: Issue a short-lived invite code that lets a detective join the investigation.
       description: >
         Returns a signed code, valid for ten minutes from now, that a detective sends to `POST /v1/api/investigations/{investigationId}/members/detective`.
-        Each call issues a new code and earlier codes stay valid until they expire. Ongoing and paused investigations can
+        Each call issues a new code and earlier codes stay valid until they expire. Only ongoing investigations can
         issue codes. Only the user who owns the investigation can issue codes.
       security:
         - bearerAuth: []
@@ -340,6 +346,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/completion:
+    post:
+      tags:
+        - FinishInvestigation
+      operationId: finishInvestigation
+      summary: Finish the investigation.
+      description: >
+        Marks the investigation as finished and records the `investigation.ended` event, both in one transaction.
+        Every open event stream of the investigation receives that event and is then closed by the server, and the seats
+        of the investigation stop being accepted. Finishing an already finished investigation changes nothing and
+        records no new event. Only the user who owns the investigation can finish it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '204':
+          description: The investigation is finished.
+        '400':
+          description: The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`). One
+            answer covers both cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '409':
+          description: The investigation was canceled (`INVESTIGATION_ALREADY_CANCELED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '422':
+          description: >
+            The current time is before the date of the investigation's current status
+            (`TRANSITION_DATE_BEFORE_CURRENT_STATUS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/api/investigations/{investigationId}/members/lead:
     post:
       tags:
@@ -347,8 +411,7 @@ paths:
       operationId: registerLead
       summary: Register the lead seat of an investigation for the browser of its owner.
       description: >
-        Only the user who owns the investigation can take the lead seat, and only while the investigation is ongoing or
-        paused. The first call creates the seat and answers `201` with a `Set-Cookie` that carries the seat's credential.
+        Only the user who owns the investigation can take the lead seat, and only while the investigation is ongoing. The first call creates the seat and answers `201` with a `Set-Cookie` that carries the seat's credential.
         A later call from the same browser, which sends that cookie back, answers `200` with the same seat and sets no
         cookie. The cookie is per investigation: it is named `part-{investigationId}` and the browser sends it back
         only for that investigation's paths. A cookie that is unknown, belongs to another role or is the cookie of
@@ -402,7 +465,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemberErrorResponse'
         '409':
-          description: The investigation is not ongoing or paused (`INVESTIGATION_NOT_ACTIVE`).
+          description: The investigation is not ongoing (`INVESTIGATION_NOT_ACTIVE`).
           content:
             application/json:
               schema:
@@ -421,7 +484,7 @@ paths:
       summary: Register the display screen of an investigation with its display code.
       description: >
         Public by design: the display code is the credential and no token is required. An investigation has at most one
-        display, so registering again replaces the previous display of that investigation. Only ongoing and paused
+        display, so registering again replaces the previous display of that investigation. Only ongoing
         investigations can be joined. Known gap: guesses are not rate limited yet, so this must be throttled in front of
         the API before it is exposed publicly, because a correct code takes over the display.
       parameters:
@@ -475,7 +538,7 @@ paths:
       summary: Register a detective in an investigation with an invite code.
       description: >
         Public by design: the invite code is the credential and no token is required. The server assigns the detective a
-        random name that is unique within the investigation. Only ongoing and paused investigations can be joined.
+        random name that is unique within the investigation. Only ongoing investigations can be joined.
         Known gaps: an invite code can be reused until it expires and an investigation has no member limit yet.
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
@@ -732,7 +795,6 @@ components:
         - INVALID_DISPLAY_CODE
         - DISPLAY_CODE_GENERATION_EXHAUSTED
         - INVESTIGATION_NOT_FOUND
-        - INVESTIGATION_PAUSED
         - INVESTIGATION_ALREADY_CANCELED
         - INVESTIGATION_ALREADY_FINISHED
         - TRANSITION_DATE_BEFORE_CURRENT_STATUS
@@ -755,7 +817,6 @@ components:
       type: string
       enum:
         - ONGOING
-        - PAUSED
         - CANCELED
         - FINISHED
     CreateInvestigationRequest:
@@ -883,9 +944,9 @@ components:
         - LEAD_ONLY
     InvestigationEventPayload:
       type: object
-      required:
-        - stage
-        - progressVersion
+      description: >
+        Facts of the event. `stage` and `progressVersion` are set on stage events and `null` on events that carry
+        no data, such as `investigation.ended`.
       properties:
         stage:
           type: string

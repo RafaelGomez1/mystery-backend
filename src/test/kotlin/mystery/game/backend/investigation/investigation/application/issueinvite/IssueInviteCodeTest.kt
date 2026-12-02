@@ -54,17 +54,6 @@ class IssueInviteCodeTest {
         }
 
     @Test
-    fun `issuing an invite for a paused investigation is allowed`() =
-        runTest {
-            val investigation = stored(InvestigationMother.paused(userId = owner))
-            clock.willReturn(now)
-
-            val result = handler.handle(IssueInviteCodeCommand(investigation.id.value.toString(), owner.value.toString()))
-
-            signer.assertVerifiesTo(result.code, investigation.id, now)
-        }
-
-    @Test
     fun `issuing an invite does not change the investigation`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner))

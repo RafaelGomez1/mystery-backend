@@ -40,11 +40,6 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `save then find round-trips a paused investigation`() = runTest {
-        assertActiveRoundTrip(InvestigationMother.paused(progress = progressWithHints(1)))
-    }
-
-    @Test
     fun `a canceled investigation is stored and restored unchanged`() = runTest {
         assertInactiveRoundTrip(InvestigationMother.canceled(progress = progressWithHints(3)))
     }
@@ -62,7 +57,7 @@ class MongoInvestigationRepositoryTest(
         val displayCode = DisplayCodeMother.random()
         val first = InvestigationMother.ongoing(id = id, caseId = caseId, userId = userId, displayCode = displayCode)
         val second =
-            InvestigationMother.paused(
+            InvestigationMother.ongoing(
                 id = id,
                 caseId = caseId,
                 userId = userId,
@@ -114,16 +109,6 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `find active by user and case returns a paused investigation`() = runTest {
-        val userId = UserIdMother.random()
-        val caseId = CaseIdMother.random()
-        val expected = InvestigationMother.paused(userId = userId, caseId = caseId)
-        repository.save(expected)
-
-        assertEquals(expected, repository.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
-    }
-
-    @Test
     fun `find active by user and case ignores finished and canceled investigations`() = runTest {
         val userId = UserIdMother.random()
         val caseId = CaseIdMother.random()
@@ -165,11 +150,9 @@ class MongoInvestigationRepositoryTest(
     @Test
     fun `an active investigation is stored with its display code and active key`() = runTest {
         val ongoing = InvestigationMother.ongoing()
-        val paused = InvestigationMother.paused()
         repository.save(ongoing)
-        repository.save(paused)
 
-        listOf(ongoing, paused).forEach {
+        listOf(ongoing).forEach {
             val document = stored(it)
             assertEquals(it.id.value.toString(), document.id)
             assertEquals(it.caseId.value.toString(), document.caseId)
@@ -211,9 +194,9 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `an ongoing paused or canceled investigation is stored without finishedAt`() = runTest {
+    fun `an ongoing or canceled investigation is stored without finishedAt`() = runTest {
         val investigations =
-            listOf(InvestigationMother.ongoing(), InvestigationMother.paused(), InvestigationMother.canceled())
+            listOf(InvestigationMother.ongoing(), InvestigationMother.canceled())
         investigations.forEach { repository.save(it) }
 
         investigations.forEach { assertNull(stored(it).finishedAt, "finishedAt for ${it.status}") }
@@ -222,7 +205,7 @@ class MongoInvestigationRepositoryTest(
     @Test
     fun `non-canceled investigations are stored without canceledAt`() = runTest {
         val investigations =
-            listOf(InvestigationMother.ongoing(), InvestigationMother.paused(), InvestigationMother.finished())
+            listOf(InvestigationMother.ongoing(), InvestigationMother.finished())
         investigations.forEach { repository.save(it) }
 
         investigations.forEach { assertNull(stored(it).canceledAt, "canceledAt for ${it.status}") }
@@ -274,7 +257,7 @@ class MongoInvestigationRepositoryTest(
         repository.save(InvestigationMother.ongoing(userId = userId, caseId = caseId))
 
         assertFailsWith<DuplicateKeyException> {
-            repository.save(InvestigationMother.paused(userId = userId, caseId = caseId))
+            repository.save(InvestigationMother.ongoing(userId = userId, caseId = caseId))
         }
     }
 
@@ -342,7 +325,6 @@ class MongoInvestigationRepositoryTest(
         val investigations =
             listOf(
                 InvestigationMother.ongoing(),
-                InvestigationMother.paused(),
                 InvestigationMother.canceled(),
                 InvestigationMother.finished(),
             )
@@ -363,7 +345,6 @@ class MongoInvestigationRepositoryTest(
         val investigations =
             listOf(
                 InvestigationMother.ongoing(),
-                InvestigationMother.paused(),
                 InvestigationMother.canceled(),
                 InvestigationMother.finished(),
             )
@@ -391,14 +372,11 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `find active by display code returns an ongoing or paused investigation`() = runTest {
+    fun `find active by display code returns an ongoing investigation`() = runTest {
         val ongoing = InvestigationMother.ongoing()
-        val paused = InvestigationMother.paused()
         repository.save(ongoing)
-        repository.save(paused)
 
         assertEquals(ongoing, repository.find(FindInvestigationCriteria.ActiveByDisplayCode(ongoing.displayCode)))
-        assertEquals(paused, repository.find(FindInvestigationCriteria.ActiveByDisplayCode(paused.displayCode)))
     }
 
     @Test

@@ -10,6 +10,10 @@ data class RecordStageUnlocked(
     val progressVersion: Long,
 ) : RecordInvestigationEventCommand
 
+data class RecordInvestigationEnded(
+    override val investigationId: String,
+) : RecordInvestigationEventCommand
+
 data class RecordStageSolutionRevealed(
     override val investigationId: String,
     val stage: String,

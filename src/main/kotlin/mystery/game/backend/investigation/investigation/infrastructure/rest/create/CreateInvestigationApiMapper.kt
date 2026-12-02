@@ -34,7 +34,6 @@ class CreateInvestigationApiMapper {
     private fun InvestigationStatus.toApi(): ApiInvestigationStatus =
         when (this) {
             is InvestigationStatus.Ongoing -> ApiInvestigationStatus.ONGOING
-            is InvestigationStatus.Paused -> ApiInvestigationStatus.PAUSED
             is InvestigationStatus.Canceled -> ApiInvestigationStatus.CANCELED
             is InvestigationStatus.Finished -> ApiInvestigationStatus.FINISHED
         }

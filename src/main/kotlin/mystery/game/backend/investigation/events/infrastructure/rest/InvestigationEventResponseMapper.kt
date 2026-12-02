@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.events.infrastructure.rest
 import mystery.game.backend.infrastructure.contract.InvestigationEventAudience
 import mystery.game.backend.infrastructure.contract.InvestigationEventResponse
 import mystery.game.backend.investigation.events.domain.Audience
+import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
@@ -22,6 +23,7 @@ class InvestigationEventResponseMapper {
 
     private fun InvestigationEventPayload.toApi(): ApiPayload =
         when (this) {
+            is InvestigationEnded -> ApiPayload(null, null)
             is StageUnlocked -> ApiPayload(stage.value, progressVersion.value)
             is StageSolutionRevealed -> ApiPayload(stage.value, progressVersion.value)
         }

@@ -33,7 +33,7 @@ Run, read the output, and report. Never say "passing" without having run it.
   `@Bean` outside `*Dependencies.kt`; a `@Configuration` in `infrastructure/config` not named `<Module>Dependencies`.
 - Controllers (`*Controller.kt`) constructor parameters whose type is not a `*CommandHandler` / `*QueryHandler`; a `*Mapper` injected
   rather than created as `private val`.
-- Handlers (`*CommandHandler.kt`, `*QueryHandler.kt`): constructor parameters that are not ports (interfaces in `domain`), and a missing
+- Handlers (`*CommandHandler.kt`, `*QueryHandler.kt`): constructor parameters that are not ports (interfaces in `domain`) or a sibling module's `*CommandHandler`/`*QueryHandler`, and a missing
   `private val` use case; use-case classes under `application/<use-case>/` receiving raw `String` parameters from a command.
 - Object mothers: every value object (class with `createOrElse`) and aggregate in `domain` must have a `<Type>Mother` under `src/test`;
   list the ones missing. Tests under `src` creating domain objects through `createOrElse`/`create(`/`restore(` instead of a mother.

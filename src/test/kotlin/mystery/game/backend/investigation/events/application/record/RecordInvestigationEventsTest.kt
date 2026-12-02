@@ -53,6 +53,7 @@ class RecordInvestigationEventsTest {
         mapOf(
             RecordStageUnlocked::class to { id -> RecordStageUnlocked(id, stage.value, version.value) },
             RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value, version.value) },
+            RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
         )
 
     @BeforeEach
@@ -125,6 +126,17 @@ class RecordInvestigationEventsTest {
 
             repository.assertCount(1)
             repository.assertContains(event(InvestigationEventPayloadMother.stageSolutionRevealed(stage, version), 1))
+        }
+
+    @Test
+    fun `one investigation ended command saves the ended payload`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordInvestigationEnded(investigationId.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            repository.assertContains(event(InvestigationEventPayloadMother.investigationEnded(), 1))
         }
 
     @Test

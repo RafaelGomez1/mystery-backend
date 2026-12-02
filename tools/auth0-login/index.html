@@ -1,31 +1,286 @@
 <!doctype html>
-<html>
-  <head><meta charset="utf-8"><title>Auth0 token check</title></head>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Mystery · SSO &amp; SSE console</title>
+    <style>
+      :root {
+        --bg: #f4f5f9;
+        --surface: #ffffff;
+        --surface-2: #f0f1f7;
+        --border: #e1e3ee;
+        --text: #1b1d2b;
+        --muted: #6b6f85;
+        --accent: #5b5bd6;
+        --accent-text: #ffffff;
+        --ok: #178a4c;
+        --ok-bg: #e3f5eb;
+        --bad: #c93a3a;
+        --bad-bg: #fbe8e8;
+        --warn: #b26a00;
+        --warn-bg: #fdf1dc;
+        --shadow: 0 1px 2px rgba(20, 22, 40, 0.06), 0 8px 24px rgba(20, 22, 40, 0.06);
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1018;
+          --surface: #171926;
+          --surface-2: #1f2132;
+          --border: #2a2d42;
+          --text: #e8e9f3;
+          --muted: #9296b0;
+          --accent: #8b8bf5;
+          --accent-text: #11121c;
+          --ok: #4cd08a;
+          --ok-bg: #12301f;
+          --bad: #ff7b7b;
+          --bad-bg: #3a1a1c;
+          --warn: #f0b95a;
+          --warn-bg: #382a10;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        padding: 14px 24px;
+        background: color-mix(in srgb, var(--surface) 88%, transparent);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; letter-spacing: -0.01em; }
+      .logo {
+        width: 30px; height: 30px; border-radius: 9px;
+        display: grid; place-items: center;
+        background: linear-gradient(135deg, var(--accent), #c07af0);
+        color: #fff; font-size: 16px;
+      }
+      .brand small { display: block; font-weight: 450; font-size: 12px; color: var(--muted); }
+      .spacer { flex: 1; }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 20px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+      }
+      .card.wide { grid-column: 1 / -1; }
+      .card h2 {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 650;
+      }
+      .step {
+        width: 24px; height: 24px; border-radius: 50%;
+        display: grid; place-items: center;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 12px; font-weight: 700;
+      }
+      .hint { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; text-transform: uppercase; }
+      .field { display: flex; gap: 6px; }
+      .field input { flex: 1; min-width: 0; }
+      input {
+        width: 100%;
+        padding: 9px 11px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text);
+        font: 13px var(--mono);
+      }
+      input:focus-visible, button:focus-visible, summary:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button {
+        padding: 9px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text);
+        font: 600 13px system-ui, sans-serif;
+        cursor: pointer;
+        transition: transform 0.05s, filter 0.15s, background 0.15s;
+      }
+      button:hover:not(:disabled) { filter: brightness(0.96); }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+      button.danger { color: var(--bad); }
+      button.ghost { background: transparent; }
+      button.small { padding: 6px 10px; font-size: 12px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 5px 11px; border-radius: 999px;
+        font-size: 12.5px; font-weight: 600;
+        background: var(--surface-2); color: var(--muted);
+        border: 1px solid var(--border);
+        max-width: 100%;
+      }
+      .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+      .pill[hidden] { display: none; }
+      .pill.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+      .pill.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+      .pill.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+      .pill.pulse::before { animation: pulse 1.2s ease-in-out infinite; }
+      @keyframes pulse { 50% { opacity: 0.25; } }
+      pre {
+        margin: 0;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        font: 12.5px/1.5 var(--mono);
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-height: 320px;
+        overflow: auto;
+      }
+      .empty { color: var(--muted); font-size: 13px; padding: 14px; text-align: center; border: 1px dashed var(--border); border-radius: 10px; }
+      ul.events { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow: auto; }
+      ul.events li {
+        display: grid;
+        grid-template-columns: auto auto 1fr;
+        gap: 4px 10px;
+        align-items: baseline;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        font-size: 12.5px;
+      }
+      ul.events time { color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
+      ul.events .data { grid-column: 1 / -1; font-family: var(--mono); word-break: break-all; }
+      ul.events li.system { background: transparent; border-style: dashed; color: var(--muted); }
+      .badge { padding: 2px 8px; border-radius: 6px; font: 600 11.5px var(--mono); background: var(--accent); color: var(--accent-text); }
+      .badge.unlocked { background: var(--ok-bg); color: var(--ok); }
+      .badge.revealed { background: var(--warn-bg); color: var(--warn); }
+      .badge.ended { background: var(--bad-bg); color: var(--bad); }
+      .badge.other { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+      .response-head { display: flex; align-items: center; gap: 10px; }
+      table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      td { padding: 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+      td:first-child { color: var(--muted); width: 120px; padding-right: 10px; }
+      td:last-child { font-family: var(--mono); word-break: break-all; }
+      details summary { cursor: pointer; font-weight: 650; list-style-position: inside; }
+      details[open] summary { margin-bottom: 12px; }
+      @media (max-width: 520px) {
+        header, main { padding-left: 14px; padding-right: 14px; }
+      }
+    </style>
+  </head>
   <body>
-    <h3>Auth0 token check (local only)</h3>
-    <button id="login">Sign in with Google</button>
-    <button id="logout">Sign out</button>
-    <label>API <input id="api" value="http://localhost:8080" size="28"></label>
-    <p id="status">Loading...</p>
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">?</div>
+        <div>Mystery console<small>SSO &amp; SSE test page · local only</small></div>
+      </div>
+      <span id="status" class="pill pulse" role="status">Loading…</span>
+      <div class="spacer"></div>
+      <label>API
+        <input id="api" value="http://localhost:8080" size="24" spellcheck="false">
+      </label>
+      <button id="login" class="primary">Sign in with Google</button>
+      <button id="logout" class="ghost">Sign out</button>
+    </header>
 
-    <h4>Account</h4>
-    <button id="register" disabled>POST /v1/api/users</button>
+    <main>
+      <section class="card">
+        <h2><span class="step">1</span>Account</h2>
+        <p class="hint">Register the signed-in Auth0 user in the backend.</p>
+        <div class="row"><button id="register" class="primary" disabled>POST /v1/api/users</button></div>
+      </section>
 
-    <h4>Investigation (owner)</h4>
-    <label>Case id <input id="caseId" size="38"></label>
-    <button id="create" disabled>Create investigation</button>
-    <label>Investigation id <input id="investigationId" size="38"></label>
-    <button id="lead" disabled>Register lead seat</button>
-    <button id="invite" disabled>Issue invite code</button>
+      <section class="card">
+        <h2><span class="step">2</span>Investigation (owner)</h2>
+        <label>Case id
+          <span class="field">
+            <input id="caseId" spellcheck="false">
+            <button id="newCase" class="small" type="button" title="Generate a new case id">New</button>
+          </span>
+        </label>
+        <div class="row"><button id="create" class="primary" disabled>Create investigation</button></div>
+        <label>Investigation id
+          <span class="field">
+            <input id="investigationId" spellcheck="false">
+            <button id="copyId" class="small" type="button">Copy</button>
+          </span>
+        </label>
+        <div class="row">
+          <button id="lead" disabled>Register lead seat</button>
+          <button id="invite" disabled>Issue invite code</button>
+        </div>
+      </section>
 
-    <h4>Event stream (cookie)</h4>
-    <button id="open" disabled>Open stream</button>
-    <button id="close" disabled>Close stream</button>
-    <pre id="events"></pre>
+      <section class="card wide">
+        <h2><span class="step">3</span>Event stream (cookie)
+          <span class="spacer" style="flex:1"></span>
+          <span id="streamState" class="pill">Closed</span>
+        </h2>
+        <div class="row">
+          <button id="open" class="primary" disabled>Open stream</button>
+          <button id="close" class="danger" disabled>Close stream</button>
+          <button id="clearEvents" class="ghost">Clear</button>
+        </div>
+        <ul id="events" class="events"></ul>
+        <div id="eventsEmpty" class="empty">No events yet. Open the stream with a valid seat cookie for the investigation.</div>
+      </section>
 
-    <h4>Last response</h4>
-    <pre id="response"></pre>
-    <pre id="out"></pre>
+      <section class="card">
+        <div class="response-head">
+          <h2 style="flex:1">Last response</h2>
+          <span id="responseStatus" class="pill" hidden></span>
+          <button id="copyResponse" class="small" type="button">Copy</button>
+        </div>
+        <pre id="response">Nothing sent yet.</pre>
+      </section>
+
+      <section class="card">
+        <details id="tokenDetails">
+          <summary>Token details</summary>
+          <table id="claims"><tbody></tbody></table>
+          <div class="row" style="margin-top:12px">
+            <button id="copyToken" class="small" type="button" disabled>Copy access token</button>
+          </div>
+          <p class="hint" style="margin-top:10px">Paste the token into <code>http-client.private.env.json</code>, never into chat.</p>
+        </details>
+      </section>
+    </main>
+
     <script src="https://cdn.auth0.com/js/auth0-spa-js/2.1/auth0-spa-js.production.js"></script>
     <script>
       const DOMAIN = "mystery-game.eu.auth0.com";
@@ -33,23 +288,86 @@
       const AUDIENCE = "https://api.mystery.local";
       const CLAIM = "https://mystery.local/user_id";
       const byId = (id) => document.getElementById(id);
-      const out = byId("out");
-      const status = byId("status");
+      const statusPill = byId("status");
       const response = byId("response");
+      const responseStatus = byId("responseStatus");
       const events = byId("events");
+      const eventsEmpty = byId("eventsEmpty");
+      const streamState = byId("streamState");
       const loginButton = byId("login");
       const logoutButton = byId("logout");
-      byId("caseId").value = crypto.randomUUID();
+      const newCaseId = () => (byId("caseId").value = crypto.randomUUID());
+      newCaseId();
 
       const decode = (jwt) => JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
       const api = () => byId("api").value;
       const investigationPath = () => "/v1/api/investigations/" + byId("investigationId").value;
 
+      const setPill = (pill, kind, text, pulse = false) => {
+        pill.className = "pill" + (kind ? " " + kind : "") + (pulse ? " pulse" : "");
+        pill.textContent = text;
+      };
+      const setStatus = (kind, text, pulse = false) => setPill(statusPill, kind, text, pulse);
+
+      const copy = async (text, button) => {
+        button.dataset.label ??= button.textContent;
+        clearTimeout(Number(button.dataset.timer));
+        try {
+          await navigator.clipboard.writeText(typeof text === "function" ? await text() : text);
+          button.textContent = "Copied";
+        } catch {
+          button.textContent = "Copy failed";
+        }
+        button.dataset.timer = setTimeout(() => (button.textContent = button.dataset.label), 1200);
+      };
+      byId("newCase").onclick = newCaseId;
+      byId("copyId").onclick = (e) => copy(byId("investigationId").value, e.currentTarget);
+      byId("copyResponse").onclick = (e) => copy(response.textContent, e.currentTarget);
+
+      const showResponse = (httpStatus, body) => {
+        responseStatus.hidden = false;
+        setPill(responseStatus, httpStatus >= 200 && httpStatus < 300 ? "ok" : "bad", "HTTP " + httpStatus);
+        try {
+          response.textContent = body ? JSON.stringify(JSON.parse(body), null, 2) : "(empty body)";
+        } catch {
+          response.textContent = body || "(empty body)";
+        }
+      };
+      const showFailure = (message) => {
+        responseStatus.hidden = false;
+        setPill(responseStatus, "bad", "Failed");
+        response.textContent = message;
+      };
+
+      const badgeClass = (type) =>
+        type === "stage.unlocked" ? "unlocked" : type === "stage.solutionRevealed" ? "revealed" : type === "investigation.ended" ? "ended" : "other";
+      const addEvent = (label, data, kind) => {
+        eventsEmpty.hidden = true;
+        const item = document.createElement("li");
+        if (kind === "system") item.className = "system";
+        const badge = document.createElement("span");
+        badge.className = "badge " + (kind === "system" ? "other" : badgeClass(label));
+        badge.textContent = label;
+        const time = document.createElement("time");
+        time.textContent = new Date().toLocaleTimeString();
+        const body = document.createElement("span");
+        body.className = "data";
+        body.textContent = data;
+        item.append(badge, time, body);
+        events.append(item);
+        events.scrollTop = events.scrollHeight;
+      };
+      byId("clearEvents").onclick = () => {
+        events.replaceChildren();
+        eventsEmpty.hidden = false;
+      };
+
       (async () => {
         const params = new URLSearchParams(location.search);
+        let startupError = null;
         if (params.has("error")) {
-          status.textContent = "Auth0 error: " + params.get("error") + " - " + params.get("error_description");
-          history.replaceState({}, "", "/");
+          startupError = "Auth0 error: " + params.get("error") + " - " + params.get("error_description");
+          history.replaceState({}, "", location.pathname);
         }
 
         const client = await auth0.createAuth0Client({
@@ -60,15 +378,13 @@
           authorizationParams: { redirect_uri: window.location.origin, audience: AUDIENCE, scope: "openid profile email offline_access" },
         });
 
-        let callbackFailed = false;
         if (params.has("code") && params.has("state")) {
           try {
             await client.handleRedirectCallback();
           } catch (error) {
-            callbackFailed = true;
-            status.textContent = "Sign-in callback failed: " + error.message;
+            startupError = "Sign-in callback failed: " + error.message;
           }
-          history.replaceState({}, "", "/");
+          history.replaceState({}, "", location.pathname);
         }
 
         loginButton.onclick = () => client.loginWithRedirect({ authorizationParams: { prompt: "select_account" } });
@@ -78,14 +394,16 @@
         loginButton.disabled = signedIn;
         logoutButton.disabled = !signedIn;
         if (!signedIn) {
-          if (!params.has("error") && !callbackFailed) status.textContent = "Signed out.";
+          if (startupError) setStatus("bad", startupError);
+          else setStatus("", "Signed out");
           return;
         }
 
-        status.textContent = "Signed in.";
+        setStatus("ok", "Signed in");
 
         const call = async (path, options = {}) => {
-          response.textContent = "Calling...";
+          response.textContent = "Calling…";
+          responseStatus.hidden = true;
           try {
             const fresh = await client.getTokenSilently();
             const result = await fetch(api() + path, {
@@ -95,10 +413,10 @@
               headers: { Authorization: "Bearer " + fresh, ...(options.headers || {}) },
             });
             const text = await result.text();
-            response.textContent = "HTTP " + result.status + "\n" + text;
+            showResponse(result.status, text);
             return result.ok && text ? JSON.parse(text) : null;
           } catch (error) {
-            response.textContent = "Request failed (is the backend running, and CORS_ALLOWED_ORIGINS set?): " + error;
+            showFailure("Request failed (is the backend running, and CORS_ALLOWED_ORIGINS set?): " + error);
             return null;
           }
         };
@@ -121,29 +439,63 @@
         enable("invite", () => call(investigationPath() + "/invite-code"));
 
         let source = null;
-        enable("open", () => {
-          if (source) source.close();
-          events.textContent = "";
-          source = new EventSource(api() + investigationPath() + "/events", { withCredentials: true });
-          byId("close").disabled = false;
-          source.onopen = () => (events.textContent += "[open]\n");
-          source.onerror = () => (events.textContent += "[error or closed: no valid seat cookie for this investigation, or the server ended the stream]\n");
-          const show = (event) => (events.textContent += event.type + " #" + event.lastEventId + " " + event.data + "\n");
-          ["stage.unlocked", "stage.solutionRevealed", "message"].forEach((type) => source.addEventListener(type, show));
-        });
-        enable("close", () => {
+        const closeStream = (note) => {
           if (source) source.close();
           source = null;
-          events.textContent += "[closed by the page]\n";
           byId("close").disabled = true;
+          setPill(streamState, "", "Closed");
+          if (note) addEvent("system", note, "system");
+        };
+        enable("open", () => {
+          if (source) source.close();
+          events.replaceChildren();
+          eventsEmpty.hidden = false;
+          const opened = new EventSource(api() + investigationPath() + "/events", { withCredentials: true });
+          source = opened;
+          byId("close").disabled = false;
+          setPill(streamState, "warn", "Connecting…", true);
+          opened.onopen = () => {
+            setPill(streamState, "ok", "Open");
+            addEvent("system", "stream open", "system");
+          };
+          opened.onerror = () => {
+            if (opened.readyState === EventSource.CONNECTING) {
+              setPill(streamState, "warn", "Reconnecting…", true);
+              addEvent("system", "connection lost, the browser is retrying", "system");
+            } else {
+              closeStream("closed: no valid seat cookie for this investigation, or the server refused the stream");
+            }
+          };
+          const show = (event) => {
+            addEvent(event.type, "#" + event.lastEventId + "  " + event.data);
+            if (event.type === "investigation.ended") closeStream("investigation ended, stream closed by the page");
+          };
+          ["stage.unlocked", "stage.solutionRevealed", "investigation.ended", "message"].forEach((type) => source.addEventListener(type, show));
         });
+        enable("close", () => closeStream("closed by the page"));
         byId("close").disabled = true;
 
-        const token = await client.getTokenSilently();
-        const claims = decode(token);
-        out.textContent =
-          "iss: " + claims.iss + "\naud: " + JSON.stringify(claims.aud) + "\nexp: " + new Date(claims.exp * 1000).toISOString() +
-          "\nuser_id claim: " + claims[CLAIM] + "\n\naccess token (copy into http-client.private.env.json, never into chat):\n\n" + token;
+        const claims = decode(await client.getTokenSilently());
+        const rows = [
+          ["iss", claims.iss],
+          ["aud", JSON.stringify(claims.aud)],
+          ["exp", new Date(claims.exp * 1000).toISOString()],
+          ["user_id claim", claims[CLAIM]],
+        ];
+        byId("claims").tBodies[0].replaceChildren(
+          ...rows.map(([name, value]) => {
+            const tr = document.createElement("tr");
+            const key = document.createElement("td");
+            const val = document.createElement("td");
+            key.textContent = name;
+            val.textContent = value;
+            tr.append(key, val);
+            return tr;
+          }),
+        );
+        const copyToken = byId("copyToken");
+        copyToken.disabled = false;
+        copyToken.onclick = (e) => copy(() => client.getTokenSilently(), e.currentTarget);
       })();
     </script>
   </body>

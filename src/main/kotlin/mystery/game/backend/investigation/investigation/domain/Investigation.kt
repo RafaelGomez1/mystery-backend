@@ -5,10 +5,8 @@ import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
-import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Paused
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationPaused
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.id.UserId
 import java.time.Duration
@@ -28,40 +26,14 @@ data class Investigation private constructor(
 ) {
     fun isActive(): Boolean =
         when (status) {
-            is Ongoing, is Paused -> true
+            is Ongoing -> true
             is Canceled, is Finished -> false
         }
-
-    fun pause(at: OffsetDateTime): Investigation {
-        val now = at.utc()
-        return when (status) {
-            is Ongoing -> {
-                checkNotBeforeCurrentStatus(now)
-                copy(status = Paused(now))
-            }
-            is Paused -> this
-            is Canceled -> throw InvestigationAlreadyCanceled(id)
-            is Finished -> throw InvestigationAlreadyFinished(id)
-        }
-    }
-
-    fun resume(at: OffsetDateTime): Investigation {
-        val now = at.utc()
-        return when (status) {
-            is Ongoing -> this
-            is Paused -> {
-                checkNotBeforeCurrentStatus(now)
-                copy(status = Ongoing(now))
-            }
-            is Canceled -> throw InvestigationAlreadyCanceled(id)
-            is Finished -> throw InvestigationAlreadyFinished(id)
-        }
-    }
 
     fun cancel(at: OffsetDateTime): Investigation {
         val now = at.utc()
         return when (status) {
-            is Ongoing, is Paused -> {
+            is Ongoing -> {
                 checkNotBeforeCurrentStatus(now)
                 copy(status = Canceled(now))
             }
@@ -77,7 +49,6 @@ data class Investigation private constructor(
                 checkNotBeforeCurrentStatus(now)
                 copy(status = Finished(now))
             }
-            is Paused -> throw InvestigationPaused(id)
             is Canceled -> throw InvestigationAlreadyCanceled(id)
             is Finished -> this
         }
@@ -100,7 +71,7 @@ data class Investigation private constructor(
 
     fun inviteExpiresAt(at: OffsetDateTime): OffsetDateTime =
         when (status) {
-            is Ongoing, is Paused -> at.utc().plus(INVITE_VALIDITY)
+            is Ongoing -> at.utc().plus(INVITE_VALIDITY)
             is Canceled -> throw InvestigationAlreadyCanceled(id)
             is Finished -> throw InvestigationAlreadyFinished(id)
         }
@@ -108,7 +79,6 @@ data class Investigation private constructor(
     private fun requireOngoing() {
         when (status) {
             is Ongoing -> Unit
-            is Paused -> throw InvestigationPaused(id)
             is Canceled -> throw InvestigationAlreadyCanceled(id)
             is Finished -> throw InvestigationAlreadyFinished(id)
         }
@@ -154,7 +124,6 @@ data class Investigation private constructor(
         private fun InvestigationStatus.date(): OffsetDateTime =
             when (this) {
                 is Ongoing -> since
-                is Paused -> at
                 is Canceled -> at
                 is Finished -> at
             }
@@ -162,7 +131,6 @@ data class Investigation private constructor(
         private fun InvestigationStatus.withDate(date: OffsetDateTime): InvestigationStatus =
             when (this) {
                 is Ongoing -> copy(since = date)
-                is Paused -> copy(at = date)
                 is Canceled -> copy(at = date)
                 is Finished -> copy(at = date)
             }

@@ -97,18 +97,6 @@ class RegisterLeadTest {
         }
 
     @Test
-    fun `a paused investigation counts as active`() =
-        runTest {
-            val investigation = stored(InvestigationMother.paused(userId = owner))
-            declareNewSeat(MemberTokenMother.random())
-
-            val registration = handler.handle(command(investigation))
-
-            assertIs<MemberRegistration.Created>(registration)
-            members.assertCount(1)
-        }
-
-    @Test
     fun `a user who does not own the investigation gets not found and nothing is stored`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner))

@@ -79,6 +79,34 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `the ended event is sent to a detective with no payload facts`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, ended(1))
+            stubSearch(after = 1, limit = 100)
+
+            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+
+            assertEquals("1", event.id())
+            assertEquals("investigation.ended", event.event())
+            JSONAssert.assertEquals(
+                """
+                {
+                  "investigationId": "$INVESTIGATION_ID",
+                  "sequence": 1,
+                  "type": "investigation.ended",
+                  "audience": "EVERYONE",
+                  "createdAt": "2026-11-29T10:30:00Z",
+                  "payload": {"stage": null, "progressVersion": null},
+                  "replayed": false
+                }
+                """.trimIndent(),
+                event.data(),
+                JSONCompareMode.STRICT,
+            )
+        }
+
+    @Test
     fun `a display is sent events of the display and lead audience`() =
         runTest {
             stubLatest(0)
@@ -289,6 +317,14 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:00:00Z"),
+        )
+
+    private fun ended(sequence: Long) =
+        InvestigationEventMother.of(
+            payload = InvestigationEventPayloadMother.investigationEnded(),
+            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            sequence = SequenceNumberMother.of(sequence),
+            createdAt = OffsetDateTime.parse("2026-11-29T10:30:00Z"),
         )
 
     private fun revealed(sequence: Long) =
