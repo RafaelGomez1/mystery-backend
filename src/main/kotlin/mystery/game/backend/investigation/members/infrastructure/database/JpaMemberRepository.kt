@@ -9,6 +9,8 @@ interface JpaMemberRepository : CoroutineCrudRepository<JpaMember, String> {
         investigationId: String,
     ): JpaMember?
 
+    suspend fun findByTokenHash(tokenHash: String): JpaMember?
+
     fun findAllByInvestigationIdOrderByRegisteredAtAscIdAsc(investigationId: String): Flow<JpaMember>
 
     suspend fun existsByDetectiveKey(detectiveKey: String): Boolean

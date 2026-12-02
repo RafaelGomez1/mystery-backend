@@ -5,9 +5,25 @@
     <h3>Auth0 token check (local only)</h3>
     <button id="login">Sign in with Google</button>
     <button id="logout">Sign out</button>
-    <button id="register" disabled>POST /v1/api/users</button>
     <label>API <input id="api" value="http://localhost:8080" size="28"></label>
     <p id="status">Loading...</p>
+
+    <h4>Account</h4>
+    <button id="register" disabled>POST /v1/api/users</button>
+
+    <h4>Investigation (owner)</h4>
+    <label>Case id <input id="caseId" size="38"></label>
+    <button id="create" disabled>Create investigation</button>
+    <label>Investigation id <input id="investigationId" size="38"></label>
+    <button id="lead" disabled>Register lead seat</button>
+    <button id="invite" disabled>Issue invite code</button>
+
+    <h4>Event stream (cookie)</h4>
+    <button id="open" disabled>Open stream</button>
+    <button id="close" disabled>Close stream</button>
+    <pre id="events"></pre>
+
+    <h4>Last response</h4>
     <pre id="response"></pre>
     <pre id="out"></pre>
     <script src="https://cdn.auth0.com/js/auth0-spa-js/2.1/auth0-spa-js.production.js"></script>
@@ -16,12 +32,18 @@
       const CLIENT_ID = "8zmUBeNZ59JfNvhdbcxwAGDmMRyEqUuu";
       const AUDIENCE = "https://api.mystery.local";
       const CLAIM = "https://mystery.local/user_id";
-      const out = document.getElementById("out");
-      const status = document.getElementById("status");
-      const loginButton = document.getElementById("login");
-      const logoutButton = document.getElementById("logout");
+      const byId = (id) => document.getElementById(id);
+      const out = byId("out");
+      const status = byId("status");
+      const response = byId("response");
+      const events = byId("events");
+      const loginButton = byId("login");
+      const logoutButton = byId("logout");
+      byId("caseId").value = crypto.randomUUID();
 
       const decode = (jwt) => JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const api = () => byId("api").value;
+      const investigationPath = () => "/v1/api/investigations/" + byId("investigationId").value;
 
       (async () => {
         const params = new URLSearchParams(location.search);
@@ -61,22 +83,62 @@
         }
 
         status.textContent = "Signed in.";
-        const registerButton = document.getElementById("register");
-        registerButton.disabled = false;
-        registerButton.onclick = async () => {
-          const response = document.getElementById("response");
+
+        const call = async (path, options = {}) => {
           response.textContent = "Calling...";
           try {
             const fresh = await client.getTokenSilently();
-            const result = await fetch(document.getElementById("api").value + "/v1/api/users", {
+            const result = await fetch(api() + path, {
               method: "POST",
-              headers: { Authorization: "Bearer " + fresh },
+              credentials: "include",
+              ...options,
+              headers: { Authorization: "Bearer " + fresh, ...(options.headers || {}) },
             });
-            response.textContent = "HTTP " + result.status + "\n" + (await result.text());
+            const text = await result.text();
+            response.textContent = "HTTP " + result.status + "\n" + text;
+            return result.ok && text ? JSON.parse(text) : null;
           } catch (error) {
             response.textContent = "Request failed (is the backend running, and CORS_ALLOWED_ORIGINS set?): " + error;
+            return null;
           }
         };
+
+        const enable = (id, onclick) => {
+          const button = byId(id);
+          button.disabled = false;
+          button.onclick = onclick;
+        };
+
+        enable("register", () => call("/v1/api/users"));
+        enable("create", async () => {
+          const created = await call("/v1/api/investigations", {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ caseId: byId("caseId").value }),
+          });
+          if (created) byId("investigationId").value = created.id;
+        });
+        enable("lead", () => call(investigationPath() + "/members/lead"));
+        enable("invite", () => call(investigationPath() + "/invite-code"));
+
+        let source = null;
+        enable("open", () => {
+          if (source) source.close();
+          events.textContent = "";
+          source = new EventSource(api() + investigationPath() + "/events", { withCredentials: true });
+          byId("close").disabled = false;
+          source.onopen = () => (events.textContent += "[open]\n");
+          source.onerror = () => (events.textContent += "[error or closed: no valid seat cookie for this investigation, or the server ended the stream]\n");
+          const show = (event) => (events.textContent += event.type + " #" + event.lastEventId + " " + event.data + "\n");
+          ["stage.unlocked", "stage.solutionRevealed", "message"].forEach((type) => source.addEventListener(type, show));
+        });
+        enable("close", () => {
+          if (source) source.close();
+          source = null;
+          events.textContent += "[closed by the page]\n";
+          byId("close").disabled = true;
+        });
+        byId("close").disabled = true;
+
         const token = await client.getTokenSilently();
         const claims = decode(token);
         out.textContent =

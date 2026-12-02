@@ -17,6 +17,7 @@ class MongoMemberRepository(
 
     override suspend fun find(criteria: FindMemberCriteria): Member? =
         when (criteria) {
+            is FindMemberCriteria.ByTokenHash -> repository.findByTokenHash(criteria.tokenHash.value)
             is FindMemberCriteria.ByInvestigationAndId ->
                 repository.findByIdAndInvestigationId(criteria.id.value.toString(), criteria.investigationId.value.toString())
         }?.toDomain()

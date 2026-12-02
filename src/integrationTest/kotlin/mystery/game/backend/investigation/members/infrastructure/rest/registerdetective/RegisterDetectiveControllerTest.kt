@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.members.infrastructure.rest.registerd
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.members.application.registerdetective.RegisterDetectiveCommand
 import mystery.game.backend.investigation.members.application.registerdetective.RegisterDetectiveCommandHandler
+import mystery.game.backend.investigation.members.domain.MemberRegistration
 import mystery.game.backend.investigation.members.domain.exception.DetectiveNameGenerationExhausted
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
@@ -11,6 +12,7 @@ import mystery.game.backend.investigation.members.infrastructure.rest.MemberExce
 import mystery.game.backend.investigation.members.mother.DetectiveNameMother
 import mystery.game.backend.investigation.members.mother.MemberIdMother
 import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.investigation.members.mother.MemberTokenMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import org.junit.jupiter.api.Test
@@ -19,6 +21,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -34,7 +37,7 @@ class RegisterDetectiveControllerTest : AbstractControllerTest() {
     @Test
     fun `registering a detective is answered with 201 and the whole member`() =
         runTest {
-            Mockito.`when`(handler.handle(COMMAND)).thenReturn(detective())
+            Mockito.`when`(handler.handle(COMMAND)).thenReturn(MemberRegistration.Created(detective(), MemberTokenMother.of(TOKEN)))
 
             post(REQUEST)
                 .expectStatus().isCreated
@@ -51,6 +54,8 @@ class RegisterDetectiveControllerTest : AbstractControllerTest() {
                     """.trimIndent(),
                     JsonCompareMode.STRICT,
                 )
+                .returnResult()
+                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, TOKEN) }
         }
 
     @ParameterizedTest
@@ -128,6 +133,7 @@ class RegisterDetectiveControllerTest : AbstractControllerTest() {
     companion object {
         private const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
+        private const val TOKEN = "detective-token-value"
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/members/detective"
         private const val REQUEST = """{"inviteCode": "payload.signature"}"""
         private val COMMAND = RegisterDetectiveCommand(investigationId = INVESTIGATION_ID, inviteCode = "payload.signature")

@@ -12,11 +12,11 @@ class OpenApiPathsTest {
             listOf(
                 "/v1/api/investigations",
                 "/v1/api/investigations/{investigationId}/events",
-                "/v1/api/investigations/{investigationId}/events/history",
                 "/v1/api/investigations/{investigationId}/invite-code",
                 "/v1/api/investigations/{investigationId}/members",
                 "/v1/api/investigations/{investigationId}/members/detective",
                 "/v1/api/investigations/{investigationId}/members/display",
+                "/v1/api/investigations/{investigationId}/members/lead",
                 "/v1/api/investigations/{investigationId}/members/{memberId}",
                 "/v1/api/users",
             ).sorted()

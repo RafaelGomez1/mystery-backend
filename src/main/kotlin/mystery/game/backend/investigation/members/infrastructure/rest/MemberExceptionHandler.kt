@@ -6,6 +6,7 @@ import mystery.game.backend.investigation.members.domain.exception.DetectiveName
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvalidMemberId
 import mystery.game.backend.investigation.members.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.members.domain.exception.InvestigationNotActive
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.investigation.members.domain.exception.MemberException
@@ -37,6 +38,8 @@ class MemberExceptionHandler(
             is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, MemberErrorCode.INVALID_USER_ID, "Invalid user id")
             is InvestigationNotFound ->
                 respond(HttpStatus.NOT_FOUND, MemberErrorCode.INVESTIGATION_NOT_FOUND, "Investigation not found")
+            is InvestigationNotActive ->
+                respond(HttpStatus.CONFLICT, MemberErrorCode.INVESTIGATION_NOT_ACTIVE, "Investigation is not active")
             is InvestigationNotJoinable ->
                 respond(HttpStatus.NOT_FOUND, MemberErrorCode.INVESTIGATION_NOT_JOINABLE, "Investigation cannot be joined")
             is MemberNotFound -> respond(HttpStatus.NOT_FOUND, MemberErrorCode.MEMBER_NOT_FOUND, "Member not found")

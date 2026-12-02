@@ -13,6 +13,7 @@ import mystery.game.backend.investigation.members.domain.SearchMembersCriteria
 import mystery.game.backend.investigation.members.mother.DetectiveNameMother
 import mystery.game.backend.investigation.members.mother.MemberIdMother
 import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.investigation.members.mother.MemberTokenHashMother
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
@@ -48,6 +49,29 @@ class MongoMemberRepositoryTest(
         repository.save(detective)
 
         assertEquals(detective, repository.find(byInvestigationAndId(detective)))
+    }
+
+    @Test
+    fun `save then find round-trips a lead`() = runTest {
+        val lead = MemberMother.lead()
+        repository.save(lead)
+
+        assertEquals(lead, repository.find(byInvestigationAndId(lead)))
+    }
+
+    @Test
+    fun `find by token hash returns the display, the detective and the lead that hold it`() = runTest {
+        val members = listOf(MemberMother.display(), MemberMother.detective(), MemberMother.lead())
+        members.forEach { repository.save(it) }
+
+        members.forEach { assertEquals(it, repository.find(FindMemberCriteria.ByTokenHash(it.tokenHash))) }
+    }
+
+    @Test
+    fun `find by token hash returns null for an unknown hash`() = runTest {
+        repository.save(MemberMother.lead())
+
+        assertNull(repository.find(FindMemberCriteria.ByTokenHash(MemberTokenHashMother.random())))
     }
 
     @Test
@@ -211,6 +235,19 @@ class MongoMemberRepositoryTest(
     }
 
     @Test
+    fun `a lead is stored with its token hash and no name or keys`() = runTest {
+        val lead = MemberMother.lead()
+        repository.save(lead)
+
+        val document = stored(lead)
+        assertEquals("LEAD", document.role)
+        assertEquals(lead.tokenHash.value, document.tokenHash)
+        assertNull(document.detectiveName)
+        assertNull(document.detectiveKey)
+        assertNull(document.displayKey)
+    }
+
+    @Test
     fun `a detective is stored with its name and detective key and no display key`() = runTest {
         val detective = MemberMother.detective(name = DetectiveNameMother.of("Bold Fox"))
         repository.save(detective)
@@ -244,6 +281,26 @@ class MongoMemberRepositoryTest(
 
         assertEquals(first, repository.find(byInvestigationAndId(first)))
         assertEquals(second, repository.find(byInvestigationAndId(second)))
+    }
+
+    @Test
+    fun `two members with the same token hash fail with a driver exception`() = runTest {
+        val tokenHash = MemberTokenHashMother.random()
+        repository.save(MemberMother.lead(tokenHash = tokenHash))
+
+        assertFailsWith<DuplicateKeyException> {
+            repository.save(MemberMother.detective(tokenHash = tokenHash))
+        }
+    }
+
+    @Test
+    fun `saving the same member again keeps its token hash`() = runTest {
+        val lead = MemberMother.lead()
+
+        repository.save(lead)
+        repository.save(lead)
+
+        assertEquals(lead, repository.find(FindMemberCriteria.ByTokenHash(lead.tokenHash)))
     }
 
     @Test
@@ -303,6 +360,14 @@ class MongoMemberRepositoryTest(
         jpaRepository.save(detective.toDocument().copy(detectiveName = " ", detectiveKey = null))
 
         assertFailsWith<IllegalStateException> { repository.find(byInvestigationAndId(detective)) }
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when the stored token hash is invalid`() = runTest {
+        val lead = MemberMother.lead()
+        jpaRepository.save(lead.toDocument().copy(tokenHash = "not-a-sha-256-hash"))
+
+        assertFailsWith<IllegalStateException> { repository.find(byInvestigationAndId(lead)) }
     }
 
     @Test

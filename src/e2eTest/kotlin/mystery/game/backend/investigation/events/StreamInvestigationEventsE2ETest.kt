@@ -6,11 +6,10 @@ import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
-import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType
 import org.springframework.http.codec.ServerSentEvent
-import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.Duration
+import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -18,63 +17,81 @@ import kotlin.test.assertEquals
 
 class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     @Test
-    fun `a display replays what it missed and then receives new events as they are recorded`() {
+    fun `the lead replays what it missed and then receives new events as they are recorded`() {
         val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigationId = startInvestigation(owner)
+        val investigationId = idOf(startInvestigation(owner))
+        val leadCookie = registerLead(owner, investigationId)
         val missedStage = "stage-${UUID.randomUUID()}"
         val liveStage = "stage-${UUID.randomUUID()}"
-        record(owner, investigationId, missedStage)
+        recordStageUnlocked(owner, investigationId, missedStage)
 
         val replayedSeen = CompletableFuture<Unit>()
-        val received =
-            client.get().uri("/v1/api/investigations/$investigationId/events?role=DISPLAY&lastEventId=0")
-                .accept(MediaType.TEXT_EVENT_STREAM)
-                .exchange()
-                .expectStatus().isOk
-                .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})
-                .responseBody
-                .filter { it.data() != null }
-                .doOnNext { replayedSeen.complete(Unit) }
-                .take(2)
-                .collectList()
-                .toFuture()
+        val received = openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = replayedSeen, count = 2)
 
         replayedSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
-        record(owner, investigationId, liveStage)
+        recordStageUnlocked(owner, investigationId, liveStage)
         val events = received.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertStreamed(events[0], investigationId, sequence = 1, stage = missedStage, replayed = true)
         assertStreamed(events[1], investigationId, sequence = 2, stage = liveStage, replayed = false)
     }
 
-    private fun record(
-        owner: WebTestClient,
-        investigationId: String,
-        stage: String,
-    ) {
-        owner.post().uri("/v1/api/investigations/$investigationId/events")
-            .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(FileLoaderForTest.load("events/requests/record-stage-unlocked.json", "stage" to stage))
-            .exchange()
-            .expectStatus().isNoContent
+    @Test
+    fun `a client can record an event of an investigation and then replay it through the stream`() {
+        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
+        val investigationId = idOf(startInvestigation(owner))
+        val leadCookie = registerLead(owner, investigationId)
+        val stage = "stage-${UUID.randomUUID()}"
+        recordStageUnlocked(owner, investigationId, stage)
+
+        val events =
+            openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 1)
+                .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
+
+        assertStreamed(events.single(), investigationId, sequence = 1, stage = stage, replayed = true)
+        val data = events.single().data()!!
+        assertEquals(investigationId, JsonPath.read<String>(data, "$.investigationId"))
+        OffsetDateTime.parse(JsonPath.read<String>(data, "$.createdAt"))
     }
 
-    private fun startInvestigation(owner: WebTestClient): String {
-        val started =
-            owner.post().uri("/v1/api/investigations")
+    @Test
+    fun `the display registered with the display code receives the events meant for it`() {
+        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
+        val investigation = startInvestigation(owner)
+        val investigationId = idOf(investigation)
+        val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
+        val revealedStage = "stage-${UUID.randomUUID()}"
+        val unlockedStage = "stage-${UUID.randomUUID()}"
+        recordStageSolutionRevealed(owner, investigationId, revealedStage)
+        recordStageUnlocked(owner, investigationId, unlockedStage)
+
+        val registered =
+            client.post().uri("/v1/api/investigations/$investigationId/members/display")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(
-                    FileLoaderForTest.load(
-                        "investigation/requests/create-investigation.json",
-                        "caseId" to UUID.randomUUID().toString(),
-                    ),
-                )
+                .bodyValue(FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode))
                 .exchange()
-                .expectStatus().isOk
+                .expectStatus().isCreated
                 .expectBody(String::class.java)
                 .returnResult()
-                .responseBody!!
-        return JsonPath.read(started, "$.id")
+        val displayCookie = registered.responseCookies.getFirst("part-$investigationId")!!.value
+
+        val events =
+            openStream(client, investigationId, displayCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 2)
+                .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
+
+        assertEquals("stage.solutionRevealed", events[0].event())
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load(
+                "events/responses/streamed-stage-solution-revealed-event.json",
+                "investigationId" to investigationId,
+                "sequence" to "1",
+                "stage" to revealedStage,
+                "replayed" to "true",
+            ),
+            events[0].data(),
+            JSONCompareMode.LENIENT,
+        )
+        assertStreamed(events[1], investigationId, sequence = 2, stage = unlockedStage, replayed = true)
     }
 
     private fun assertStreamed(

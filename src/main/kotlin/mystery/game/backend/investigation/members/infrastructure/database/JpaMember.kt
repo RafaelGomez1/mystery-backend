@@ -4,6 +4,7 @@ import mystery.game.backend.investigation.members.domain.DetectiveName
 import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.domain.MemberId
 import mystery.game.backend.investigation.members.domain.MemberRole
+import mystery.game.backend.investigation.members.domain.MemberTokenHash
 import mystery.game.backend.shared.id.InvestigationId
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.index.Indexed
@@ -19,6 +20,7 @@ data class JpaMember(
     val detectiveName: String?,
     @Indexed(unique = true, sparse = true) val detectiveKey: String?,
     @Indexed(unique = true, sparse = true) val displayKey: String?,
+    @Indexed(unique = true) val tokenHash: String,
     val registeredAt: Instant,
 )
 
@@ -29,10 +31,21 @@ internal fun detectiveKeyOf(
 
 internal fun displayKeyOf(investigationId: InvestigationId): String = investigationId.value.toString()
 
-private enum class StoredRole { DISPLAY, DETECTIVE }
+private enum class StoredRole { LEAD, DISPLAY, DETECTIVE }
 
 fun Member.toDocument(): JpaMember =
     when (val current = role) {
+        is MemberRole.Lead ->
+            JpaMember(
+                id = id.value.toString(),
+                investigationId = investigationId.value.toString(),
+                role = StoredRole.LEAD.name,
+                detectiveName = null,
+                detectiveKey = null,
+                displayKey = null,
+                tokenHash = tokenHash.value,
+                registeredAt = registeredAt.toInstant(),
+            )
         is MemberRole.Display ->
             JpaMember(
                 id = id.value.toString(),
@@ -41,6 +54,7 @@ fun Member.toDocument(): JpaMember =
                 detectiveName = null,
                 detectiveKey = null,
                 displayKey = displayKeyOf(investigationId),
+                tokenHash = tokenHash.value,
                 registeredAt = registeredAt.toInstant(),
             )
         is MemberRole.Detective ->
@@ -51,6 +65,7 @@ fun Member.toDocument(): JpaMember =
                 detectiveName = current.name.value,
                 detectiveKey = detectiveKeyOf(investigationId, current.name),
                 displayKey = null,
+                tokenHash = tokenHash.value,
                 registeredAt = registeredAt.toInstant(),
             )
     }
@@ -67,9 +82,11 @@ fun JpaMember.toDomain(): Member {
             },
         role =
             when (storedRole) {
+                StoredRole.LEAD -> MemberRole.Lead
                 StoredRole.DISPLAY -> MemberRole.Display
                 StoredRole.DETECTIVE -> MemberRole.Detective(detectiveNameOrFail())
             },
+        tokenHash = MemberTokenHash.createOrElse(tokenHash) { IllegalStateException("Stored member $id has an invalid token hash") },
         registeredAt = registeredAt.atOffset(ZoneOffset.UTC),
     )
 }

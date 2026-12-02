@@ -4,6 +4,7 @@ import mystery.game.backend.infrastructure.api.RegisterDisplayApi
 import mystery.game.backend.infrastructure.contract.MemberResponse
 import mystery.game.backend.infrastructure.contract.RegisterDisplayRequest
 import mystery.game.backend.investigation.members.application.registerdisplay.RegisterDisplayCommandHandler
+import mystery.game.backend.shared.rest.setPartCookie
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -15,5 +16,9 @@ class RegisterDisplayController(
     override suspend fun registerDisplay(
         investigationId: String,
         registerDisplayRequest: RegisterDisplayRequest,
-    ): MemberResponse = mapper.toResponse(handler.handle(mapper.toCommand(investigationId, registerDisplayRequest)))
+    ): MemberResponse {
+        val registration = handler.handle(mapper.toCommand(investigationId, registerDisplayRequest))
+        setPartCookie(investigationId, registration.token.value)
+        return mapper.toResponse(registration.member)
+    }
 }

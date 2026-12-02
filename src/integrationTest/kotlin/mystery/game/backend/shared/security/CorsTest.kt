@@ -18,6 +18,7 @@ class CorsTest : AbstractControllerTest() {
         preflight(ALLOWED_ORIGIN)
             .expectStatus().isOk
             .expectHeader().valueEquals("Access-Control-Allow-Origin", ALLOWED_ORIGIN)
+            .expectHeader().valueEquals("Access-Control-Allow-Credentials", "true")
             .expectHeader().value("Access-Control-Allow-Headers") { assertTrue(it.contains("Authorization", ignoreCase = true)) }
     }
 

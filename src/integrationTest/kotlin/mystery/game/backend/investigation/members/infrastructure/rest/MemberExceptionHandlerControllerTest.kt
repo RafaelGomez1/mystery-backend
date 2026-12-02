@@ -7,6 +7,7 @@ import mystery.game.backend.investigation.members.domain.exception.DetectiveName
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvalidMemberId
 import mystery.game.backend.investigation.members.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.members.domain.exception.InvestigationNotActive
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.investigation.members.domain.exception.MemberException
@@ -79,6 +80,12 @@ class MemberExceptionHandlerControllerTest : AbstractControllerTest() {
                     HttpStatus.NOT_FOUND,
                     "INVESTIGATION_NOT_FOUND",
                     "Investigation not found",
+                ),
+                Scenario(
+                    InvestigationNotActive(InvestigationIdMother.random()),
+                    HttpStatus.CONFLICT,
+                    "INVESTIGATION_NOT_ACTIVE",
+                    "Investigation is not active",
                 ),
                 Scenario(InvestigationNotJoinable("invite code"), HttpStatus.NOT_FOUND, "INVESTIGATION_NOT_JOINABLE", "Investigation cannot be joined"),
                 Scenario(

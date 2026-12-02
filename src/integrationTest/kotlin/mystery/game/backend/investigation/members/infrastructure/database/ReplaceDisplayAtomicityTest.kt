@@ -12,6 +12,7 @@ import mystery.game.backend.investigation.members.application.registerdisplay.Re
 import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.domain.MemberRepository
 import mystery.game.backend.investigation.members.domain.SearchMembersCriteria
+import mystery.game.backend.investigation.members.infrastructure.generator.SecureRandomMemberTokenGenerator
 import mystery.game.backend.investigation.members.mother.MemberMother
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.config.SharedDependencies
@@ -39,6 +40,8 @@ class ReplaceDisplayAtomicityTest(
     @Autowired private val clock: Clock,
     @Autowired private val transactions: TransactionRunner,
 ) {
+    private val tokenGenerator = SecureRandomMemberTokenGenerator()
+
     @Test
     fun `a failing save of the new display rolls back the removal of the previous one`() = runTest {
         val investigation = InvestigationMother.ongoing(displayCode = DisplayCodeMother.random())
@@ -47,7 +50,7 @@ class ReplaceDisplayAtomicityTest(
         val detective = MemberMother.detective(investigationId = investigation.id)
         members.save(previous)
         members.save(detective)
-        val failing = RegisterDisplayCommandHandler(SaveFailsMemberRepository(members), investigations, idGenerator, clock, transactions)
+        val failing = RegisterDisplayCommandHandler(SaveFailsMemberRepository(members), investigations, tokenGenerator, idGenerator, clock, transactions)
 
         assertFailsWith<IllegalStateException> { failing.handle(RegisterDisplayCommand(investigation.id.value.toString(), investigation.displayCode.value)) }
 
@@ -65,12 +68,12 @@ class ReplaceDisplayAtomicityTest(
         val detective = MemberMother.detective(investigationId = investigation.id)
         members.save(previous)
         members.save(detective)
-        val handler = RegisterDisplayCommandHandler(members, investigations, idGenerator, clock, transactions)
+        val handler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactions)
 
         val registered = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), investigation.displayCode.value))
 
         assertEquals(
-            setOf(registered, detective),
+            setOf(registered.member, detective),
             members.search(SearchMembersCriteria.ByInvestigation(investigation.id)).toSet(),
         )
     }

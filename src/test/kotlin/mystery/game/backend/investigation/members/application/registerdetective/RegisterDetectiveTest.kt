@@ -11,9 +11,11 @@ import mystery.game.backend.investigation.members.domain.exception.DetectiveName
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.investigation.members.fakes.FakeMemberRepository
+import mystery.game.backend.investigation.members.fakes.FakeMemberTokenGenerator
 import mystery.game.backend.investigation.members.fakes.FakeNameGenerator
 import mystery.game.backend.investigation.members.mother.DetectiveNameMother
 import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.investigation.members.mother.MemberTokenMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
 import mystery.game.backend.shared.mother.InvestigationIdMother
@@ -30,9 +32,10 @@ class RegisterDetectiveTest {
     private val investigations = FakeInvestigationRepository()
     private val signer = FakeInviteCodeSigner()
     private val nameGenerator = FakeNameGenerator()
+    private val tokenGenerator = FakeMemberTokenGenerator()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
-    private val handler = RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, idGenerator, clock)
+    private val handler = RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, tokenGenerator, idGenerator, clock)
 
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
     private val validUntil = now.plusMinutes(10)
@@ -45,6 +48,7 @@ class RegisterDetectiveTest {
         investigations.resetFake()
         signer.resetFake()
         nameGenerator.resetFake()
+        tokenGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
     }
@@ -56,6 +60,7 @@ class RegisterDetectiveTest {
 
     private fun declareRegistration(vararg ids: UUID) {
         idGenerator.generateIds(*ids)
+        tokenGenerator.willReturn(List(ids.size) { MemberTokenMother.random() })
         clock.willReturn(*Array(ids.size) { now })
     }
 
@@ -66,14 +71,21 @@ class RegisterDetectiveTest {
             val name = DetectiveNameMother.of("Sherlock")
             val code = signer.sign(investigation.id, validUntil)
             nameGenerator.willReturn(listOf(name))
-            declareRegistration(firstId)
+            val token = MemberTokenMother.random()
+            tokenGenerator.willReturn(token)
+            idGenerator.generateIds(firstId)
+            clock.willReturn(now)
 
-            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
+            val registration = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
+            val detective = registration.member
 
+            assertEquals(token, registration.token)
+            assertEquals(token.hash(), detective.tokenHash)
             assertEquals(investigation.id, detective.investigationId)
             assertEquals(MemberRole.Detective(name), detective.role)
             assertEquals(now, detective.registeredAt)
             members.assertContains(detective)
+            members.assertTokenHash(detective.id, token.hash())
             members.assertCount(1)
         }
 
@@ -85,7 +97,7 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(listOf(DetectiveNameMother.random()))
             declareRegistration(firstId)
 
-            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
+            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
 
             members.assertContains(detective)
         }
@@ -102,7 +114,7 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(listOf(taken, free))
             declareRegistration(firstId)
 
-            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
+            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
 
             assertEquals(MemberRole.Detective(free), detective.role)
             members.assertContains(existing)
@@ -121,7 +133,7 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(listOf(name))
             declareRegistration(firstId)
 
-            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
+            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
 
             assertEquals(MemberRole.Detective(name), detective.role)
             members.assertCount(2)
@@ -153,8 +165,8 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(listOf(name, name, DetectiveNameMother.of("Watson")))
             declareRegistration(firstId, secondId)
 
-            val first = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
-            val second = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
+            val first = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
+            val second = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
 
             assertNotEquals(first.id, second.id)
             assertNotEquals(first.role, second.role)

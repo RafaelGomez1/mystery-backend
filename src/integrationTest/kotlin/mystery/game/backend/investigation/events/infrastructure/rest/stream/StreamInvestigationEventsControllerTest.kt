@@ -18,6 +18,8 @@ import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
+import mystery.game.backend.shared.security.ParticipantAuthentication
+import mystery.game.backend.shared.security.ParticipantRole
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -30,6 +32,7 @@ import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.codec.ServerSentEvent
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockAuthentication
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.reactive.server.WebTestClient
@@ -53,7 +56,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, unlocked(1))
             stubSearch(after = 1, limit = 100)
 
-            val response = stream("$PATH?role=DISPLAY")
+            val response = stream(PATH, ParticipantRole.DISPLAY)
             val event = firstEvent(response)
 
             assertEquals("1", event.id())
@@ -76,26 +79,39 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `a display is sent events of the display and lead audience`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, revealed(1), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            val event = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+
+            assertEquals("1", event.id())
+            assertEquals("stage.solutionRevealed", event.event())
+        }
+
+    @Test
     fun `a detective is not sent events of the display and lead audience`() =
         runTest {
             stubLatest(0)
             stubSearch(after = 0, limit = 100, revealed(1), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val event = firstEvent(stream("$PATH?role=DETECTIVE"))
+            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
 
             assertEquals("2", event.id())
             assertEquals("stage.unlocked", event.event())
         }
 
     @Test
-    fun `a lead detective is sent events of the display and lead audience`() =
+    fun `a lead is sent events of the display and lead audience`() =
         runTest {
             stubLatest(0)
             stubSearch(after = 0, limit = 100, revealed(1), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val event = firstEvent(stream("$PATH?role=LEAD"))
+            val event = firstEvent(stream(PATH, ParticipantRole.LEAD))
 
             assertEquals("1", event.id())
             assertEquals("stage.solutionRevealed", event.event())
@@ -109,7 +125,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 7, limit = 100, revealed(8))
             stubSearch(after = 8, limit = 100)
 
-            val event = firstEvent(stream("$PATH?role=LEAD", lastEventIdHeader = "7"))
+            val event = firstEvent(stream(PATH, ParticipantRole.LEAD, lastEventIdHeader = "7"))
 
             assertEquals("8", event.id())
             JSONAssert.assertEquals(
@@ -137,7 +153,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 7, limit = 100, revealed(8))
             stubSearch(after = 8, limit = 100)
 
-            val event = firstEvent(stream("$PATH?role=LEAD&lastEventId=3", lastEventIdHeader = "7"))
+            val event = firstEvent(stream("$PATH?lastEventId=3", ParticipantRole.LEAD, lastEventIdHeader = "7"))
 
             assertEquals("8", event.id())
         }
@@ -153,34 +169,51 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                 Mockito.`when`(searchHandler.handle(SearchInvestigationEventsQuery(INVESTIGATION_ID, scenario.lastEventId, 1)))
                     .thenThrow(scenario.exception)
             }
-            val uri = scenario.lastEventId?.let { "$PATH?role=DISPLAY&lastEventId=$it" } ?: "$PATH?role=DISPLAY"
+            val uri = scenario.lastEventId?.let { "$PATH?lastEventId=$it" } ?: PATH
 
-            client.get().uri(uri).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+            participant(ParticipantRole.DISPLAY).get().uri(uri).accept(MediaType.TEXT_EVENT_STREAM).exchange()
                 .expectStatus().isEqualTo(scenario.status)
                 .expectBody().json(errorJson(scenario.code, scenario.error), JsonCompareMode.STRICT)
         }
 
     @Test
-    fun `a missing role is answered with 400 INVALID_REQUEST`() {
+    fun `subscribing without the seat cookie is answered with 401 UNAUTHORIZED`() {
         client.get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
-            .expectStatus().isBadRequest
-            .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
+            .expectStatus().isUnauthorized
+            .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
 
         verifyNoHandlerCalls()
     }
 
     @Test
-    fun `an unknown role is answered with 400 INVALID_REQUEST`() {
-        client.get().uri("$PATH?role=SPECTATOR").accept(MediaType.TEXT_EVENT_STREAM).exchange()
-            .expectStatus().isBadRequest
-            .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
+    fun `a seat of another investigation is answered with 500 without leaking its message`() {
+        participant(ParticipantRole.LEAD, investigationId = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92")
+            .get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+            .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+            .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
 
         verifyNoHandlerCalls()
     }
+
+    @Test
+    fun `a path spelled in uppercase reaches the same investigation as its canonical seat`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, unlocked(1))
+            stubSearch(after = 1, limit = 100)
+
+            val response =
+                participant(ParticipantRole.DISPLAY)
+                    .get().uri(PATH.replace(INVESTIGATION_ID, INVESTIGATION_ID.uppercase())).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+                    .expectStatus().isOk
+            val event = firstEvent(response)
+
+            assertEquals("1", event.id())
+        }
 
     @Test
     fun `a non numeric lastEventId is answered with 400 INVALID_REQUEST`() {
-        client.get().uri("$PATH?role=DISPLAY&lastEventId=abc").accept(MediaType.TEXT_EVENT_STREAM).exchange()
+        participant(ParticipantRole.DISPLAY).get().uri("$PATH?lastEventId=abc").accept(MediaType.TEXT_EVENT_STREAM).exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -189,7 +222,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a non numeric Last-Event-ID header is answered with 400 INVALID_REQUEST`() {
-        client.get().uri("$PATH?role=DISPLAY").accept(MediaType.TEXT_EVENT_STREAM)
+        participant(ParticipantRole.DISPLAY).get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM)
             .header("Last-Event-ID", "abc").exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
@@ -203,16 +236,22 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(INVESTIGATION_ID)))
                 .thenThrow(IllegalStateException("database down"))
 
-            client.get().uri("$PATH?role=DISPLAY").accept(MediaType.TEXT_EVENT_STREAM).exchange()
+            participant(ParticipantRole.DISPLAY).get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
 
+    private fun participant(
+        role: ParticipantRole,
+        investigationId: String = INVESTIGATION_ID,
+    ): WebTestClient = client.mutateWith(mockAuthentication(ParticipantAuthentication(MEMBER_ID, investigationId, role)))
+
     private fun stream(
         uri: String,
+        role: ParticipantRole,
         lastEventIdHeader: String? = null,
     ): WebTestClient.ResponseSpec =
-        client.get().uri(uri).accept(MediaType.TEXT_EVENT_STREAM)
+        participant(role).get().uri(uri).accept(MediaType.TEXT_EVENT_STREAM)
             .headers { headers -> lastEventIdHeader?.let { headers.set("Last-Event-ID", it) } }
             .exchange()
             .expectStatus().isOk
@@ -269,6 +308,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     )
 
     companion object {
+        private const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
 

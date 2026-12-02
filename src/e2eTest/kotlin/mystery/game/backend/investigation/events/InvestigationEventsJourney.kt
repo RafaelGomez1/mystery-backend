@@ -1,0 +1,87 @@
+package mystery.game.backend.investigation.events
+
+import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.shared.loader.FileLoaderForTest
+import org.springframework.core.ParameterizedTypeReference
+import org.springframework.http.MediaType
+import org.springframework.http.codec.ServerSentEvent
+import org.springframework.test.web.reactive.server.WebTestClient
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+
+fun startInvestigation(owner: WebTestClient): String =
+    owner.post().uri("/v1/api/investigations")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(
+            FileLoaderForTest.load(
+                "investigation/requests/create-investigation.json",
+                "caseId" to UUID.randomUUID().toString(),
+            ),
+        )
+        .exchange()
+        .expectStatus().isOk
+        .expectBody(String::class.java)
+        .returnResult()
+        .responseBody!!
+
+fun registerLead(
+    owner: WebTestClient,
+    investigationId: String,
+): String {
+    val created =
+        owner.post().uri("/v1/api/investigations/$investigationId/members/lead")
+            .exchange()
+            .expectStatus().isCreated
+            .expectBody(String::class.java)
+            .returnResult()
+    return created.responseCookies.getFirst("part-$investigationId")!!.value
+}
+
+fun recordStageUnlocked(
+    owner: WebTestClient,
+    investigationId: String,
+    stage: String,
+) = record(owner, investigationId, "events/requests/record-stage-unlocked.json", stage)
+
+fun recordStageSolutionRevealed(
+    owner: WebTestClient,
+    investigationId: String,
+    stage: String,
+) = record(owner, investigationId, "events/requests/record-stage-solution-revealed.json", stage)
+
+private fun record(
+    owner: WebTestClient,
+    investigationId: String,
+    requestFile: String,
+    stage: String,
+) {
+    owner.post().uri("/v1/api/investigations/$investigationId/events")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(FileLoaderForTest.load(requestFile, "stage" to stage))
+        .exchange()
+        .expectStatus().isNoContent
+}
+
+fun openStream(
+    client: WebTestClient,
+    investigationId: String,
+    cookieValue: String,
+    lastEventId: Long,
+    firstEventSeen: CompletableFuture<Unit>,
+    count: Long,
+): CompletableFuture<List<ServerSentEvent<String>>?> =
+    client.get().uri("/v1/api/investigations/$investigationId/events")
+        .accept(MediaType.TEXT_EVENT_STREAM)
+        .header("Last-Event-ID", lastEventId.toString())
+        .cookie("part-$investigationId", cookieValue)
+        .exchange()
+        .expectStatus().isOk
+        .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})
+        .responseBody
+        .filter { it.data() != null }
+        .doOnNext { firstEventSeen.complete(Unit) }
+        .take(count)
+        .collectList()
+        .toFuture()
+
+fun idOf(investigation: String): String = JsonPath.read(investigation, "$.id")

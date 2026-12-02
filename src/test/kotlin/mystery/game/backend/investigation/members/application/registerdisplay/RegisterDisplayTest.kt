@@ -9,6 +9,8 @@ import mystery.game.backend.investigation.members.domain.MemberRole
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.investigation.members.fakes.FakeMemberRepository
+import mystery.game.backend.investigation.members.fakes.FakeMemberTokenGenerator
+import mystery.game.backend.investigation.members.mother.MemberTokenMother
 import mystery.game.backend.investigation.members.mother.MemberMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
@@ -24,10 +26,11 @@ import kotlin.test.assertNotEquals
 class RegisterDisplayTest {
     private val members = FakeMemberRepository()
     private val investigations = FakeInvestigationRepository()
+    private val tokenGenerator = FakeMemberTokenGenerator()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
     private val transactionRunner = FakeTransactionRunner()
-    private val handler = RegisterDisplayCommandHandler(members, investigations, idGenerator, clock, transactionRunner)
+    private val handler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner)
 
     private val displayCode = DisplayCodeMother.random()
     private val firstId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
@@ -39,6 +42,7 @@ class RegisterDisplayTest {
     fun setUp() {
         members.resetFake()
         investigations.resetFake()
+        tokenGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
         transactionRunner.resetFake()
@@ -53,15 +57,21 @@ class RegisterDisplayTest {
     fun `registering a display saves a display member of the investigation that owns the code at the clock time`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
+            val token = MemberTokenMother.random()
             idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(token)
             clock.willReturn(now)
 
-            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+            val registration = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+            val display = registration.member
 
+            assertEquals(token, registration.token)
+            assertEquals(token.hash(), display.tokenHash)
             assertEquals(investigation.id, display.investigationId)
             assertEquals(MemberRole.Display, display.role)
             assertEquals(now, display.registeredAt)
             members.assertContains(display)
+            members.assertTokenHash(display.id, token.hash())
             members.assertCount(1)
             transactionRunner.assertRanTimes(1)
         }
@@ -71,9 +81,10 @@ class RegisterDisplayTest {
         runTest {
             val investigation = stored(InvestigationMother.paused(displayCode = displayCode))
             idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
-            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)).member
 
             assertEquals(investigation.id, display.investigationId)
             members.assertContains(display)
@@ -85,10 +96,11 @@ class RegisterDisplayTest {
             val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
             val command = RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)
             idGenerator.generateIds(firstId, secondId)
+            tokenGenerator.willReturn(listOf(MemberTokenMother.random(), MemberTokenMother.random()))
             clock.willReturn(now, later)
 
-            val first = handler.handle(command)
-            val second = handler.handle(command)
+            val first = handler.handle(command).member
+            val second = handler.handle(command).member
 
             assertNotEquals(first.id, second.id)
             members.assertDoesNotContain(first)
@@ -104,9 +116,10 @@ class RegisterDisplayTest {
             val detective = MemberMother.detective(investigationId = investigation.id)
             members.elements[detective.id] = detective
             idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
-            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)).member
 
             members.assertContains(detective)
             members.assertContains(display)
@@ -120,9 +133,10 @@ class RegisterDisplayTest {
             val otherDisplay = MemberMother.display()
             members.elements[otherDisplay.id] = otherDisplay
             idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
-            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)).member
 
             members.assertContains(otherDisplay)
             members.assertContains(display)
@@ -183,6 +197,7 @@ class RegisterDisplayTest {
             members.elements[existing.id] = existing
             members.shouldFailWith(IllegalStateException("database down"))
             idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
             assertFailsWith<IllegalStateException> {
@@ -202,6 +217,7 @@ class RegisterDisplayTest {
             members.elements[targetDisplay.id] = targetDisplay
             members.elements[otherDisplay.id] = otherDisplay
             idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
             assertFailsWith<InvestigationNotJoinable> {

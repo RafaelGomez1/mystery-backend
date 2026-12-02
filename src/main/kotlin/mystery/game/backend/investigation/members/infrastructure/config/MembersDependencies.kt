@@ -2,14 +2,18 @@ package mystery.game.backend.investigation.members.infrastructure.config
 
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InviteCodeSigner
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
 import mystery.game.backend.investigation.members.application.registerdetective.RegisterDetectiveCommandHandler
 import mystery.game.backend.investigation.members.application.registerdisplay.RegisterDisplayCommandHandler
+import mystery.game.backend.investigation.members.application.registerlead.RegisterLeadCommandHandler
 import mystery.game.backend.investigation.members.application.remove.RemoveMemberCommandHandler
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
 import mystery.game.backend.investigation.members.domain.MemberRepository
+import mystery.game.backend.investigation.members.domain.MemberTokenGenerator
 import mystery.game.backend.investigation.members.domain.NameGenerator
 import mystery.game.backend.investigation.members.infrastructure.database.JpaMemberRepository
 import mystery.game.backend.investigation.members.infrastructure.database.MongoMemberRepository
+import mystery.game.backend.investigation.members.infrastructure.generator.SecureRandomMemberTokenGenerator
 import mystery.game.backend.investigation.members.infrastructure.generator.SecureRandomNameGenerator
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
@@ -26,14 +30,27 @@ class MembersDependencies {
     fun nameGenerator(): NameGenerator = SecureRandomNameGenerator()
 
     @Bean
+    fun memberTokenGenerator(): MemberTokenGenerator = SecureRandomMemberTokenGenerator()
+
+    @Bean
+    fun registerLeadCommandHandler(
+        members: MemberRepository,
+        investigations: InvestigationRepository,
+        tokenGenerator: MemberTokenGenerator,
+        idGenerator: IdGenerator,
+        clock: Clock,
+    ): RegisterLeadCommandHandler = RegisterLeadCommandHandler(members, investigations, tokenGenerator, idGenerator, clock)
+
+    @Bean
     fun registerDisplayCommandHandler(
         members: MemberRepository,
         investigations: InvestigationRepository,
+        tokenGenerator: MemberTokenGenerator,
         idGenerator: IdGenerator,
         clock: Clock,
         transactionRunner: TransactionRunner,
     ): RegisterDisplayCommandHandler =
-        RegisterDisplayCommandHandler(members, investigations, idGenerator, clock, transactionRunner)
+        RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner)
 
     @Bean
     fun registerDetectiveCommandHandler(
@@ -41,10 +58,11 @@ class MembersDependencies {
         investigations: InvestigationRepository,
         signer: InviteCodeSigner,
         nameGenerator: NameGenerator,
+        tokenGenerator: MemberTokenGenerator,
         idGenerator: IdGenerator,
         clock: Clock,
     ): RegisterDetectiveCommandHandler =
-        RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, idGenerator, clock)
+        RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, tokenGenerator, idGenerator, clock)
 
     @Bean
     fun searchMembersQueryHandler(
@@ -57,4 +75,10 @@ class MembersDependencies {
         members: MemberRepository,
         investigations: InvestigationRepository,
     ): RemoveMemberCommandHandler = RemoveMemberCommandHandler(members, investigations)
+
+    @Bean
+    fun authenticateMemberQueryHandler(
+        members: MemberRepository,
+        investigations: InvestigationRepository,
+    ): AuthenticateMemberQueryHandler = AuthenticateMemberQueryHandler(members, investigations)
 }

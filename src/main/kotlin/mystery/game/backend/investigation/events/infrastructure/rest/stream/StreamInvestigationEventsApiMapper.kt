@@ -1,19 +1,19 @@
 package mystery.game.backend.investigation.events.infrastructure.rest.stream
 
-import mystery.game.backend.infrastructure.contract.InvestigationEventStreamRole
 import mystery.game.backend.infrastructure.contract.StreamedInvestigationEvent
 import mystery.game.backend.investigation.events.domain.ParticipantRole
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventResponseMapper
+import mystery.game.backend.shared.security.ParticipantRole as SeatRole
 import org.springframework.http.codec.ServerSentEvent
 
 class StreamInvestigationEventsApiMapper {
     private val responses = InvestigationEventResponseMapper()
 
-    fun toRole(role: InvestigationEventStreamRole): ParticipantRole =
+    fun toRole(role: SeatRole): ParticipantRole =
         when (role) {
-            InvestigationEventStreamRole.DISPLAY -> ParticipantRole.DISPLAY
-            InvestigationEventStreamRole.LEAD -> ParticipantRole.LEAD
-            InvestigationEventStreamRole.DETECTIVE -> ParticipantRole.DETECTIVE
+            SeatRole.DISPLAY -> ParticipantRole.DISPLAY
+            SeatRole.LEAD -> ParticipantRole.LEAD
+            SeatRole.DETECTIVE -> ParticipantRole.DETECTIVE
         }
 
     fun toSse(feedEvent: FeedEvent): StreamedInvestigationEventSse {

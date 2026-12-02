@@ -15,6 +15,9 @@ tags:
   - name: IssueInviteCode
     x-displayName: Issue an invite code
     description: Issue the short-lived code a detective uses to join.
+  - name: RegisterLead
+    x-displayName: Register the lead
+    description: Register the lead seat of an investigation for the owner's browser.
   - name: RegisterDisplay
     x-displayName: Register the display
     description: Register the display screen with the display code.
@@ -33,9 +36,6 @@ tags:
   - name: StreamInvestigationEvents
     x-displayName: Stream events
     description: Subscribe to the events of an investigation (Server-Sent Events).
-  - name: SearchInvestigationEvents
-    x-displayName: List past events
-    description: List the events of an investigation after a sequence number.
 x-tagGroups:
   - name: Users
     tags:
@@ -46,6 +46,7 @@ x-tagGroups:
       - IssueInviteCode
   - name: Members
     tags:
+      - RegisterLead
       - RegisterDisplay
       - RegisterDetective
       - SearchMembers
@@ -54,7 +55,6 @@ x-tagGroups:
     tags:
       - RecordInvestigationEvent
       - StreamInvestigationEvents
-      - SearchInvestigationEvents
 paths:
   /v1/api/users:
     post:
@@ -217,27 +217,26 @@ paths:
       operationId: streamInvestigationEvents
       summary: Subscribe to the events of an investigation (Server-Sent Events).
       description: >
-        Keeps the connection open and sends, in sequence order, the events the given role may see. Without a last
+        Keeps the connection open and sends, in sequence order, the events the caller's role may see. The caller is
+        identified only by the per-investigation seat cookie `part-{investigationId}` (the name carries the id of the
+        investigation in the path; OpenAPI cannot template a cookie name), set when the seat was registered; the role
+        (lead, display or detective) is the one of that seat and is never taken from the request. The `Authorization`
+        header is ignored. Without a last
         event id the stream starts after the latest event and sends no backlog; with one (`Last-Event-ID` header,
         or `lastEventId` query parameter, the header winning) it first replays the events after it, flagged
         `replayed`, then continues live. Each SSE event has `id` = sequence, `event` = type and `data` = the JSON
         of `StreamedInvestigationEvent`. A `: heartbeat` comment is sent every 20 seconds.
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
-        gets no body. An unknown investigation is not an error: the stream stays open and sends only heartbeats. A
+        gets no body. A seat exists only for a real investigation, so an unknown investigation is answered `401`. A
         client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
-        Temporary: the role is a query parameter while seats are not wired, and any signed-in user may read any
-        investigation's events (no ownership check yet). Only the `local` and `test` profiles can open this
-        operation without a token.
+        The seat is checked only when the stream opens: a removed member or an ended investigation keeps an open
+        stream until it disconnects and is refused on reconnect (revoking open streams is a known follow-up). The
+        cookie is sent only if the frontend and the API share the same registrable domain (`SameSite=Lax`) and the
+        frontend asks for it: `credentials: 'include'` with `fetch`, `withCredentials: true` with `EventSource`.
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
-        - name: role
-          in: query
-          required: true
-          description: Role whose view of the events is streamed. Temporary until the role comes from the seat.
-          schema:
-            $ref: '#/components/schemas/InvestigationEventStreamRole'
         - name: lastEventId
           in: query
           required: false
@@ -262,77 +261,17 @@ paths:
                 items:
                   $ref: '#/components/schemas/StreamedInvestigationEventSse'
         '401':
-          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          description: >
+            The seat cookie for this investigation is missing, unknown, belongs to another investigation or the
+            investigation is no longer active (`UNAUTHORIZED`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: >
-            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the role or a last event id is not valid for
-            its type; `INVALID_INVESTIGATION_ID` or `INVALID_SEQUENCE_NUMBER`
-            (`InvestigationEventErrorResponse`) when a value is rejected by the domain.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ErrorResponse'
-                  - $ref: '#/components/schemas/InvestigationEventErrorResponse'
-        '500':
-          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /v1/api/investigations/{investigationId}/events/history:
-    get:
-      tags:
-        - SearchInvestigationEvents
-      operationId: searchInvestigationEvents
-      summary: List the events of an investigation after a sequence number.
-      description: >
-        Returns the events with a sequence greater than `afterSequence`, ordered by sequence ascending, at most
-        `limit` of them. The domain validates both parameters. Temporary: any signed-in user may read any
-        investigation's events (no ownership check yet). Only the `local` and `test` profiles can open this
-        operation without a token.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/InvestigationIdPath'
-        - name: afterSequence
-          in: query
-          required: false
-          description: Last sequence already seen; defaults to `0`, which starts from the first event.
-          schema:
-            type: integer
-            format: int64
-        - name: limit
-          in: query
-          required: false
-          description: Maximum number of events to return.
-          schema:
-            type: integer
-            format: int32
-            default: 50
-      responses:
-        '200':
-          description: The events after the given sequence, possibly none.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/InvestigationEventResponse'
-        '401':
-          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '400':
-          description: >
-            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when a query parameter is not a number;
-            `INVALID_INVESTIGATION_ID`, `INVALID_SEQUENCE_NUMBER` or `INVALID_PAGE_SIZE`
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when a last event id is not valid for its
+            type; `INVALID_INVESTIGATION_ID` or `INVALID_SEQUENCE_NUMBER`
             (`InvestigationEventErrorResponse`) when a value is rejected by the domain.
           content:
             application/json:
@@ -401,6 +340,79 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/members/lead:
+    post:
+      tags:
+        - RegisterLead
+      operationId: registerLead
+      summary: Register the lead seat of an investigation for the browser of its owner.
+      description: >
+        Only the user who owns the investigation can take the lead seat, and only while the investigation is ongoing or
+        paused. The first call creates the seat and answers `201` with a `Set-Cookie` that carries the seat's credential.
+        A later call from the same browser, which sends that cookie back, answers `200` with the same seat and sets no
+        cookie. The cookie is per investigation: it is named `part-{investigationId}` and the browser sends it back
+        only for that investigation's paths. A cookie that is unknown, belongs to another role or is the cookie of
+        another investigation (a different name) is ignored and a new seat is created. A browser holds one cookie per
+        investigation: registering a second seat of the same investigation in the same browser replaces the first. The
+        cookie is sent back only if the frontend and the API share the same registrable domain (`SameSite=Lax`) and the
+        frontend uses `credentials: 'include'` (`EventSource`: `withCredentials: true`). The credential is never part of
+        a response body.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '201':
+          description: The new lead seat. Sets the `part-{investigationId}` cookie that identifies this browser as the lead.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/PartSetCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberResponse'
+        '200':
+          description: The lead seat this browser already holds. No cookie is set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the request is malformed;
+            `INVALID_INVESTIGATION_ID` or `INVALID_USER_ID` (`MemberErrorResponse`) when an id is not a UUID.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/MemberErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`). One
+            answer covers both cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '409':
+          description: The investigation is not ongoing or paused (`INVESTIGATION_NOT_ACTIVE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/api/investigations/{investigationId}/members/display:
     post:
       tags:
@@ -422,7 +434,10 @@ paths:
               $ref: '#/components/schemas/RegisterDisplayRequest'
       responses:
         '201':
-          description: The registered display.
+          description: The registered display. Sets the `part-{investigationId}` cookie that identifies this browser as the display.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/PartSetCookie'
           content:
             application/json:
               schema:
@@ -472,7 +487,12 @@ paths:
               $ref: '#/components/schemas/RegisterDetectiveRequest'
       responses:
         '201':
-          description: The registered detective, with the name assigned to it.
+          description: >
+            The registered detective, with the name assigned to it. Sets the `part-{investigationId}` cookie that
+            identifies this browser as that detective.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/PartSetCookie'
           content:
             application/json:
               schema:
@@ -603,7 +623,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  headers:
+    PartSetCookie:
+      description: >
+        The per-investigation cookie `part-{investigationId}` (the name carries the investigation's id) that identifies
+        this browser as the registered member: `HttpOnly`, `Secure`, `SameSite=Lax`,
+        `Path=/v1/api/investigations/{investigationId}`, `Max-Age=86400`. Its value is opaque and secret; the browser
+        sends it back automatically. There is one cookie per investigation per browser: registering another seat of the
+        same investigation in the same browser replaces it. It requires the frontend and the API to be on the same
+        registrable domain (`SameSite=Lax`) and the frontend to use `credentials: 'include'` (`EventSource`:
+        `withCredentials: true`).
+      schema:
+        type: string
   securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: part-{investigationId}
+      description: >
+        Credential of the seat registered for the investigation in the path, held in the HttpOnly cookie
+        `part-<investigationId>` (the id is the one in the path; OpenAPI cannot template a cookie name). It is set by
+        the register operations and sent back by the browser on that investigation's paths.
     bearerAuth:
       type: http
       scheme: bearer
@@ -852,12 +892,6 @@ components:
         progressVersion:
           type: integer
           format: int64
-    InvestigationEventStreamRole:
-      type: string
-      enum:
-        - DISPLAY
-        - LEAD
-        - DETECTIVE
     StreamedInvestigationEventSse:
       type: object
       description: >
@@ -940,6 +974,7 @@ components:
         - INVALID_MEMBER_ID
         - INVALID_USER_ID
         - INVESTIGATION_NOT_FOUND
+        - INVESTIGATION_NOT_ACTIVE
         - INVESTIGATION_NOT_JOINABLE
         - MEMBER_NOT_FOUND
         - DETECTIVE_NAME_GENERATION_EXHAUSTED
@@ -961,6 +996,7 @@ components:
     MemberRole:
       type: string
       enum:
+        - LEAD
         - DISPLAY
         - DETECTIVE
     RegisterDisplayRequest:
@@ -998,7 +1034,7 @@ components:
         name:
           type: string
           nullable: true
-          description: Name assigned to a `DETECTIVE`; null for the `DISPLAY`.
+          description: Name assigned to a `DETECTIVE`; null for the `DISPLAY` and the `LEAD`.
         registeredAt:
           type: string
           format: date-time

@@ -14,6 +14,9 @@ class InvalidUserId(userId: String) : MemberException("Invalid user id: $userId"
 class InvestigationNotFound(investigationId: InvestigationId) :
     MemberException("Investigation ${investigationId.value} not found for the caller")
 
+class InvestigationNotActive(investigationId: InvestigationId) :
+    MemberException("Investigation ${investigationId.value} is not active")
+
 class InvestigationNotJoinable(via: String) : MemberException("Investigation is not joinable through the given $via")
 
 class MemberNotFound(investigationId: InvestigationId, memberId: MemberId) :

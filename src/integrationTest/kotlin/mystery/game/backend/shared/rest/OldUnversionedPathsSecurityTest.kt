@@ -5,7 +5,6 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
 import mystery.game.backend.investigation.events.infrastructure.rest.record.RecordInvestigationEventController
-import mystery.game.backend.investigation.events.infrastructure.rest.search.SearchInvestigationEventsController
 import mystery.game.backend.investigation.events.infrastructure.rest.stream.StreamInvestigationEventsController
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
@@ -35,7 +34,6 @@ import kotlin.test.assertNotEquals
         CreateInvestigationController::class,
         IssueInviteCodeController::class,
         RecordInvestigationEventController::class,
-        SearchInvestigationEventsController::class,
         StreamInvestigationEventsController::class,
         RegisterDisplayController::class,
         RegisterDetectiveController::class,
@@ -73,14 +71,14 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
     private lateinit var removeMemberHandler: RemoveMemberCommandHandler
 
     @Test
-    fun `every old unversioned path is unauthorized without a token with the open events property on`() {
+    fun `every old unversioned path is unauthorized without a token`() {
         OLD_ROUTES.forEach { (method, path) ->
             request(method, path).expectStatus().isUnauthorized
         }
     }
 
     @Test
-    fun `the versioned event history and the member registrations are open without a token`() {
+    fun `the member registrations are open without a token`() {
         OPEN_ROUTES.forEach { (method, path) ->
             val status = request(method, "/v1$path").returnResult(String::class.java).status
             assertNotEquals(HttpStatus.UNAUTHORIZED, status, "$method /v1$path must not require a token")
@@ -88,7 +86,7 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `the other versioned paths require a token with the open events property on`() {
+    fun `the other versioned paths require a token`() {
         TOKEN_ROUTES.forEach { (method, path) ->
             request(method, "/v1$path").expectStatus().isUnauthorized
         }
@@ -109,7 +107,6 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
 
         val OPEN_ROUTES =
             listOf(
-                HttpMethod.GET to "$ID/events/history",
                 HttpMethod.POST to "$ID/members/display",
                 HttpMethod.POST to "$ID/members/detective",
             )
@@ -120,6 +117,7 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
                 HttpMethod.POST to "$ID/events",
                 HttpMethod.POST to "$ID/invite-code",
                 HttpMethod.GET to "$ID/members",
+                HttpMethod.POST to "$ID/members/lead",
                 HttpMethod.DELETE to "$ID/members/$MEMBER_ID",
             )
 
@@ -128,7 +126,6 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
                 HttpMethod.POST to INVESTIGATIONS,
                 HttpMethod.POST to "$ID/events",
                 HttpMethod.GET to "$ID/events",
-                HttpMethod.GET to "$ID/events/history",
                 HttpMethod.POST to "$ID/invite-code",
                 HttpMethod.GET to "$ID/members",
                 HttpMethod.DELETE to "$ID/members/$MEMBER_ID",

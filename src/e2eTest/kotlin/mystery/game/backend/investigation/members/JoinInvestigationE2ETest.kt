@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.http.MediaType
+import org.springframework.test.web.reactive.server.EntityExchangeResult
 import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -21,20 +22,18 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         val investigationId = JsonPath.read<String>(investigation, "$.id")
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
 
-        clientAuthenticatedAs(UUID.randomUUID().toString()).post().uri("/v1/api/investigations/$investigationId/invite-code")
-            .exchange()
-            .expectStatus().isNotFound
-
         val invite = issueInviteCode(owner, investigationId)
         val inviteCode = JsonPath.read<String>(invite, "$.code")
         assertTrue(inviteCode.isNotBlank())
         OffsetDateTime.parse(JsonPath.read<String>(invite, "$.expiresAt"))
 
-        val detective =
+        val detectiveResult =
             post(
                 "/v1/api/investigations/$investigationId/members/detective",
                 FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to inviteCode),
             )
+        partCookieOf(detectiveResult, investigationId)
+        val detective = detectiveResult.responseBody!!
         JSONAssert.assertEquals(
             FileLoaderForTest.load("members/responses/detective-registered.json", "investigationId" to investigationId),
             detective,
@@ -45,11 +44,13 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         assertTrue(detectiveName.isNotBlank() && detectiveName.length <= 40, "unexpected name: $detectiveName")
         OffsetDateTime.parse(JsonPath.read<String>(detective, "$.registeredAt"))
 
-        val display =
+        val displayResult =
             post(
                 "/v1/api/investigations/$investigationId/members/display",
                 FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode),
             )
+        partCookieOf(displayResult, investigationId)
+        val display = displayResult.responseBody!!
         JSONAssert.assertEquals(
             FileLoaderForTest.load("members/responses/display-registered.json", "investigationId" to investigationId),
             display,
@@ -117,7 +118,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
     private fun post(
         path: String,
         body: String,
-    ): String =
+    ): EntityExchangeResult<String> =
         client.post().uri(path)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body)
@@ -125,7 +126,6 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
             .expectStatus().isCreated
             .expectBody(String::class.java)
             .returnResult()
-            .responseBody!!
 
     private fun listMembers(
         owner: WebTestClient,

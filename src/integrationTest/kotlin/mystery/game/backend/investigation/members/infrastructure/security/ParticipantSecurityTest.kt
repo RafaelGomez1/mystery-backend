@@ -1,0 +1,236 @@
+package mystery.game.backend.investigation.members.infrastructure.security
+
+import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQuery
+import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQuery
+import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
+import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
+import mystery.game.backend.investigation.events.infrastructure.rest.stream.StreamInvestigationEventsController
+import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
+import mystery.game.backend.investigation.events.mother.ProgressVersionMother
+import mystery.game.backend.investigation.events.mother.SequenceNumberMother
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQuery
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
+import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
+import mystery.game.backend.investigation.members.domain.Member
+import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
+import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
+import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.shared.mother.InvestigationIdMother
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.rest.AbstractControllerTest
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
+import org.springframework.context.annotation.Import
+import org.springframework.core.ParameterizedTypeReference
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.codec.ServerSentEvent
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.json.JsonCompareMode
+import org.springframework.test.web.reactive.server.WebTestClient
+import java.time.Duration
+import java.time.OffsetDateTime
+import kotlin.test.assertEquals
+
+@WebFluxTest(controllers = [StreamInvestigationEventsController::class, SearchMembersController::class])
+@Import(MembersSecurityConfiguration::class, InvestigationEventExceptionHandler::class, MemberExceptionHandler::class)
+class ParticipantSecurityTest : AbstractControllerTest() {
+    @MockitoBean
+    private lateinit var authenticateHandler: AuthenticateMemberQueryHandler
+
+    @MockitoBean
+    private lateinit var searchEventsHandler: SearchInvestigationEventsQueryHandler
+
+    @MockitoBean
+    private lateinit var latestHandler: FindLatestSequenceQueryHandler
+
+    @MockitoBean
+    private lateinit var searchMembersHandler: SearchMembersQueryHandler
+
+    @Test
+    fun `a valid seat cookie of the investigation reaches the stream as the lead and sees every audience`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+            stubEvents()
+
+            val event = firstEvent(stream(cookie = COOKIE_NAME to TOKEN))
+
+            assertEquals("1", event.id())
+        }
+
+    @Test
+    fun `the role of the seat, never the request, decides which events a detective sees`() =
+        runTest {
+            stubAuthentication(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+            stubEvents()
+
+            val event = firstEvent(stream(cookie = COOKIE_NAME to TOKEN))
+
+            assertEquals("2", event.id())
+        }
+
+    @Test
+    fun `a request without the seat cookie is unauthorized`() {
+        stream(cookie = null).expectStatus().isUnauthorized.expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchEventsHandler, latestHandler)
+    }
+
+    @Test
+    fun `the seat cookie of another investigation is not used`() {
+        stream(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchEventsHandler, latestHandler)
+    }
+
+    @Test
+    fun `the cookie without the investigation in its name is not used`() {
+        stream(cookie = "part" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchEventsHandler, latestHandler)
+    }
+
+    @Test
+    fun `a token of a seat of another investigation is unauthorized`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(OTHER_INVESTIGATION_ID)))
+
+            stream(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(searchEventsHandler, latestHandler)
+        }
+
+    @Test
+    fun `an unknown token is unauthorized`() =
+        runTest {
+            Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenReturn(null)
+
+            stream(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(searchEventsHandler, latestHandler)
+        }
+
+    @Test
+    fun `a failure while checking the seat is answered with 500 and the shared error body`() =
+        runTest {
+            Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenThrow(IllegalStateException("database down"))
+
+            stream(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+                .expectBody().json(
+                    """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}""",
+                    JsonCompareMode.STRICT,
+                )
+
+            Mockito.verifyNoInteractions(searchEventsHandler, latestHandler)
+        }
+
+    @Test
+    fun `an uppercase investigation id in the path finds the seat by its canonical cookie name`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+            stubEvents(INVESTIGATION_ID)
+
+            val response =
+                client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/events").accept(MediaType.TEXT_EVENT_STREAM)
+                    .cookie("part-$INVESTIGATION_ID", TOKEN)
+                    .exchange()
+
+            assertEquals("1", firstEvent(response).id())
+        }
+
+    @Test
+    fun `a head request without the seat cookie is unauthorized`() {
+        client.head().uri(EVENTS_PATH).exchange()
+            .expectStatus().isUnauthorized
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchEventsHandler, latestHandler)
+    }
+
+    @Test
+    fun `a bearer token alone does not open the stream`() {
+        client.get().uri(EVENTS_PATH).accept(MediaType.TEXT_EVENT_STREAM)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchEventsHandler, latestHandler)
+    }
+
+    @Test
+    fun `the seat cookie alone does not open the other paths of the investigation`() {
+        client.get().uri("/v1/api/investigations/$INVESTIGATION_ID/members")
+            .cookie(COOKIE_NAME, TOKEN)
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchMembersHandler)
+    }
+
+    private suspend fun stubAuthentication(member: Member) {
+        Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenReturn(member)
+    }
+
+    private suspend fun stubEvents(requestedId: String = INVESTIGATION_ID) {
+        Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(requestedId))).thenReturn(LastSeenSequenceMother.of(0))
+        Mockito.`when`(searchEventsHandler.handle(SearchInvestigationEventsQuery(requestedId, 0, 100)))
+            .thenReturn(listOf(revealed(1), unlocked(2)))
+        Mockito.`when`(searchEventsHandler.handle(SearchInvestigationEventsQuery(requestedId, 2, 100))).thenReturn(emptyList())
+    }
+
+    private fun stream(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
+        client.get().uri(EVENTS_PATH).accept(MediaType.TEXT_EVENT_STREAM)
+            .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
+            .exchange()
+
+    private fun firstEvent(response: WebTestClient.ResponseSpec): ServerSentEvent<String> =
+        response.expectStatus().isOk
+            .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})
+            .responseBody
+            .filter { it.data() != null }
+            .next()
+            .block(Duration.ofSeconds(10))!!
+
+    private fun unlocked(sequence: Long) =
+        InvestigationEventMother.of(
+            payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("2"), ProgressVersionMother.of(3)),
+            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            sequence = SequenceNumberMother.of(sequence),
+            createdAt = OffsetDateTime.parse("2026-11-29T09:00:00Z"),
+        )
+
+    private fun revealed(sequence: Long) =
+        InvestigationEventMother.of(
+            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), ProgressVersionMother.of(5)),
+            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            sequence = SequenceNumberMother.of(sequence),
+            createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),
+        )
+
+    private companion object {
+        const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
+        const val OTHER_INVESTIGATION_ID = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92"
+        const val EVENTS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
+        const val COOKIE_NAME = "part-$INVESTIGATION_ID"
+        const val TOKEN = "seat-token-value"
+        const val UNAUTHORIZED_JSON = """{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}"""
+    }
+}

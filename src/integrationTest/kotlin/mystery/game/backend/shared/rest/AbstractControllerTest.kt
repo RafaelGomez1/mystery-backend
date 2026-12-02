@@ -1,6 +1,7 @@
 package mystery.game.backend.shared.rest
 
 import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.config.WebExchangeDependencies
 import mystery.game.backend.shared.security.SecurityConfiguration
 import org.junit.jupiter.api.BeforeEach
 import org.mockito.Mockito
@@ -9,8 +10,10 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.OffsetDateTime
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
-@Import(SecurityConfiguration::class, GlobalExceptionHandler::class)
+@Import(SecurityConfiguration::class, GlobalExceptionHandler::class, WebExchangeDependencies::class)
 abstract class AbstractControllerTest {
     @Autowired
     protected lateinit var client: WebTestClient
@@ -21,6 +24,27 @@ abstract class AbstractControllerTest {
     @BeforeEach
     fun stubClock() {
         Mockito.`when`(clock.now()).thenReturn(NOW)
+    }
+
+    protected fun assertPartCookie(
+        setCookieHeaders: List<String>?,
+        investigationId: String,
+        token: String,
+    ) {
+        val header = assertNotNull(setCookieHeaders, "no Set-Cookie header").single()
+        val attributes = header.split("; ").filterNot { it.startsWith("Expires=") }.toSet()
+
+        assertEquals(
+            setOf(
+                "part-$investigationId=$token",
+                "Path=/v1/api/investigations/$investigationId",
+                "Max-Age=86400",
+                "Secure",
+                "HttpOnly",
+                "SameSite=Lax",
+            ),
+            attributes,
+        )
     }
 
     companion object {

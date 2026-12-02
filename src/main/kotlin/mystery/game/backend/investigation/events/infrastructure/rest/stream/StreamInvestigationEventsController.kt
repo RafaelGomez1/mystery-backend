@@ -6,9 +6,10 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import mystery.game.backend.infrastructure.api.StreamInvestigationEventsApi
-import mystery.game.backend.infrastructure.contract.InvestigationEventStreamRole
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
+import mystery.game.backend.shared.rest.canonicalUuid
+import mystery.game.backend.shared.security.authenticatedParticipant
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -22,13 +23,16 @@ class StreamInvestigationEventsController(
 
     override fun streamInvestigationEvents(
         investigationId: String,
-        role: InvestigationEventStreamRole,
         lastEventId: Long?,
         lastEventID: Long?,
     ): Flow<StreamedInvestigationEventSse> =
         flow {
-            val events = feed.subscribe(investigationId, mapper.toRole(role), lastEventID ?: lastEventId)
-                .map(mapper::toSse)
+            val participant = authenticatedParticipant()
+            check(participant.investigationId == canonicalUuid(investigationId)) {
+                "The authenticated seat belongs to another investigation than the requested one"
+            }
+            val role = mapper.toRole(participant.role)
+            val events = feed.subscribe(participant.investigationId, role, lastEventID ?: lastEventId).map(mapper::toSse)
             emitAll(heartbeat.around(events))
         }
 

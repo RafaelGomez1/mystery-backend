@@ -4,8 +4,9 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import mystery.game.backend.shared.clock.Clock
-import org.springframework.core.env.Environment
-import org.springframework.core.env.Profiles
+import mystery.game.backend.shared.rest.API_PREFIX
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity
 import org.springframework.security.config.web.server.ServerHttpSecurity
@@ -19,11 +20,7 @@ import tools.jackson.databind.json.JsonMapper
 
 @Configuration
 @EnableWebFluxSecurity
-class SecurityConfiguration(
-    @Value("\${mystery.security.open-investigation-events:false}")
-    private val openInvestigationEvents: Boolean,
-    private val environment: Environment,
-) {
+class SecurityConfiguration {
 
     @Bean
     fun accessTokenDecoder(
@@ -44,11 +41,13 @@ class SecurityConfiguration(
     fun corsConfigurationSource(
         @Value("\${mystery.cors.allowed-origins:}") origins: List<String>,
     ): CorsConfigurationSource {
+        check("*" !in origins) { "mystery.cors.allowed-origins cannot contain * because credentials are allowed" }
         val source = UrlBasedCorsConfigurationSource()
         if (origins.isNotEmpty()) {
             val configuration =
                 CorsConfiguration().apply {
                     allowedOrigins = origins
+                    allowCredentials = true
                     allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
                     allowedHeaders = listOf("Authorization", "Content-Type", "Last-Event-ID")
                     maxAge = PREFLIGHT_MAX_AGE_SECONDS
@@ -59,6 +58,7 @@ class SecurityConfiguration(
     }
 
     @Bean
+    @Order(Ordered.LOWEST_PRECEDENCE)
     fun securityWebFilterChain(
         http: ServerHttpSecurity,
         decoder: ReactiveJwtDecoder,
@@ -68,18 +68,12 @@ class SecurityConfiguration(
         jsonMapper: JsonMapper,
     ): SecurityWebFilterChain {
         val unauthorized = UnauthorizedEntryPoint(clock, jsonMapper)
-        check(!openInvestigationEvents || environment.acceptsProfiles(Profiles.of("local", "test"))) {
-            "mystery.security.open-investigation-events can only be enabled with the local or test profile"
-        }
         return http
             .csrf { it.disable() }
             .cors { it.configurationSource(corsConfigurationSource) }
             .exceptionHandling { it.authenticationEntryPoint(unauthorized) }
             .authorizeExchange { exchanges ->
                 exchanges.pathMatchers(*PUBLIC_PATHS).permitAll()
-                if (openInvestigationEvents) {
-                    exchanges.pathMatchers(HttpMethod.GET, EVENTS_PATH, EVENTS_HISTORY_PATH).permitAll()
-                }
                 exchanges.pathMatchers(HttpMethod.POST, *PUBLIC_MEMBER_PATHS).permitAll()
                 exchanges.anyExchange().authenticated()
             }
@@ -94,11 +88,8 @@ class SecurityConfiguration(
     }
 
     private companion object {
-        const val API_PREFIX = "/v1/api"
         const val PREFLIGHT_MAX_AGE_SECONDS = 3600L
         const val INVESTIGATIONS_PATH = "$API_PREFIX/investigations"
-        const val EVENTS_PATH = "$INVESTIGATIONS_PATH/*/events"
-        const val EVENTS_HISTORY_PATH = "$EVENTS_PATH/history"
         const val MEMBERS_PATH = "$INVESTIGATIONS_PATH/*/members"
         val PUBLIC_MEMBER_PATHS = arrayOf("$MEMBERS_PATH/display", "$MEMBERS_PATH/detective")
         val PUBLIC_PATHS = arrayOf("/scalar", "/scalar/**", "/openapi.yaml")

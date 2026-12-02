@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.domain.MemberId
 import mystery.game.backend.investigation.members.domain.MemberRepository
 import mystery.game.backend.investigation.members.domain.MemberRole
+import mystery.game.backend.investigation.members.domain.MemberTokenHash
 import mystery.game.backend.investigation.members.domain.SearchMembersCriteria
 import mystery.game.backend.shared.fakes.FakeRepository
 
@@ -19,6 +20,11 @@ class FakeMemberRepository :
 
     fun assertCount(expected: Int) = elements.size shouldBe expected
 
+    fun assertTokenHash(
+        id: MemberId,
+        expected: MemberTokenHash,
+    ) = elements[id]?.tokenHash shouldBe expected
+
     override suspend fun save(member: Member) {
         willFailWith { elements.saveOrUpdate(member, member.id) }
     }
@@ -26,6 +32,7 @@ class FakeMemberRepository :
     override suspend fun find(criteria: FindMemberCriteria): Member? =
         willFailWith {
             when (criteria) {
+                is FindMemberCriteria.ByTokenHash -> elements.values.firstOrNull { it.tokenHash == criteria.tokenHash }
                 is FindMemberCriteria.ByInvestigationAndId ->
                     elements[criteria.id]?.takeIf { it.investigationId == criteria.investigationId }
             }
