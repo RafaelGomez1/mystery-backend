@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
@@ -24,6 +25,15 @@ value class CaseOutline private constructor(val stages: List<StageOutline>) {
     ) {
         val outline = stage(stage) ?: throw StageNotFound(caseId, stage)
         if (hint !in outline.hints) throw HintNotFound(stage, hint)
+    }
+
+    fun requireStageAfter(
+        caseId: CaseId,
+        stage: StageId,
+    ): StageId {
+        val index = stages.indexOfFirst { it.id == stage }
+        if (index < 0) throw StageNotFound(caseId, stage)
+        return stages.getOrNull(index + 1)?.id ?: throw NoNextStage(stage)
     }
 
     companion object {

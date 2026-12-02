@@ -104,8 +104,8 @@ saying anything is done. A person reviews and merges.
   Spring Boot 4 name: `spring.mongodb.uri` (`spring.data.mongodb.uri` is no longer valid). Run `MysteryApplication`, not `TestMysteryApplication`:
   its Testcontainers connection overrides the connection string and the app would silently use Docker. Use a dedicated development cluster or
   database user: the database name is the only guard. `local.env` is gitignored and tools must not read or write it.
-- Manual API requests live in `src/test/resources/requests` (IntelliJ HTTP client: `.http` files plus the shared `http-client.env.json`, environment
-  `local`). They are not packaged. Put tokens or other secrets only in `http-client.private.env.json` (gitignored), never in the shared file.
+- Manual API requests live in `src/main/resources/requests` (IntelliJ HTTP client: `.http` files plus the shared `http-client.env.json`, environment
+  `local`). They ship in the jar, so put tokens or other secrets only in `http-client.private.env.json` (gitignored), never in the shared file.
 - Aggregates are immutable: state only as primary-constructor `val`s, every behavior returns a copy, no `var`/`private set`
   and no properties declared in the class body unless the user explicitly accepts them (`.claude/rules/architecture.md`).
 - No code that only tests call: every public function of an aggregate, value object, port or use case must have a production

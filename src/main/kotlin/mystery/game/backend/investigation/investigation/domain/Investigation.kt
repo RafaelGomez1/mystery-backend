@@ -9,6 +9,7 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
+import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.id.UserId
@@ -59,6 +60,32 @@ data class Investigation private constructor(
         } else {
             copy(progress = progress.copy(hintsUsed = progress.hintsUsed.next(), revealedHints = progress.revealedHints + revealed))
         }
+    }
+
+    fun revealSolution(
+        stage: StageId,
+        at: OffsetDateTime,
+    ): Investigation {
+        requireOngoing()
+        checkNotBeforeCurrentStatus(at.utc())
+        return if (stage != progress.currentStage || stage in progress.revealedSolutions) {
+            this
+        } else {
+            copy(progress = progress.copy(revealedSolutions = progress.revealedSolutions + stage))
+        }
+    }
+
+    fun unlockStage(
+        stage: StageId,
+        outline: CaseOutline,
+        at: OffsetDateTime,
+    ): Investigation {
+        requireOngoing()
+        checkNotBeforeCurrentStatus(at.utc())
+        if (stage != progress.currentStage) return this
+        val next = outline.requireStageAfter(caseId, progress.currentStage)
+        if (progress.currentStage !in progress.revealedSolutions) throw SolutionNotRevealed(id, progress.currentStage)
+        return copy(progress = progress.copy(currentStage = next))
     }
 
     fun inviteExpiresAt(at: OffsetDateTime): OffsetDateTime =

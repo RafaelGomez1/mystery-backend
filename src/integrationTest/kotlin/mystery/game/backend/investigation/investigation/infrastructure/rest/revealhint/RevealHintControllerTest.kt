@@ -17,6 +17,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
+import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
@@ -77,6 +79,8 @@ class RevealHintControllerTest : AbstractControllerTest() {
                 InvalidDisplayCode::class,
                 DisplayCodeGenerationExhausted::class,
                 CaseWithoutStages::class,
+                SolutionNotRevealed::class,
+                NoNextStage::class,
             )
         assertEquals(InvestigationException::class.sealedSubclasses.toSet() - notRaised, covered)
     }

@@ -112,6 +112,68 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
+    fun `revealed solutions round-trip through the store`() = runTest {
+        val revealed = setOf(StageIdMother.random(), StageIdMother.random())
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(revealedSolutions = revealed))
+
+        repository.save(investigation)
+
+        assertEquals(revealed, repository.find(FindInvestigationCriteria.ById(investigation.id))!!.progress.revealedSolutions)
+        assertEquals(investigation, repository.find(activeOf(investigation)))
+    }
+
+    @Test
+    fun `revealed solutions are stored as stage ids`() = runTest {
+        val stage = StageIdMother.random()
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(revealedSolutions = setOf(stage)))
+        repository.save(investigation)
+
+        assertEquals(listOf(stage.value), stored(investigation).progress.revealedSolutions)
+    }
+
+    @Test
+    fun `an investigation without revealed solutions is stored with an empty list`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(revealedSolutions = emptySet()))
+        repository.save(investigation)
+
+        assertEquals(emptyList(), stored(investigation).progress.revealedSolutions)
+    }
+
+    @Test
+    fun `a stage unlocked on a stored investigation replaces the stored progress`() = runTest {
+        val first = StageIdMother.random()
+        val second = StageIdMother.random()
+        val original =
+            InvestigationMother.ongoing(progress = ProgressMother.random(currentStage = first, revealedSolutions = setOf(first)))
+        repository.save(original)
+        val unlocked =
+            InvestigationMother.ongoing(
+                id = original.id,
+                caseId = original.caseId,
+                userId = original.userId,
+                displayCode = original.displayCode,
+                startedAt = original.startedAt,
+                since = (original.status as InvestigationStatus.Ongoing).since,
+                progress = original.progress.copy(currentStage = second),
+            )
+
+        repository.save(unlocked)
+
+        val found = repository.find(FindInvestigationCriteria.ById(original.id))!!
+        assertEquals(second, found.progress.currentStage)
+        assertEquals(setOf(first), found.progress.revealedSolutions)
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when a stored revealed solution stage is invalid`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        jpaRepository.save(document.copy(progress = document.progress.copy(revealedSolutions = listOf(" "))))
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
     fun `saving the same id twice replaces the stored investigation`() = runTest {
         val id = InvestigationIdMother.random()
         val caseId = CaseIdMother.random()

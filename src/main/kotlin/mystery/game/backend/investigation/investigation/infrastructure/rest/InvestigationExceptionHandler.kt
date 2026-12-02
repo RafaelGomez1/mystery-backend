@@ -16,6 +16,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
+import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
@@ -49,6 +51,9 @@ class InvestigationExceptionHandler(
             is HintNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.HINT_NOT_FOUND, "Hint not found")
             is StageNotCurrent ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.STAGE_NOT_CURRENT, "Stage is not the current stage")
+            is SolutionNotRevealed ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.SOLUTION_NOT_REVEALED, "The solution of the stage is not revealed")
+            is NoNextStage -> respond(HttpStatus.CONFLICT, InvestigationErrorCode.NO_NEXT_STAGE, "The stage is the last one")
             is InvalidDisplayCode ->
                 respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_DISPLAY_CODE, "Invalid display code")
             is DisplayCodeGenerationExhausted ->

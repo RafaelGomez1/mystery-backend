@@ -11,5 +11,6 @@ object ProgressMother {
         currentStage: StageId = StageIdMother.random(),
         hintsUsed: HintCount = HintCountMother.random(),
         revealedHints: Set<RevealedHint> = emptySet(),
-    ): Progress = Progress(currentStage, hintsUsed, revealedHints)
+        revealedSolutions: Set<StageId> = emptySet(),
+    ): Progress = Progress(currentStage, hintsUsed, revealedHints, revealedSolutions)
 }

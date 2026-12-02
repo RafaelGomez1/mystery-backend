@@ -37,6 +37,7 @@ data class JpaProgress(
     val stage: String,
     val hintsUsed: Int,
     val revealedHints: List<JpaRevealedHint>,
+    val revealedSolutions: List<String>,
 )
 
 data class JpaRevealedHint(
@@ -86,6 +87,7 @@ fun Investigation.toDocument(): JpaInvestigation {
                 stage = progress.currentStage.value,
                 hintsUsed = progress.hintsUsed.value,
                 revealedHints = progress.revealedHints.map { JpaRevealedHint(it.stage.value, it.hint.value.toString()) },
+                revealedSolutions = progress.revealedSolutions.map { it.value },
             ),
     )
 }
@@ -127,6 +129,11 @@ fun JpaInvestigation.toDomain(): Investigation {
                                 StageId.createOrElse(it.stage) { IllegalStateException("Stored investigation $id has an invalid revealed stage: ${it.stage}") },
                                 HintId.createOrElse(it.hint) { IllegalStateException("Stored investigation $id has an invalid revealed hint: ${it.hint}") },
                             )
+                        }.toSet(),
+                revealedSolutions =
+                    progress.revealedSolutions
+                        .map { stage ->
+                            StageId.createOrElse(stage) { IllegalStateException("Stored investigation $id has an invalid revealed solution stage: $stage") }
                         }.toSet(),
             ),
     )

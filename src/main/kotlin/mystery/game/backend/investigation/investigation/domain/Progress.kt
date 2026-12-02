@@ -6,4 +6,5 @@ data class Progress(
     val currentStage: StageId,
     val hintsUsed: HintCount,
     val revealedHints: Set<RevealedHint> = emptySet(),
+    val revealedSolutions: Set<StageId> = emptySet(),
 )

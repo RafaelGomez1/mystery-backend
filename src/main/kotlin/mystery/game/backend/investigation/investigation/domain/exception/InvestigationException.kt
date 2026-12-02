@@ -48,3 +48,8 @@ class HintNotFound(stage: StageId, hint: HintId) :
 
 class StageNotCurrent(id: InvestigationId, stage: StageId) :
     InvestigationException("Stage ${stage.value} is not the current stage of investigation ${id.value}")
+
+class SolutionNotRevealed(id: InvestigationId, stage: StageId) :
+    InvestigationException("Solution of stage ${stage.value} is not revealed yet in investigation ${id.value}")
+
+class NoNextStage(stage: StageId) : InvestigationException("Stage ${stage.value} is the last stage of the case")

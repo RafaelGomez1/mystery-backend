@@ -114,6 +114,8 @@ abstract class AbstractE2ETest {
                 "investigations:finish",
                 "investigations:issue-invite-code",
                 "investigations:reveal-hint",
+                "investigations:reveal-solution",
+                "investigations:unlock-next-stage",
                 "members:register-lead",
                 "members:search",
                 "members:remove",

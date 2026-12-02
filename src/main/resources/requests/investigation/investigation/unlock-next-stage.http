@@ -1,0 +1,38 @@
+# Unlock the stage AFTER stageId, which must be the current stage of the investigation (everyone receives stage.unlocked).
+# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# The investigation must be owned by that user: set investigationId in http-client.env.json to the id returned by create-investigation.http.
+# If stageId is not the current stage nothing changes and the answer is still 204 (a repeated call is a no-op).
+# The solution of the current stage must be revealed first (reveal-solution.http), otherwise 409 SOLUTION_NOT_REVEALED.
+# On the last stage of the case the answer is 409 NO_NEXT_STAGE.
+
+### Unlock the next stage (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/stages/{{stageId}}/unlock
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Repeating the call for a stage that is no longer current is a no-op (204, nothing recorded)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/stages/{{stageId}}/unlock
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("204", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Solution of the current stage not revealed yet (409 SOLUTION_NOT_REVEALED)
+# Set stageId to the stage the investigation is on now, before revealing its solution.
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/stages/{{stageId}}/unlock
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("409 SOLUTION_NOT_REVEALED", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+        client.assert(response.body.code === "SOLUTION_NOT_REVEALED", "Got " + response.body.code);
+    });
+%}

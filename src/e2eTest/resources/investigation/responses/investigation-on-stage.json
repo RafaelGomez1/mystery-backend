@@ -1,0 +1,7 @@
+{
+  "id": "{{investigationId}}",
+  "caseId": "{{caseId}}",
+  "userId": "{{userId}}",
+  "status": "ONGOING",
+  "progress": { "stage": "{{stage}}", "hintsUsed": 0 }
+}

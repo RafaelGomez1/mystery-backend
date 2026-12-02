@@ -1,0 +1,25 @@
+# Reveal the solution of the current stage of an investigation (display and lead receive stage.solutionRevealed).
+# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# The investigation must be owned by that user: set investigationId in http-client.env.json to the id returned by create-investigation.http.
+# Revealing again changes nothing and records no event.
+
+### Reveal the solution (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/stages/{{stageId}}/reveal
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
+POST {{baseUrl}}/v1/api/investigations/not-a-uuid/stages/{{stageId}}/reveal
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("400 INVALID_INVESTIGATION_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    });
+%}

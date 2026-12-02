@@ -2,7 +2,10 @@ package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
+import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
@@ -12,6 +15,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -32,6 +36,8 @@ class InvestigationTest {
     private val transitionDate = OffsetDateTime.parse("2026-01-01T12:00:00Z")
     private val stage = StageIdMother.of("stage-a")
     private val otherStage = StageIdMother.of("stage-b")
+    private val lastStage = StageIdMother.of("stage-c")
+    private val outline = CaseOutlineMother.ofStageIds(listOf(stage, otherStage, lastStage))
     private val hint = HintIdMother.random()
     private val otherHint = HintIdMother.random()
     private val progress = ProgressMother.random(currentStage = stage, hintsUsed = HintCountMother.of(2))
@@ -162,6 +168,14 @@ class InvestigationTest {
         val ongoingForHint = ongoing()
         assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForHint.revealHint(stage, hint, beforeState) }
         assertEquals(progress, ongoingForHint.progress)
+
+        val ongoingForSolution = ongoing()
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForSolution.revealSolution(stage, beforeState) }
+        assertEquals(progress, ongoingForSolution.progress)
+
+        val revealed = ongoing().revealSolution(stage, transitionDate)
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { revealed.unlockStage(stage, outline, beforeState) }
+        assertEquals(stage, revealed.progress.currentStage)
     }
 
     @Test
@@ -222,6 +236,166 @@ class InvestigationTest {
     }
 
     @Test
+    fun `revealing the solution adds the current stage, keeps everything else and leaves the original untouched`() {
+        val investigation = ongoing()
+
+        val revealed = investigation.revealSolution(stage, transitionDate)
+
+        assertEquals(progress.copy(revealedSolutions = setOf(stage)), revealed.progress)
+        assertEquals(investigation.status, revealed.status)
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `revealing the solution again returns the same instance`() {
+        val once = ongoing().revealSolution(stage, transitionDate)
+
+        val twice = once.revealSolution(stage, transitionDate)
+
+        assertSame(once, twice)
+    }
+
+    @Test
+    fun `revealing the solution of a stage that is not the current one returns the same instance`() {
+        val investigation = ongoing()
+
+        assertSame(investigation, investigation.revealSolution(otherStage, transitionDate))
+        assertSame(investigation, investigation.revealSolution(StageIdMother.of("unknown-stage"), transitionDate))
+    }
+
+    @Test
+    fun `a stale reveal of the previous stage after the unlock does not reveal the new stage`() {
+        val unlocked = ongoing().revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
+
+        val stale = unlocked.revealSolution(stage, transitionDate)
+
+        assertSame(unlocked, stale)
+        assertFailsWith<SolutionNotRevealed> { stale.unlockStage(otherStage, outline, transitionDate) }
+    }
+
+    @Test
+    fun `revealing the solution on a canceled investigation is rejected as already canceled`() {
+        val investigation = canceled()
+
+        assertFailsWith<InvestigationAlreadyCanceled> { investigation.revealSolution(otherStage, transitionDate) }
+
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `revealing the solution on a finished investigation is rejected as already finished`() {
+        val investigation = finished()
+
+        assertFailsWith<InvestigationAlreadyFinished> { investigation.revealSolution(otherStage, transitionDate) }
+
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `unlocking the next stage after the solution was revealed moves the stage and keeps the revealed solution`() {
+        val revealed = ongoing().revealSolution(stage, transitionDate)
+
+        val unlocked = revealed.unlockStage(stage, outline, transitionDate)
+
+        assertEquals(otherStage, unlocked.progress.currentStage)
+        assertEquals(setOf(stage), unlocked.progress.revealedSolutions)
+        assertEquals(progress.hintsUsed, unlocked.progress.hintsUsed)
+        assertEquals(stage, revealed.progress.currentStage)
+    }
+
+    @Test
+    fun `unlocking the next stage without revealing the solution is rejected`() {
+        val investigation = ongoing()
+
+        assertFailsWith<SolutionNotRevealed> { investigation.unlockStage(stage, outline, transitionDate) }
+
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `unlocking twice for the same old stage returns the same instance the second time`() {
+        val unlocked = ongoing().revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
+
+        val again = unlocked.unlockStage(stage, outline, transitionDate)
+
+        assertSame(unlocked, again)
+        assertEquals(otherStage, again.progress.currentStage)
+        assertEquals(setOf(stage), again.progress.revealedSolutions)
+    }
+
+    @Test
+    fun `unlocking the new current stage without revealing its solution is rejected`() {
+        val unlocked = ongoing().revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
+
+        assertFailsWith<SolutionNotRevealed> { unlocked.unlockStage(otherStage, outline, transitionDate) }
+
+        assertEquals(otherStage, unlocked.progress.currentStage)
+    }
+
+    @Test
+    fun `unlocking a stage that is not the current one returns the same instance`() {
+        val investigation = ongoing().revealSolution(stage, transitionDate)
+
+        assertSame(investigation, investigation.unlockStage(lastStage, outline, transitionDate))
+        assertSame(investigation, investigation.unlockStage(StageIdMother.of("unknown"), outline, transitionDate))
+    }
+
+    @Test
+    fun `a non current stage is a no-op even when the current stage is missing from the case or is the last one`() {
+        val missing = ongoing().revealSolution(stage, transitionDate)
+        val onLast = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = ProgressMother.random(currentStage = lastStage, revealedSolutions = setOf(lastStage)))
+
+        assertSame(missing, missing.unlockStage(otherStage, CaseOutlineMother.ofStageIds(listOf(otherStage, lastStage)), transitionDate))
+        assertSame(onLast, onLast.unlockStage(stage, outline, transitionDate))
+    }
+
+    @Test
+    fun `status and date are checked before the stage is compared`() {
+        assertFailsWith<InvestigationAlreadyCanceled> { canceled().unlockStage(lastStage, outline, transitionDate) }
+        assertFailsWith<InvestigationAlreadyFinished> { finished().unlockStage(lastStage, outline, transitionDate) }
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoing().unlockStage(lastStage, outline, stateDate.minusMinutes(1)) }
+    }
+
+    @Test
+    fun `unlocking the next stage on a canceled investigation is rejected as already canceled`() {
+        val investigation = canceled()
+
+        assertFailsWith<InvestigationAlreadyCanceled> { investigation.unlockStage(stage, outline, transitionDate) }
+
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `unlocking the next stage on a finished investigation is rejected as already finished`() {
+        val investigation = finished()
+
+        assertFailsWith<InvestigationAlreadyFinished> { investigation.unlockStage(stage, outline, transitionDate) }
+
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `unlocking a finished investigation on the last stage is rejected as already finished and not as the last stage`() {
+        val investigation = InvestigationMother.finished(startedAt = startedAt, at = stateDate, progress = ProgressMother.random(currentStage = lastStage, revealedSolutions = setOf(lastStage)))
+
+        assertFailsWith<InvestigationAlreadyFinished> { investigation.unlockStage(lastStage, outline, transitionDate) }
+    }
+
+    @Test
+    fun `unlocking on the last stage is rejected even when its solution is revealed`() {
+        val investigation = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = ProgressMother.random(currentStage = lastStage, revealedSolutions = setOf(lastStage)))
+
+        assertFailsWith<NoNextStage> { investigation.unlockStage(lastStage, outline, transitionDate) }
+    }
+
+    @Test
+    fun `unlocking when the current stage is not in the case is rejected`() {
+        val investigation = ongoing().revealSolution(stage, transitionDate)
+
+        assertFailsWith<StageNotFound> { investigation.unlockStage(stage, CaseOutlineMother.ofStageIds(listOf(otherStage, lastStage)), transitionDate) }
+    }
+
+    @Test
     fun `a behavior never mutates its receiver`() {
         val investigation = ongoing()
         val copyBefore =
@@ -237,6 +411,8 @@ class InvestigationTest {
 
         investigation.finish(transitionDate)
         investigation.revealHint(stage, hint, transitionDate)
+        investigation.revealSolution(stage, transitionDate)
+        investigation.revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
 
         assertEquals(copyBefore, investigation)
     }

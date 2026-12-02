@@ -20,6 +20,8 @@ class OpenApiPathsTest {
                 "/v1/api/investigations/{investigationId}/members/display",
                 "/v1/api/investigations/{investigationId}/members/lead",
                 "/v1/api/investigations/{investigationId}/members/{memberId}",
+                "/v1/api/investigations/{investigationId}/stages/{stageId}/reveal",
+                "/v1/api/investigations/{investigationId}/stages/{stageId}/unlock",
                 "/v1/api/investigations/{investigationId}/stages/{stageId}/hints/{hintId}/reveal",
                 "/v1/api/users",
             ).sorted()
