@@ -6,17 +6,15 @@ sealed interface UserProfile {
     data class Provided(
         val givenName: GivenName,
         val surname: Surname,
-        val email: Email,
     ) : UserProfile
 
     companion object {
         fun of(
             givenName: GivenName?,
             surname: Surname?,
-            email: Email?,
         ): UserProfile =
-            if (givenName != null && surname != null && email != null) {
-                Provided(givenName, surname, email)
+            if (givenName != null && surname != null) {
+                Provided(givenName, surname)
             } else {
                 NotProvided
             }

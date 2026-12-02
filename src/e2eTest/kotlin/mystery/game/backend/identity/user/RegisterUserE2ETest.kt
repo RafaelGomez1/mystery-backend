@@ -21,31 +21,13 @@ class RegisterUserE2ETest : AbstractE2ETest() {
     }
 
     @Test
-    fun `signing in again with a changed email refreshes the stored profile`() {
+    fun `signing in again with a changed email refreshes the stored email`() {
         val userId = UUID.randomUUID().toString()
         val before = IdTokenProfile("Ada", "Lovelace", "ada-$userId@example.test")
         val after = before.copy(email = "ada.lovelace-$userId@example.test")
 
         JSONAssert.assertEquals(expectedUser(userId, before), register(clientAuthenticatedAs(userId, before)), JSONCompareMode.STRICT)
         JSONAssert.assertEquals(expectedUser(userId, after), register(clientAuthenticatedAs(userId, after)), JSONCompareMode.STRICT)
-    }
-
-    @Test
-    fun `signing in again with an unverified email keeps the stored profile`() {
-        val userId = UUID.randomUUID().toString()
-        val verified = IdTokenProfile("Ada", "Lovelace", "ada-$userId@example.test")
-        val unverified = verified.copy(email = "other-$userId@example.test", emailVerified = false)
-
-        JSONAssert.assertEquals(expectedUser(userId, verified), register(clientAuthenticatedAs(userId, verified)), JSONCompareMode.STRICT)
-        JSONAssert.assertEquals(expectedUser(userId, verified), register(clientAuthenticatedAs(userId, unverified)), JSONCompareMode.STRICT)
-    }
-
-    @Test
-    fun `a first sign-in with an unverified email registers the user without a profile`() {
-        val userId = UUID.randomUUID().toString()
-        val unverified = IdTokenProfile("Ada", "Lovelace", "ada-$userId@example.test", emailVerified = false)
-
-        JSONAssert.assertEquals("""{"id": "$userId"}""", register(clientAuthenticatedAs(userId, unverified)), JSONCompareMode.STRICT)
     }
 
     private fun expectedUser(

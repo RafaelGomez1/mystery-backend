@@ -8,9 +8,12 @@ import java.time.temporal.ChronoUnit
 @ConsistentCopyVisibility
 data class User private constructor(
     val id: UserId,
+    val email: Email,
     val profile: UserProfile,
     val registeredAt: OffsetDateTime,
 ) {
+    fun changeEmail(newEmail: Email): User = if (newEmail == email) this else copy(email = newEmail)
+
     fun updateProfile(newProfile: UserProfile): User =
         when (newProfile) {
             UserProfile.NotProvided -> this
@@ -20,15 +23,17 @@ data class User private constructor(
     companion object {
         fun register(
             id: UserId,
+            email: Email,
             profile: UserProfile,
             at: OffsetDateTime,
-        ): User = User(id, profile, at.utc())
+        ): User = User(id, email, profile, at.utc())
 
         fun restore(
             id: UserId,
+            email: Email,
             profile: UserProfile,
             registeredAt: OffsetDateTime,
-        ): User = User(id, profile, registeredAt.utc())
+        ): User = User(id, email, profile, registeredAt.utc())
 
         private fun OffsetDateTime.utc(): OffsetDateTime =
             withOffsetSameInstant(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS)

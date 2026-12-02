@@ -1,6 +1,7 @@
 package mystery.game.backend.identity.user.infrastructure.rest
 
 import mystery.game.backend.identity.user.domain.exception.InvalidUserId
+import mystery.game.backend.identity.user.domain.exception.MissingEmail
 import mystery.game.backend.identity.user.domain.exception.UserException
 import mystery.game.backend.infrastructure.contract.UserErrorCode
 import mystery.game.backend.infrastructure.contract.UserErrorResponse
@@ -25,6 +26,7 @@ class UserExceptionHandler(
         log.warn("User operation failed: {}", e.message)
         return when (e) {
             is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, UserErrorCode.INVALID_USER_ID, "Invalid user id")
+            is MissingEmail -> respond(HttpStatus.BAD_REQUEST, UserErrorCode.MISSING_EMAIL, "Email is required")
         }
     }
 

@@ -56,75 +56,71 @@ class MongoUserRepositoryTest(
         }
 
     @Test
-    fun `a user with a profile round-trips its profile`() =
+    fun `a user with a profile round-trips its profile and email`() =
         runTest {
-            val profile =
-                UserProfileMother.provided(
-                    givenName = GivenNameMother.of("Ada"),
-                    surname = SurnameMother.of("Lovelace"),
-                    email = EmailMother.of("ada@example.test"),
-                )
-            val user = UserMother.random(profile = profile)
+            val profile = UserProfileMother.provided(givenName = GivenNameMother.of("Ada"), surname = SurnameMother.of("Lovelace"))
+            val user = UserMother.random(email = EmailMother.of("ada@example.test"), profile = profile)
 
             repository.save(user)
 
-            assertEquals(profile, repository.find(ById(user.id))?.profile)
+            assertEquals(user, repository.find(ById(user.id)))
         }
 
     @Test
-    fun `a user without a profile round-trips as not provided`() =
+    fun `a user without a profile round-trips as not provided with its email`() =
         runTest {
             val user = UserMother.withoutProfile()
 
             repository.save(user)
 
-            assertEquals(UserProfile.NotProvided, repository.find(ById(user.id))?.profile)
-        }
-
-    @Test
-    fun `a legacy document without profile fields loads as not provided`() =
-        runTest {
-            val id = UserIdMother.random()
-            documents.save(JpaUser(id = id.value.toString(), registeredAt = Instant.parse("2026-01-01T00:00:00Z")))
-
-            assertEquals(UserProfile.NotProvided, repository.find(ById(id))?.profile)
+            val found = repository.find(ById(user.id))
+            assertEquals(UserProfile.NotProvided, found?.profile)
+            assertEquals(user.email, found?.email)
         }
 
     @Test
     fun `a document with only part of the profile loads as not provided`() =
         runTest {
             val id = UserIdMother.random()
-            documents.save(JpaUser(id = id.value.toString(), registeredAt = Instant.parse("2026-01-01T00:00:00Z"), givenName = "Ada"))
+            documents.save(stored(id.value.toString(), email = "ada@example.test", givenName = "Ada"))
 
             assertEquals(UserProfile.NotProvided, repository.find(ById(id))?.profile)
         }
 
     @Test
-    fun `a stored profile that is not valid fails loudly`() =
+    fun `a stored name that is not valid fails loudly`() =
         runTest {
             val id = UserIdMother.random()
-            documents.save(
-                JpaUser(
-                    id = id.value.toString(),
-                    registeredAt = Instant.parse("2026-01-01T00:00:00Z"),
-                    givenName = "Ada",
-                    surname = "Lovelace",
-                    email = "not-an-email",
-                ),
-            )
+            documents.save(stored(id.value.toString(), email = "ada@example.test", givenName = " ", surname = "Lovelace"))
 
             assertFailsWith<IllegalStateException> { repository.find(ById(id)) }
         }
 
     @Test
-    fun `saving again overwrites the stored profile`() =
+    fun `a stored email that is not valid fails loudly`() =
+        runTest {
+            val id = UserIdMother.random()
+            documents.save(stored(id.value.toString(), email = "not-an-email"))
+
+            assertFailsWith<IllegalStateException> { repository.find(ById(id)) }
+        }
+
+    @Test
+    fun `saving again overwrites the stored email and profile`() =
         runTest {
             val first = UserMother.random()
-            val changed = UserMother.random(id = first.id, profile = UserProfileMother.random(), registeredAt = first.registeredAt)
+            val changed = UserMother.random(id = first.id, registeredAt = first.registeredAt)
 
             repository.save(first)
             repository.save(changed)
 
-            assertEquals(changed.profile, repository.find(ById(first.id))?.profile)
+            assertEquals(changed, repository.find(ById(first.id)))
         }
+
+    private fun stored(
+        id: String,
+        email: String,
+        givenName: String? = null,
+        surname: String? = null,
+    ): JpaUser = JpaUser(id = id, registeredAt = Instant.parse("2026-01-01T00:00:00Z"), email = email, givenName = givenName, surname = surname)
 }

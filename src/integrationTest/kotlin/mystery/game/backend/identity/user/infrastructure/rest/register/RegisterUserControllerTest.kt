@@ -5,6 +5,7 @@ import mystery.game.backend.identity.user.application.register.RegisterUserComma
 import mystery.game.backend.identity.user.application.register.RegisterUserCommandHandler
 import mystery.game.backend.identity.user.application.register.RegisterUserResult
 import mystery.game.backend.identity.user.domain.exception.InvalidUserId
+import mystery.game.backend.identity.user.domain.exception.MissingEmail
 import mystery.game.backend.identity.user.domain.exception.UserException
 import mystery.game.backend.identity.user.infrastructure.rest.UserExceptionHandler
 import mystery.game.backend.identity.user.mother.EmailMother
@@ -65,16 +66,20 @@ class RegisterUserControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a user without a profile is answered with the id only`() =
+    fun `a user without a profile is answered with the id and the email only`() =
         runTest {
-            idTokenDecoder.accept(BARE_ID_TOKEN, SUBJECT)
-            val command = RegisterUserCommand(userId = USER_ID, givenName = null, surname = null, email = null)
+            idTokenDecoder.accept(BARE_ID_TOKEN, SUBJECT, mapOf("email" to "ada@example.test", "email_verified" to true))
+            val command = RegisterUserCommand(userId = USER_ID, givenName = null, surname = null, email = "ada@example.test")
             Mockito.`when`(handler.handle(command))
-                .thenReturn(RegisterUserResult.Registered(UserMother.withoutProfile(id = UserIdMother.of(USER_ID))))
+                .thenReturn(
+                    RegisterUserResult.Registered(
+                        UserMother.withoutProfile(id = UserIdMother.of(USER_ID), email = EmailMother.of("ada@example.test")),
+                    ),
+                )
 
             registerWith(BARE_ID_TOKEN)
                 .expectStatus().isOk
-                .expectBody().json("""{"id": "$USER_ID"}""", JsonCompareMode.STRICT)
+                .expectBody().json("""{"id": "$USER_ID", "email": "ada@example.test"}""", JsonCompareMode.STRICT)
 
             Mockito.verify(handler).handle(command)
         }
@@ -83,10 +88,22 @@ class RegisterUserControllerTest : AbstractControllerTest() {
     fun `an invalid user id is answered by the user handler`() = assertUserFailure(InvalidUserId(USER_ID), "INVALID_USER_ID", "Invalid user id")
 
     @Test
+    fun `a missing email is answered with 400 MISSING_EMAIL`() =
+        runTest {
+            idTokenDecoder.accept(BARE_ID_TOKEN, SUBJECT)
+            val command = RegisterUserCommand(userId = USER_ID, givenName = null, surname = null, email = null)
+            Mockito.`when`(handler.handle(command)).thenThrow(MissingEmail(USER_ID))
+
+            registerWith(BARE_ID_TOKEN)
+                .expectStatus().isBadRequest
+                .expectBody().json(errorJson("MISSING_EMAIL", "Email is required"), JsonCompareMode.STRICT)
+        }
+
+    @Test
     fun `every UserException subclass has a controller scenario`() {
         assertEquals(
             UserException::class.sealedSubclasses.toSet(),
-            setOf(InvalidUserId::class),
+            setOf(InvalidUserId::class, MissingEmail::class),
         )
     }
 
@@ -176,8 +193,8 @@ class RegisterUserControllerTest : AbstractControllerTest() {
                 UserProfileMother.provided(
                     givenName = GivenNameMother.of("Ada"),
                     surname = SurnameMother.of("Lovelace"),
-                    email = EmailMother.of("ada@example.test"),
                 ),
+            email = EmailMother.of("ada@example.test"),
         )
 
     private fun errorJson(
@@ -195,7 +212,7 @@ class RegisterUserControllerTest : AbstractControllerTest() {
         val PROFILE_CLAIMS = mapOf("given_name" to "Ada", "family_name" to "Lovelace", "email" to "ada@example.test", "email_verified" to true)
         val COMMAND = RegisterUserCommand(userId = USER_ID, givenName = "Ada", surname = "Lovelace", email = "ada@example.test")
         const val USER_WITH_PROFILE_JSON =
-            """{"id": "$USER_ID", "givenName": "Ada", "surname": "Lovelace", "email": "ada@example.test"}"""
+            """{"id": "$USER_ID", "email": "ada@example.test", "givenName": "Ada", "surname": "Lovelace"}"""
         const val UNAUTHORIZED_JSON = """{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}"""
         const val INTERNAL_ERROR_JSON = """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}"""
     }

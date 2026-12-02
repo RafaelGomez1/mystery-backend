@@ -20,13 +20,13 @@ class RegisterUserApiMapper {
 
     fun toResponse(result: RegisterUserResult): UserResponse =
         when (val profile = result.user.profile) {
-            UserProfile.NotProvided -> UserResponse(id = result.user.id.value)
+            UserProfile.NotProvided -> UserResponse(id = result.user.id.value, email = result.user.email.value)
             is UserProfile.Provided ->
                 UserResponse(
                     id = result.user.id.value,
+                    email = result.user.email.value,
                     givenName = profile.givenName.value,
                     surname = profile.surname.value,
-                    email = profile.email.value,
                 )
         }
 }

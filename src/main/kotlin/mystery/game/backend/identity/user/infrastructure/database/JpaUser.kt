@@ -15,9 +15,9 @@ import java.time.ZoneOffset
 data class JpaUser(
     @Id val id: String,
     val registeredAt: Instant,
+    val email: String,
     val givenName: String? = null,
     val surname: String? = null,
-    val email: String? = null,
 )
 
 fun User.toDocument(): JpaUser {
@@ -25,24 +25,24 @@ fun User.toDocument(): JpaUser {
     return JpaUser(
         id = id.value.toString(),
         registeredAt = registeredAt.toInstant(),
+        email = email.value,
         givenName = provided?.givenName?.value,
         surname = provided?.surname?.value,
-        email = provided?.email?.value,
     )
 }
 
 fun JpaUser.toDomain(): User =
     User.restore(
         id = UserId.createOrElse(id) { IllegalStateException("Stored user has an invalid id: $id") },
+        email = Email.createOrElse(email) { IllegalStateException("Stored user $id has an invalid email") },
         profile = toProfile(),
         registeredAt = registeredAt.atOffset(ZoneOffset.UTC),
     )
 
 private fun JpaUser.toProfile(): UserProfile {
-    if (givenName == null || surname == null || email == null) return UserProfile.NotProvided
+    if (givenName == null || surname == null) return UserProfile.NotProvided
     return UserProfile.Provided(
         givenName = GivenName.createOrElse(givenName) { IllegalStateException("Stored user $id has an invalid given name") },
         surname = Surname.createOrElse(surname) { IllegalStateException("Stored user $id has an invalid surname") },
-        email = Email.createOrElse(email) { IllegalStateException("Stored user $id has an invalid email") },
     )
 }
