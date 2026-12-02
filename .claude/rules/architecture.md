@@ -198,6 +198,10 @@ class UserDependencies {
 - OpenAPI documentation annotations (`@Operation`, `@Schema`, `@ApiResponse`) on controllers or DTOs: the spec, not the code, documents the API.
 - Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths and the public registration endpoints guarded by their own code
   (`POST /v1/api/investigations/{id}/members/display` and `/detective`).
+- A second credential on a path other than the event stream, or a second `SecurityWebFilterChain` other than the members module's participant chain: that chain matches only `GET`/`HEAD`
+  `/v1/api/investigations/{id}/events`, authenticates the `part-<investigationId>` cookie (never the `Authorization` header) and takes the role from the stored member, never from the request.
+  Every other path uses the Bearer chain in `SecurityConfiguration`.
+- A raw member token anywhere but the cookie: it is stored only as its SHA-256 hash, never returned in a body, logged or put in `toString`.
 - A path in `openapi.yaml` that does not start with `/v{n}/api/`, or that contains a verb or an access keyword
   (`public`, `internal`, `admin`, `private`), or a hard-coded `/api/` path in `SecurityConfiguration` instead of its `API_PREFIX` (`.claude/rules/api-urls.md`).
 - `try/catch`, `runCatching` or `ResponseEntity<*>`/`ResponseEntity<Any>` in a controller.

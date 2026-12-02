@@ -118,8 +118,10 @@ saying anything is done. A person reviews and merges.
   Controllers handle no errors: one `<Model>ExceptionHandler` per sealed exception maps it to the
   generated error response, and one `GlobalExceptionHandler` covers everything else
   (`.claude/rules/error-handling.md`). Client messages are short and stable; technical detail goes to logs.
-- Beans: only port adapters and command/query handlers, declared with `@Bean` in `<Module>Dependencies` (the one exception is the framework
-  security wiring in `shared/security/SecurityConfiguration`: filter chain, token decoder, authentication converter, CORS source). No
+- Beans: only port adapters and command/query handlers, declared with `@Bean` in `<Module>Dependencies` (the exception is the framework
+  security and web wiring: `shared/security/SecurityConfiguration` (filter chain, token decoder, authentication converter, CORS source),
+  `investigation/members/infrastructure/security/MembersSecurityConfiguration` (the participant filter chain) and
+  `shared/config/WebExchangeDependencies` (the exchange and cookie web filters)). No
   `@Component`/`@Service` on use cases, mappers, domain services or adapters; controllers depend on handlers, not use cases.
 - Use `suspend` functions and `Flow` for async code. Never block (`runBlocking`, `.block()`) in main code.
   Never use stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code: it swallows cancellation.

@@ -24,7 +24,7 @@ Example: `/v1/api/investigations/{investigationId}/members/{memberId}`.
 2. **Module next.** The segment after `/api` is the module the endpoint belongs to, as a plural noun (`investigations`).
    The sub-module or feature follows (`members`, `events`), then the resource ids and deeper sub-resources.
 3. **Nouns only.** No verbs in a path (`create`, `register`, `issue`, `search`, `list`, `start`, `remove`, `get`...).
-   The HTTP method is the verb; an action is a noun the method acts on (`POST .../invite-code`, `GET .../events/history`).
+   The HTTP method is the verb; an action is a noun the method acts on (`POST .../invite-code`, `POST .../members/lead`).
    Segments are lowercase kebab-case; collections are plural. This governs URLs only: operation ids, tags and
    package names (`registerDisplay`, `rest/issueinvite`) stay verb-based. `OpenApiPathsTest` enforces the prefix, the
    kebab-case shape and a deny-list of common verbs; the list is best effort, so a review still has to judge new segments.
