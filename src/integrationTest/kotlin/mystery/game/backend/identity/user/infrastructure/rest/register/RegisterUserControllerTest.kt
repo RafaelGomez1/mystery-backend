@@ -7,16 +7,23 @@ import mystery.game.backend.identity.user.application.register.RegisterUserResul
 import mystery.game.backend.identity.user.domain.exception.InvalidUserId
 import mystery.game.backend.identity.user.domain.exception.UserException
 import mystery.game.backend.identity.user.infrastructure.rest.UserExceptionHandler
+import mystery.game.backend.identity.user.mother.EmailMother
+import mystery.game.backend.identity.user.mother.GivenNameMother
+import mystery.game.backend.identity.user.mother.SurnameMother
 import mystery.game.backend.identity.user.mother.UserMother
+import mystery.game.backend.identity.user.mother.UserProfileMother
 import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockAuthentication
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.reactive.server.WebTestClient
@@ -28,41 +35,107 @@ class RegisterUserControllerTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var handler: RegisterUserCommandHandler
 
-    @Test
-    fun `a newly registered user is answered with 200 and the user id`() =
-        runTest {
-            Mockito.`when`(handler.handle(COMMAND)).thenReturn(RegisterUserResult.Registered(user()))
+    @BeforeEach
+    fun acceptTheUsersIdToken() {
+        idTokenDecoder.accept(ID_TOKEN, SUBJECT, PROFILE_CLAIMS)
+    }
 
-            authenticatedPost()
+    @Test
+    fun `a registered user is answered with 200 and the user with the profile from the ID token`() =
+        runTest {
+            Mockito.`when`(handler.handle(COMMAND)).thenReturn(RegisterUserResult.Registered(userWithProfile()))
+
+            registerWith(ID_TOKEN)
                 .expectStatus().isOk
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
-                .expectBody().json(USER_JSON, JsonCompareMode.STRICT)
+                .expectBody().json(USER_WITH_PROFILE_JSON, JsonCompareMode.STRICT)
+
+            Mockito.verify(handler).handle(COMMAND)
         }
 
     @Test
     fun `an already registered user is answered with 200 and the same body`() =
         runTest {
-            Mockito.`when`(handler.handle(COMMAND)).thenReturn(RegisterUserResult.AlreadyRegistered(user()))
+            Mockito.`when`(handler.handle(COMMAND)).thenReturn(RegisterUserResult.AlreadyRegistered(userWithProfile()))
 
-            authenticatedPost()
+            registerWith(ID_TOKEN)
                 .expectStatus().isOk
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
-                .expectBody().json(USER_JSON, JsonCompareMode.STRICT)
+                .expectBody().json(USER_WITH_PROFILE_JSON, JsonCompareMode.STRICT)
         }
 
     @Test
-    fun `an invalid user id is answered by the user handler`() =
+    fun `a user without a profile is answered with the id only`() =
         runTest {
-            Mockito.`when`(handler.handle(COMMAND)).thenThrow(InvalidUserId(USER_ID))
+            idTokenDecoder.accept(BARE_ID_TOKEN, SUBJECT)
+            val command = RegisterUserCommand(userId = USER_ID, givenName = null, surname = null, email = null)
+            Mockito.`when`(handler.handle(command))
+                .thenReturn(RegisterUserResult.Registered(UserMother.withoutProfile(id = UserIdMother.of(USER_ID))))
 
-            authenticatedPost()
-                .expectStatus().isBadRequest
-                .expectBody().json(errorJson("INVALID_USER_ID", "Invalid user id"), JsonCompareMode.STRICT)
+            registerWith(BARE_ID_TOKEN)
+                .expectStatus().isOk
+                .expectBody().json("""{"id": "$USER_ID"}""", JsonCompareMode.STRICT)
+
+            Mockito.verify(handler).handle(command)
         }
+
+    @Test
+    fun `an invalid user id is answered by the user handler`() = assertUserFailure(InvalidUserId(USER_ID), "INVALID_USER_ID", "Invalid user id")
 
     @Test
     fun `every UserException subclass has a controller scenario`() {
-        assertEquals(UserException::class.sealedSubclasses.toSet(), setOf(InvalidUserId::class))
+        assertEquals(
+            UserException::class.sealedSubclasses.toSet(),
+            setOf(InvalidUserId::class),
+        )
+    }
+
+    @Test
+    fun `a missing ID token header is answered with 400 INVALID_REQUEST`() {
+        signedIn().post().uri(PATH)
+            .exchange()
+            .expectStatus().isBadRequest
+            .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `an ID token that is not valid is answered with 401 and the generic error body`() {
+        registerWith("rejected-id-token")
+            .expectStatus().isUnauthorized
+            .expectHeader().valueEquals("WWW-Authenticate", "Bearer")
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `an ID token of another user is answered with 401`() {
+        idTokenDecoder.accept("other-users-id-token", "auth0|someone-else", PROFILE_CLAIMS)
+
+        registerWith("other-users-id-token")
+            .expectStatus().isUnauthorized
+            .expectHeader().valueEquals("WWW-Authenticate", "Bearer")
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `a blank ID token is answered with 401`() {
+        registerWith("   ")
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `registering without an access token is unauthorized`() {
+        client.post().uri(PATH).header(ID_TOKEN_HEADER, ID_TOKEN).exchange().expectStatus().isUnauthorized
+
+        Mockito.verifyNoInteractions(handler)
     }
 
     @Test
@@ -70,24 +143,42 @@ class RegisterUserControllerTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(handler.handle(COMMAND)).thenThrow(IllegalStateException("database down"))
 
-            authenticatedPost()
+            registerWith(ID_TOKEN)
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(INTERNAL_ERROR_JSON, JsonCompareMode.STRICT)
         }
 
-    @Test
-    fun `registering without a token is unauthorized`() {
-        client.post().uri(PATH).exchange().expectStatus().isUnauthorized
+    private fun assertUserFailure(
+        failure: UserException,
+        code: String,
+        error: String,
+    ) = runTest {
+        Mockito.`when`(handler.handle(COMMAND)).thenThrow(failure)
 
-        Mockito.verifyNoInteractions(handler)
+        registerWith(ID_TOKEN)
+            .expectStatus().isBadRequest
+            .expectBody().json(errorJson(code, error), JsonCompareMode.STRICT)
     }
 
-    private fun authenticatedPost(): WebTestClient.ResponseSpec =
-        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
-            .post().uri(PATH)
-            .exchange()
+    private fun registerWith(idToken: String): WebTestClient.ResponseSpec =
+        signedIn().post().uri(PATH).header(ID_TOKEN_HEADER, idToken).exchange()
 
-    private fun user() = UserMother.random(id = UserIdMother.of(USER_ID))
+    private fun signedIn(): WebTestClient {
+        val accessToken =
+            Jwt.withTokenValue("access-token").header("alg", "RS256").subject(SUBJECT).claim("scope", "api").build()
+        return client.mutateWith(mockAuthentication(JwtAuthenticationToken(accessToken, emptyList(), USER_ID)))
+    }
+
+    private fun userWithProfile() =
+        UserMother.random(
+            id = UserIdMother.of(USER_ID),
+            profile =
+                UserProfileMother.provided(
+                    givenName = GivenNameMother.of("Ada"),
+                    surname = SurnameMother.of("Lovelace"),
+                    email = EmailMother.of("ada@example.test"),
+                ),
+        )
 
     private fun errorJson(
         code: String,
@@ -96,9 +187,16 @@ class RegisterUserControllerTest : AbstractControllerTest() {
 
     private companion object {
         const val PATH = "/v1/api/users"
+        const val ID_TOKEN_HEADER = "X-Id-Token"
+        const val ID_TOKEN = "valid-id-token"
+        const val BARE_ID_TOKEN = "id-token-without-profile"
+        const val SUBJECT = "auth0|ada"
         const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
-        val COMMAND = RegisterUserCommand(userId = USER_ID)
-        const val USER_JSON = """{"id": "$USER_ID"}"""
+        val PROFILE_CLAIMS = mapOf("given_name" to "Ada", "family_name" to "Lovelace", "email" to "ada@example.test", "email_verified" to true)
+        val COMMAND = RegisterUserCommand(userId = USER_ID, givenName = "Ada", surname = "Lovelace", email = "ada@example.test")
+        const val USER_WITH_PROFILE_JSON =
+            """{"id": "$USER_ID", "givenName": "Ada", "surname": "Lovelace", "email": "ada@example.test"}"""
+        const val UNAUTHORIZED_JSON = """{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}"""
         const val INTERNAL_ERROR_JSON = """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}"""
     }
 }

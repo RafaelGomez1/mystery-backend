@@ -4,9 +4,11 @@ import jakarta.validation.ConstraintViolationException
 import mystery.game.backend.infrastructure.contract.ErrorCode
 import mystery.game.backend.infrastructure.contract.ErrorResponse
 import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.security.InvalidIdTokenException
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
@@ -28,6 +30,15 @@ class GlobalExceptionHandler(
         if (!e.statusCode.is4xxClientError) return handleUnexpected(e)
         log.warn("Request rejected: {}", e.message)
         return respond(e.statusCode, ErrorCode.INVALID_REQUEST, INVALID_REQUEST_MESSAGE)
+    }
+
+    @ExceptionHandler(InvalidIdTokenException::class)
+    fun handleInvalidIdToken(e: InvalidIdTokenException): ResponseEntity<ErrorResponse> {
+        log.warn("Request rejected: {}", e.message)
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .header(HttpHeaders.WWW_AUTHENTICATE, BEARER_CHALLENGE)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(ErrorResponse(clock.now(), ErrorCode.UNAUTHORIZED, UNAUTHORIZED_MESSAGE))
     }
 
     @ExceptionHandler(CancellationException::class)
@@ -58,5 +69,7 @@ class GlobalExceptionHandler(
     private companion object {
         const val INVALID_REQUEST_MESSAGE = "Invalid request"
         const val UNEXPECTED_ERROR_MESSAGE = "Unexpected error"
+        const val UNAUTHORIZED_MESSAGE = "Unauthorized"
+        const val BEARER_CHALLENGE = "Bearer"
     }
 }

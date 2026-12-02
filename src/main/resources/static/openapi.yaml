@@ -68,11 +68,25 @@ paths:
       summary: Register the signed-in user, or return the already registered one.
       description: >
         Registers the user identified by the access token. The user id is the token's user id claim; the
-        request has no body. When the user is already registered nothing changes. Both cases answer `200`
-        with the same body. Clients call this once after every sign-in. Two simultaneous first calls for the
+        request has no body. The signed-in user's ID token travels in the `X-Id-Token` header: its given name,
+        surname and email claims are stored as the user's profile and refreshed on every call. The ID token
+        is only read here, never stored. The email counts only when the ID token's `email_verified` claim is true.
+        A given name, surname or email that is missing, unverified or not valid is treated as absent. A profile
+        that is complete replaces the stored one; an incomplete one leaves the stored profile unchanged. Both
+        cases answer `200`.
+        Clients call this once after every sign-in. Two simultaneous first calls for the
         same user both succeed; the stored registration date is then the later of the two.
       security:
         - bearerAuth: []
+      parameters:
+        - name: X-Id-Token
+          in: header
+          required: true
+          description: >
+            The ID token issued to the client for the same signed-in user as the access token (same `sub`).
+            Its audience is the client id, so it is never accepted as an access token.
+          schema:
+            type: string
       responses:
         '200':
           description: The user that was just registered, or the already registered one.
@@ -81,7 +95,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserResponse'
         '400':
-          description: The token's user id is not a UUID (`INVALID_USER_ID`).
+          description: >
+            The token's user id is not a UUID (`INVALID_USER_ID`) or the ID token header is missing
+            (`INVALID_REQUEST`).
           content:
             application/json:
               schema:
@@ -89,7 +105,8 @@ paths:
         '401':
           description: >
             The access token is missing, expired or not accepted (`UNAUTHORIZED`). Tokens are checked for
-            issuer, audience and a user id claim.
+            issuer, audience and a user id claim. The ID token must be valid for the client, unexpired and
+            belong to the same user as the access token. A blank ID token header is also `401`.
           content:
             application/json:
               schema:
@@ -784,6 +801,15 @@ components:
           type: string
           format: uuid
           description: The application's user id.
+        givenName:
+          type: string
+          description: The stored given name. Absent while the profile is not provided.
+        surname:
+          type: string
+          description: The stored surname. Absent while the profile is not provided.
+        email:
+          type: string
+          description: The stored email address. Absent while the profile is not provided.
     InvestigationErrorCode:
       type: string
       description: Stable codes for investigation failures, one per business failure of the model.

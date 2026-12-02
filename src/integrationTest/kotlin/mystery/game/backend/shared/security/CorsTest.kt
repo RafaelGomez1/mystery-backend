@@ -19,7 +19,10 @@ class CorsTest : AbstractControllerTest() {
             .expectStatus().isOk
             .expectHeader().valueEquals("Access-Control-Allow-Origin", ALLOWED_ORIGIN)
             .expectHeader().valueEquals("Access-Control-Allow-Credentials", "true")
-            .expectHeader().value("Access-Control-Allow-Headers") { assertTrue(it.contains("Authorization", ignoreCase = true)) }
+            .expectHeader().value("Access-Control-Allow-Headers") {
+                assertTrue(it.contains("Authorization", ignoreCase = true))
+                assertTrue(it.contains("X-Id-Token", ignoreCase = true))
+            }
     }
 
     @Test
@@ -34,7 +37,7 @@ class CorsTest : AbstractControllerTest() {
             .options().uri("/v1/api/users")
             .header("Origin", origin)
             .header("Access-Control-Request-Method", "POST")
-            .header("Access-Control-Request-Headers", "authorization")
+            .header("Access-Control-Request-Headers", "authorization, x-id-token")
             .exchange()
 
     private companion object {

@@ -32,6 +32,13 @@ class SecurityConfiguration {
     ): ReactiveJwtDecoder = buildAccessTokenDecoder(jwkSetUri, issuer, audience, userIdClaim, authorizedParty)
 
     @Bean
+    fun idTokenProfileExtractor(
+        @Value("\${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") jwkSetUri: String,
+        @Value("\${mystery.security.jwt.issuer}") issuer: String,
+        @Value("\${mystery.security.jwt.id-token-audience}") idTokenAudience: String,
+    ): IdTokenProfileExtractor = IdTokenProfileExtractor(buildIdTokenDecoder(jwkSetUri, issuer, idTokenAudience))
+
+    @Bean
     fun accessTokenAuthenticationConverter(
         @Value("\${mystery.security.jwt.user-id-claim}") userIdClaim: String,
     ): ReactiveJwtAuthenticationConverter =
@@ -49,7 +56,7 @@ class SecurityConfiguration {
                     allowedOrigins = origins
                     allowCredentials = true
                     allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                    allowedHeaders = listOf("Authorization", "Content-Type", "Last-Event-ID")
+                    allowedHeaders = listOf("Authorization", "Content-Type", "Last-Event-ID", "X-Id-Token")
                     maxAge = PREFLIGHT_MAX_AGE_SECONDS
                 }
             source.registerCorsConfiguration("$API_PREFIX/**", configuration)

@@ -1,6 +1,14 @@
-### Register the signed-in user (token goes in http-client.private.env.json as "accessToken")
+### Register the signed-in user
+# Variables go in http-client.private.env.json (gitignored), never in this file:
+#   "accessToken": the access token, "idToken": the ID token of the same sign-in (tools/auth0-login copies both).
+POST {{baseUrl}}/v1/api/users
+Authorization: Bearer {{accessToken}}
+X-Id-Token: {{idToken}}
+
+### Without the ID token header: expect 400
 POST {{baseUrl}}/v1/api/users
 Authorization: Bearer {{accessToken}}
 
 ### Without a token: expect 401
 POST {{baseUrl}}/v1/api/users
+X-Id-Token: {{idToken}}

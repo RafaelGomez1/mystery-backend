@@ -40,23 +40,66 @@ abstract class AbstractE2ETest {
     @Value("\${mystery.security.jwt.user-id-claim}")
     private lateinit var userIdClaim: String
 
+    @Value("\${mystery.security.jwt.id-token-audience}")
+    private lateinit var idTokenAudience: String
+
     protected val client: WebTestClient by lazy {
         WebTestClient.bindToServer().baseUrl("http://localhost:$port").build()
     }
 
-    protected fun clientAuthenticatedAs(userId: String): WebTestClient =
-        client.mutate().defaultHeader("Authorization", "Bearer ${signedToken(userId)}").build()
+    protected fun clientAuthenticatedAs(
+        userId: String,
+        profile: IdTokenProfile = IdTokenProfile.default(userId),
+    ): WebTestClient =
+        client.mutate()
+            .defaultHeader("Authorization", "Bearer ${signedToken(userId)}")
+            .defaultHeader("X-Id-Token", signedIdToken(userId, profile))
+            .build()
 
-    private fun signedToken(userId: String): String {
-        val claims =
+    protected data class IdTokenProfile(
+        val givenName: String,
+        val surname: String,
+        val email: String,
+        val emailVerified: Boolean = true,
+    ) {
+        companion object {
+            fun default(userId: String) = IdTokenProfile("Ada", "Lovelace", "ada-$userId@example.test")
+        }
+    }
+
+    private fun signedToken(userId: String): String =
+        sign(
             JWTClaimsSet.Builder()
                 .issuer(issuer)
-                .subject("e2e|$userId")
+                .subject(subjectOf(userId))
                 .audience(audience)
                 .issueTime(Date.from(Instant.now().minusSeconds(10)))
                 .expirationTime(Date.from(Instant.now().plusSeconds(1800)))
                 .claim(userIdClaim, userId)
-                .build()
+                .build(),
+        )
+
+    private fun signedIdToken(
+        userId: String,
+        profile: IdTokenProfile,
+    ): String =
+        sign(
+            JWTClaimsSet.Builder()
+                .issuer(issuer)
+                .subject(subjectOf(userId))
+                .audience(idTokenAudience)
+                .issueTime(Date.from(Instant.now().minusSeconds(10)))
+                .expirationTime(Date.from(Instant.now().plusSeconds(1800)))
+                .claim("given_name", profile.givenName)
+                .claim("family_name", profile.surname)
+                .claim("email", profile.email)
+                .claim("email_verified", profile.emailVerified)
+                .build(),
+        )
+
+    private fun subjectOf(userId: String) = "e2e|$userId"
+
+    private fun sign(claims: JWTClaimsSet): String {
         val jwt = SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.keyID).build(), claims)
         jwt.sign(RSASSASigner(signingKey))
         return jwt.serialize()

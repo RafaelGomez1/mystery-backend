@@ -2,6 +2,8 @@ package mystery.game.backend.shared.rest
 
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.config.WebExchangeDependencies
+import mystery.game.backend.shared.security.FakeIdTokenConfiguration
+import mystery.game.backend.shared.security.FakeIdTokenDecoder
 import mystery.game.backend.shared.security.SecurityConfiguration
 import org.junit.jupiter.api.BeforeEach
 import org.mockito.Mockito
@@ -13,7 +15,7 @@ import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-@Import(SecurityConfiguration::class, GlobalExceptionHandler::class, WebExchangeDependencies::class)
+@Import(SecurityConfiguration::class, GlobalExceptionHandler::class, WebExchangeDependencies::class, FakeIdTokenConfiguration::class)
 abstract class AbstractControllerTest {
     @Autowired
     protected lateinit var client: WebTestClient
@@ -21,8 +23,12 @@ abstract class AbstractControllerTest {
     @MockitoBean
     protected lateinit var clock: Clock
 
+    @Autowired
+    protected lateinit var idTokenDecoder: FakeIdTokenDecoder
+
     @BeforeEach
     fun stubClock() {
+        idTokenDecoder.reset()
         Mockito.`when`(clock.now()).thenReturn(NOW)
     }
 

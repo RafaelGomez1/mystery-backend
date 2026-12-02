@@ -112,7 +112,7 @@ class UserConfirmer(private val repository: UserRepository) {
   interfaces are generated from it and never hand-written. WebFlux controllers (one per operation:
   `Create*Controller`, `Get*Controller`) implement the generated interfaces and map generated types
   to commands/queries with explicit mappers; generated types never enter application or domain. A controller
-  depends on its **command/query handler** only, and creates its mapper as a `private val` (the mapper is not a bean).
+  depends on its **command/query handler** only (the one exception: `shared/security/IdTokenProfileExtractor`, for the operation that reads the ID token, today `POST /v1/api/users`), and creates its mapper as a `private val` (the mapper is not a bean).
   Controllers have no error handling and no business rules. Errors are handled by one
   `<Model>ExceptionHandler` per sealed exception plus one `GlobalExceptionHandler`
   (see `error-handling.md`).
@@ -188,7 +188,7 @@ class UserDependencies {
 - A `when` over a sealed type with an `else` branch.
 - A use case calling another module's use case class directly instead of that module's command handler, a shared
   domain service or a port.
-- A controller (or anything else) depending on a use case instead of the handler; a handler that receives a use case,
+- A controller (or anything else) depending on a use case instead of the handler, or a controller injecting anything but its handler (except `IdTokenProfileExtractor`); a handler that receives a use case,
   mapper or domain service instead of ports (a sibling module's command or query handler is allowed), or that holds rules; a use case receiving raw strings/numbers.
 - `@Component`, `@Service`, `@Repository` or `@Bean` on a use case, mapper, domain service or adapter, or `@Bean`
   outside a `<Module>Dependencies` class.

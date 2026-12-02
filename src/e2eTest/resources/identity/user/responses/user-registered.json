@@ -1,3 +1,6 @@
 {
-  "id": "{{userId}}"
+  "id": "{{userId}}",
+  "givenName": "{{givenName}}",
+  "surname": "{{surname}}",
+  "email": "{{email}}"
 }

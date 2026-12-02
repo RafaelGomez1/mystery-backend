@@ -29,7 +29,7 @@ fun buildAccessTokenDecoder(
     return decoder
 }
 
-private fun claimValidator(
+internal fun claimValidator(
     claim: String,
     accepts: (Any?) -> Boolean,
 ): OAuth2TokenValidator<Jwt> =
