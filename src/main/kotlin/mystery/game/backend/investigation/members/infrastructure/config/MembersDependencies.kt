@@ -47,8 +47,14 @@ class MembersDependencies {
         RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, idGenerator, clock)
 
     @Bean
-    fun searchMembersQueryHandler(members: MemberRepository): SearchMembersQueryHandler = SearchMembersQueryHandler(members)
+    fun searchMembersQueryHandler(
+        members: MemberRepository,
+        investigations: InvestigationRepository,
+    ): SearchMembersQueryHandler = SearchMembersQueryHandler(members, investigations)
 
     @Bean
-    fun removeMemberCommandHandler(members: MemberRepository): RemoveMemberCommandHandler = RemoveMemberCommandHandler(members)
+    fun removeMemberCommandHandler(
+        members: MemberRepository,
+        investigations: InvestigationRepository,
+    ): RemoveMemberCommandHandler = RemoveMemberCommandHandler(members, investigations)
 }

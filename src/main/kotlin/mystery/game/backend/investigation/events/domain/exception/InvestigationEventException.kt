@@ -8,6 +8,11 @@ sealed class InvestigationEventException(message: String) : RuntimeException(mes
 class InvalidInvestigationId(investigationId: String) :
     InvestigationEventException("Invalid investigation id: $investigationId")
 
+class InvalidUserId(userId: String) : InvestigationEventException("Invalid user id: $userId")
+
+class InvestigationNotFound(investigationId: InvestigationId) :
+    InvestigationEventException("Investigation ${investigationId.value} not found for the caller")
+
 class InvalidStageId(stageId: String) : InvestigationEventException("Invalid stage id: $stageId")
 
 class InvalidProgressVersion(progressVersion: Long) :

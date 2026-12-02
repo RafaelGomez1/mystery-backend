@@ -4,6 +4,8 @@ import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.exception.EventSequenceAlreadyRecorded
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
+import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.events.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
@@ -12,12 +14,15 @@ import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.ProgressVersionMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
+import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
+import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
@@ -29,12 +34,15 @@ private typealias CommandFactory = (String) -> RecordInvestigationEventCommand
 
 class RecordInvestigationEventsTest {
     private val repository = FakeInvestigationEventRepository()
+    private val investigations = FakeInvestigationRepository()
     private val allocator = FakeSequenceNumberAllocator()
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
-    private val handler = RecordInvestigationEventsCommandHandler(repository, allocator, clock, transactions)
+    private val handler = RecordInvestigationEventsCommandHandler(repository, investigations, allocator, clock, transactions)
 
     private val investigationId = InvestigationIdMother.random()
+    private val owner = UserIdMother.random()
+    private val ownerRaw = owner.value.toString()
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
     private val stage = StageIdMother.of("stage-a")
     private val otherStage = StageIdMother.of("stage-b")
@@ -50,9 +58,15 @@ class RecordInvestigationEventsTest {
     @BeforeEach
     fun setUp() {
         repository.resetFake()
+        investigations.resetFake()
         allocator.resetFake()
         clock.resetFake()
         transactions.resetFake()
+        ownInvestigation(investigationId)
+    }
+
+    private fun ownInvestigation(id: InvestigationId) {
+        investigations.elements[id] = InvestigationMother.ongoing(id = id, userId = owner)
     }
 
     private fun unlocked(
@@ -73,7 +87,7 @@ class RecordInvestigationEventsTest {
         runTest {
             clock.willReturn(now)
 
-            handler.handle(listOf(unlocked()))
+            handler.handle(listOf(unlocked()), ownerRaw)
 
             repository.assertCount(1)
             repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 1))
@@ -84,7 +98,7 @@ class RecordInvestigationEventsTest {
         runTest {
             clock.willReturn(now)
 
-            handler.handle(listOf(unlocked()))
+            handler.handle(listOf(unlocked()), ownerRaw)
 
             transactions.assertRanTimes(1)
         }
@@ -94,7 +108,7 @@ class RecordInvestigationEventsTest {
         runTest {
             clock.willReturn(now)
 
-            handler.handle(listOf(unlocked(), unlocked(), unlocked()))
+            handler.handle(listOf(unlocked(), unlocked(), unlocked()), ownerRaw)
 
             transactions.assertRanTimes(1)
         }
@@ -106,6 +120,7 @@ class RecordInvestigationEventsTest {
 
             handler.handle(
                 listOf(RecordStageSolutionRevealed(investigationId.value.toString(), stage.value, version.value)),
+                ownerRaw,
             )
 
             repository.assertCount(1)
@@ -122,6 +137,7 @@ class RecordInvestigationEventsTest {
                     unlocked(),
                     RecordStageSolutionRevealed(investigationId.value.toString(), otherStage.value, otherVersion.value),
                 ),
+                ownerRaw,
             )
 
             repository.assertCount(2)
@@ -136,9 +152,10 @@ class RecordInvestigationEventsTest {
     fun `two investigations have independent sequences`() =
         runTest {
             val other = InvestigationIdMother.random()
+            ownInvestigation(other)
             clock.willReturn(now)
 
-            handler.handle(listOf(unlocked(investigationId), unlocked(other), unlocked(investigationId)))
+            handler.handle(listOf(unlocked(investigationId), unlocked(other), unlocked(investigationId)), ownerRaw)
 
             repository.assertCount(3)
             repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 1, other))
@@ -153,7 +170,7 @@ class RecordInvestigationEventsTest {
             allocator.startAfter(investigationId, SequenceNumberMother.of(41))
             clock.willReturn(now)
 
-            handler.handle(listOf(unlocked()))
+            handler.handle(listOf(unlocked()), ownerRaw)
 
             repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 42))
         }
@@ -168,7 +185,7 @@ class RecordInvestigationEventsTest {
                 clock.resetFake()
                 clock.willReturn(now)
 
-                handler.handle(listOf(factory(investigationId.value.toString())))
+                handler.handle(listOf(factory(investigationId.value.toString())), ownerRaw)
 
                 repository.assertCount(1)
                 repository.assertContainsId(investigationId to SequenceNumberMother.of(1))
@@ -181,7 +198,7 @@ class RecordInvestigationEventsTest {
             clock.willReturn(now)
 
             assertFailsWith<InvalidInvestigationId> {
-                handler.handle(listOf(unlocked(), RecordStageUnlocked("not-a-uuid", stage.value, version.value)))
+                handler.handle(listOf(unlocked(), RecordStageUnlocked("not-a-uuid", stage.value, version.value)), ownerRaw)
             }
 
             repository.assertEmpty()
@@ -194,7 +211,7 @@ class RecordInvestigationEventsTest {
         runTest {
             clock.willReturn(now)
 
-            assertFailsWith<InvalidStageId> { handler.handle(listOf(unlocked(), unlocked(rawStage = " "))) }
+            assertFailsWith<InvalidStageId> { handler.handle(listOf(unlocked(), unlocked(rawStage = " ")), ownerRaw) }
 
             repository.assertEmpty()
             allocator.assertNothingAllocated()
@@ -206,7 +223,7 @@ class RecordInvestigationEventsTest {
         runTest {
             clock.willReturn(now)
 
-            assertFailsWith<InvalidProgressVersion> { handler.handle(listOf(unlocked(), unlocked(rawVersion = -1))) }
+            assertFailsWith<InvalidProgressVersion> { handler.handle(listOf(unlocked(), unlocked(rawVersion = -1)), ownerRaw) }
 
             repository.assertEmpty()
             allocator.assertNothingAllocated()
@@ -216,7 +233,7 @@ class RecordInvestigationEventsTest {
     @Test
     fun `an empty list is rejected`() =
         runTest {
-            assertFailsWith<IllegalArgumentException> { handler.handle(emptyList()) }
+            assertFailsWith<IllegalArgumentException> { handler.handle(emptyList(), ownerRaw) }
 
             repository.assertEmpty()
             transactions.assertRanTimes(0)
@@ -229,7 +246,7 @@ class RecordInvestigationEventsTest {
             val failure = IllegalStateException("db down")
             repository.shouldFailWith(failure)
 
-            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked())) }
+            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked()), ownerRaw) }
 
             assertEquals(failure, thrown)
             repository.assertEmpty()
@@ -242,7 +259,7 @@ class RecordInvestigationEventsTest {
             val failure = IllegalStateException("write failed")
             repository.shouldFailOnSaveWith(failure)
 
-            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked())) }
+            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked()), ownerRaw) }
 
             assertEquals(failure, thrown)
             repository.assertEmpty()
@@ -256,7 +273,7 @@ class RecordInvestigationEventsTest {
             val failure = IllegalStateException("write failed")
             repository.shouldFailOnSaveWith(failure, afterSuccessfulSaves = 1)
 
-            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked(), unlocked())) }
+            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked(), unlocked()), ownerRaw) }
 
             assertEquals(failure, thrown)
         }
@@ -268,7 +285,7 @@ class RecordInvestigationEventsTest {
             val failure = IllegalStateException("counter down")
             allocator.shouldFailWith(failure)
 
-            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked())) }
+            val thrown = assertFailsWith<IllegalStateException> { handler.handle(listOf(unlocked()), ownerRaw) }
 
             assertEquals(failure, thrown)
             repository.assertEmpty()
@@ -283,7 +300,7 @@ class RecordInvestigationEventsTest {
             allocator.startAfter(investigationId, SequenceNumberMother.of(41))
             clock.willReturn(now)
 
-            assertFailsWith<EventSequenceAlreadyRecorded> { handler.handle(listOf(unlocked())) }
+            assertFailsWith<EventSequenceAlreadyRecorded> { handler.handle(listOf(unlocked()), ownerRaw) }
 
             repository.assertCount(1)
             repository.assertContains(existing)
@@ -296,10 +313,65 @@ class RecordInvestigationEventsTest {
             repository.save(existing)
             clock.willReturn(now)
 
-            assertFailsWith<EventSequenceAlreadyRecorded> { handler.handle(listOf(unlocked(), unlocked())) }
+            assertFailsWith<EventSequenceAlreadyRecorded> { handler.handle(listOf(unlocked(), unlocked()), ownerRaw) }
 
             repository.assertCount(2)
             repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage, version), 1))
             repository.assertContains(existing)
+        }
+
+    @Test
+    fun `another user cannot record and nothing is saved`() =
+        runTest {
+            clock.willReturn(now)
+
+            assertFailsWith<InvestigationNotFound> {
+                handler.handle(listOf(unlocked()), UserIdMother.random().value.toString())
+            }
+
+            repository.assertEmpty()
+            allocator.assertNothingAllocated()
+            transactions.assertRanTimes(0)
+        }
+
+    @Test
+    fun `an unknown investigation is not found and nothing is saved`() =
+        runTest {
+            clock.willReturn(now)
+
+            assertFailsWith<InvestigationNotFound> {
+                handler.handle(listOf(unlocked(InvestigationIdMother.random())), ownerRaw)
+            }
+
+            repository.assertEmpty()
+            allocator.assertNothingAllocated()
+        }
+
+    @Test
+    fun `a batch with one owned and one foreign investigation records nothing`() =
+        runTest {
+            val foreign = InvestigationIdMother.random()
+            investigations.elements[foreign] = InvestigationMother.ongoing(id = foreign)
+            clock.willReturn(now)
+
+            assertFailsWith<InvestigationNotFound> {
+                handler.handle(listOf(unlocked(investigationId), unlocked(foreign)), ownerRaw)
+            }
+
+            repository.assertEmpty()
+            allocator.assertNothingAllocated()
+            transactions.assertRanTimes(0)
+        }
+
+    @Test
+    fun `an invalid user id is rejected and nothing is saved`() =
+        runTest {
+            clock.willReturn(now)
+
+            assertFailsWith<InvalidUserId> { handler.handle(listOf(unlocked()), "not-a-uuid") }
+
+            repository.assertEmpty()
+            allocator.assertNothingAllocated()
+            transactions.assertRanTimes(0)
         }
 }

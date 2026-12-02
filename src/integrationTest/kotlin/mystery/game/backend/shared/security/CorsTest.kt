@@ -1,0 +1,42 @@
+package mystery.game.backend.shared.security
+
+import mystery.game.backend.identity.user.application.register.RegisterUserCommandHandler
+import mystery.game.backend.identity.user.infrastructure.rest.register.RegisterUserController
+import mystery.game.backend.shared.rest.AbstractControllerTest
+import org.junit.jupiter.api.Test
+import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import kotlin.test.assertTrue
+
+@WebFluxTest(controllers = [RegisterUserController::class])
+class CorsTest : AbstractControllerTest() {
+    @MockitoBean
+    private lateinit var handler: RegisterUserCommandHandler
+
+    @Test
+    fun `a preflight from an allowed origin is answered without a token`() {
+        preflight(ALLOWED_ORIGIN)
+            .expectStatus().isOk
+            .expectHeader().valueEquals("Access-Control-Allow-Origin", ALLOWED_ORIGIN)
+            .expectHeader().value("Access-Control-Allow-Headers") { assertTrue(it.contains("Authorization", ignoreCase = true)) }
+    }
+
+    @Test
+    fun `a preflight from another origin is rejected`() {
+        preflight("http://evil.example.test")
+            .expectStatus().isForbidden
+            .expectHeader().doesNotExist("Access-Control-Allow-Origin")
+    }
+
+    private fun preflight(origin: String) =
+        client.mutate().baseUrl("http://api.example.test").build()
+            .options().uri("/v1/api/users")
+            .header("Origin", origin)
+            .header("Access-Control-Request-Method", "POST")
+            .header("Access-Control-Request-Headers", "authorization")
+            .exchange()
+
+    private companion object {
+        const val ALLOWED_ORIGIN = "http://allowed.example.test"
+    }
+}

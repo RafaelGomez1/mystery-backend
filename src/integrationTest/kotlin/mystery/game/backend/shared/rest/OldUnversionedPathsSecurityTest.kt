@@ -73,19 +73,25 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
     private lateinit var removeMemberHandler: RemoveMemberCommandHandler
 
     @Test
-    fun `every old unversioned path is unauthorized without a token with the open properties on`() {
+    fun `every old unversioned path is unauthorized without a token with the open events property on`() {
         OLD_ROUTES.forEach { (method, path) ->
             request(method, path).expectStatus().isUnauthorized
         }
     }
 
     @Test
-    fun `the versioned flag-guarded paths are open without a token with the open properties on`() {
-        OLD_ROUTES.filterNot { (method, path) -> method == HttpMethod.GET && path.endsWith("/events") }
-            .forEach { (method, path) ->
-                val status = request(method, "/v1$path").returnResult(String::class.java).status
-                assertNotEquals(HttpStatus.UNAUTHORIZED, status, "$method /v1$path must not require a token")
-            }
+    fun `the versioned event history and the member registrations are open without a token`() {
+        OPEN_ROUTES.forEach { (method, path) ->
+            val status = request(method, "/v1$path").returnResult(String::class.java).status
+            assertNotEquals(HttpStatus.UNAUTHORIZED, status, "$method /v1$path must not require a token")
+        }
+    }
+
+    @Test
+    fun `the other versioned paths require a token with the open events property on`() {
+        TOKEN_ROUTES.forEach { (method, path) ->
+            request(method, "/v1$path").expectStatus().isUnauthorized
+        }
     }
 
     private fun request(
@@ -100,6 +106,22 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
         const val INVESTIGATIONS = "/api/investigations"
         const val ID = "$INVESTIGATIONS/6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
+
+        val OPEN_ROUTES =
+            listOf(
+                HttpMethod.GET to "$ID/events/history",
+                HttpMethod.POST to "$ID/members/display",
+                HttpMethod.POST to "$ID/members/detective",
+            )
+
+        val TOKEN_ROUTES =
+            listOf(
+                HttpMethod.POST to INVESTIGATIONS,
+                HttpMethod.POST to "$ID/events",
+                HttpMethod.POST to "$ID/invite-code",
+                HttpMethod.GET to "$ID/members",
+                HttpMethod.DELETE to "$ID/members/$MEMBER_ID",
+            )
 
         val OLD_ROUTES =
             listOf(

@@ -15,6 +15,8 @@ class MongoInvestigationRepository(
     override suspend fun find(criteria: FindInvestigationCriteria): Investigation? =
         when (criteria) {
             is FindInvestigationCriteria.ById -> repository.findById(criteria.id.value.toString())
+            is FindInvestigationCriteria.ByIdAndOwner ->
+                repository.findById(criteria.id.value.toString())?.takeIf { it.userId == criteria.userId.value.toString() }
             is FindInvestigationCriteria.ActiveByUserAndCase ->
                 repository.findByActiveKey(activeKeyOf(criteria.userId, criteria.caseId))
             is FindInvestigationCriteria.ActiveByDisplayCode ->

@@ -6,6 +6,9 @@ info:
     Source of truth for the mystery game HTTP API. Endpoints, requests, responses and error codes
     are generated from this file (`./gradlew openApiGenerate`). Never hand-write API DTOs.
 tags:
+  - name: RegisterUser
+    x-displayName: Register the user
+    description: Register the signed-in user, or return the already registered one.
   - name: CreateInvestigation
     x-displayName: Start an investigation
     description: Start an investigation of a case, or return the active one.
@@ -34,6 +37,9 @@ tags:
     x-displayName: List past events
     description: List the events of an investigation after a sequence number.
 x-tagGroups:
+  - name: Users
+    tags:
+      - RegisterUser
   - name: Investigations
     tags:
       - CreateInvestigation
@@ -50,6 +56,46 @@ x-tagGroups:
       - StreamInvestigationEvents
       - SearchInvestigationEvents
 paths:
+  /v1/api/users:
+    post:
+      tags:
+        - RegisterUser
+      operationId: registerUser
+      summary: Register the signed-in user, or return the already registered one.
+      description: >
+        Registers the user identified by the access token. The user id is the token's user id claim; the
+        request has no body. When the user is already registered nothing changes. Both cases answer `200`
+        with the same body. Clients call this once after every sign-in. Two simultaneous first calls for the
+        same user both succeed; the stored registration date is then the later of the two.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user that was just registered, or the already registered one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: The token's user id is not a UUID (`INVALID_USER_ID`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserErrorResponse'
+        '401':
+          description: >
+            The access token is missing, expired or not accepted (`UNAUTHORIZED`). Tokens are checked for
+            issuer, audience and a user id claim.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/api/investigations:
     post:
       tags:
@@ -57,10 +103,11 @@ paths:
       operationId: createInvestigation
       summary: Start an investigation of a case, or return the active one.
       description: >
-        Creates an investigation for the user and case. When the user already has an active (ongoing or
-        paused) investigation of that case, nothing is created and the existing one is returned. Both
-        cases answer `200` with the same body. Temporary: this operation is open (no token) while identity is not wired, and
-        the user is read from the body.
+        Creates an investigation for the signed-in user and the case; the user is the one identified by the
+        access token. When the user already has an active (ongoing or paused) investigation of that case,
+        nothing is created and the existing one is returned. Both cases answer `200` with the same body.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -84,6 +131,12 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: >
             Unexpected failure (`INTERNAL_SERVER_ERROR`). Two truly simultaneous creates for the same user and
@@ -106,8 +159,10 @@ paths:
       operationId: recordInvestigationEvent
       summary: Record an event of an investigation.
       description: >
-        Appends one event to the investigation's event log; the server assigns the next sequence number.
-        Temporary: this operation is open (no token) while identity is not wired.
+        Appends one event to the investigation's event log; the server assigns the next sequence number. Only the
+        user who owns the investigation can record events.
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
       requestBody:
@@ -122,14 +177,28 @@ paths:
         '400':
           description: >
             Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or its `type` is
-            missing or unknown; `INVALID_INVESTIGATION_ID`, `INVALID_STAGE_ID` or `INVALID_PROGRESS_VERSION`
-            (`InvestigationEventErrorResponse`) when a value is rejected by the domain.
+            missing or unknown; `INVALID_INVESTIGATION_ID`, `INVALID_USER_ID`, `INVALID_STAGE_ID` or
+            `INVALID_PROGRESS_VERSION` (`InvestigationEventErrorResponse`) when a value is rejected by the domain.
           content:
             application/json:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/InvestigationEventErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`). One
+            answer covers both cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationEventErrorResponse'
         '409':
           description: The sequence number allocated for the event is already recorded (`EVENT_SEQUENCE_ALREADY_RECORDED`).
           content:
@@ -156,7 +225,11 @@ paths:
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
         gets no body. An unknown investigation is not an error: the stream stays open and sends only heartbeats. A
         client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
-        Temporary: this operation is open (no token) and the role is a query parameter while seats are not wired.
+        Temporary: the role is a query parameter while seats are not wired, and any signed-in user may read any
+        investigation's events (no ownership check yet). Only the `local` and `test` profiles can open this
+        operation without a token.
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
         - name: role
@@ -188,6 +261,12 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/StreamedInvestigationEventSse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: >
             Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the role or a last event id is not valid for
@@ -213,8 +292,11 @@ paths:
       summary: List the events of an investigation after a sequence number.
       description: >
         Returns the events with a sequence greater than `afterSequence`, ordered by sequence ascending, at most
-        `limit` of them. The domain validates both parameters. Temporary: this operation is open (no token) while
-        identity is not wired.
+        `limit` of them. The domain validates both parameters. Temporary: any signed-in user may read any
+        investigation's events (no ownership check yet). Only the `local` and `test` profiles can open this
+        operation without a token.
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
         - name: afterSequence
@@ -241,6 +323,12 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/InvestigationEventResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: >
             Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when a query parameter is not a number;
@@ -267,8 +355,9 @@ paths:
       description: >
         Returns a signed code, valid for ten minutes from now, that a detective sends to `POST /v1/api/investigations/{investigationId}/members/detective`.
         Each call issues a new code and earlier codes stay valid until they expire. Ongoing and paused investigations can
-        issue codes. Temporary: this operation is open (no token) while identity is not wired. Known gap: with a token,
-        it is not yet checked that the caller leads the investigation.
+        issue codes. Only the user who owns the investigation can issue codes.
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
       responses:
@@ -284,8 +373,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: The investigation does not exist (`INVESTIGATION_NOT_FOUND`).
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`). One
+            answer covers both cases.
           content:
             application/json:
               schema:
@@ -419,8 +516,9 @@ paths:
       summary: List the members of an investigation.
       description: >
         Returns the display and the detectives of the investigation ordered by `registeredAt` ascending. An investigation
-        without members, or an unknown one, answers an empty list. Temporary: this operation is open (no token) while
-        identity is not wired. Known gap: with a token, it is not yet checked that the caller leads the investigation.
+        without members answers an empty list. Only the user who owns the investigation can list its members.
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
       responses:
@@ -433,7 +531,22 @@ paths:
                 items:
                   $ref: '#/components/schemas/MemberResponse'
         '400':
-          description: The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `MemberErrorResponse`).
+          description: >
+            An id is not a UUID (`INVALID_INVESTIGATION_ID` or `INVALID_USER_ID`, `MemberErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`). One
+            answer covers both cases.
           content:
             application/json:
               schema:
@@ -451,9 +564,10 @@ paths:
       operationId: removeMember
       summary: Remove a member from an investigation.
       description: >
-        Removes the display or the detective with that id from the investigation. Temporary: this operation is open (no
-        token) while identity is not wired. Known gap: with a token, it is not yet checked that the caller leads the
-        investigation.
+        Removes the display or the detective with that id from the investigation. Only the user who owns the
+        investigation can remove members.
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
         - $ref: '#/components/parameters/MemberIdPath'
@@ -461,13 +575,23 @@ paths:
         '204':
           description: The member was removed.
         '400':
-          description: An id is not a UUID (`INVALID_INVESTIGATION_ID` or `INVALID_MEMBER_ID`, `MemberErrorResponse`).
+          description: >
+            An id is not a UUID (`INVALID_INVESTIGATION_ID`, `INVALID_MEMBER_ID` or `INVALID_USER_ID`,
+            `MemberErrorResponse`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MemberErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: The investigation has no member with that id (`MEMBER_NOT_FOUND`).
+          description: >
+            `INVESTIGATION_NOT_FOUND` when the investigation does not exist or the signed-in user does not own it (one
+            answer covers both cases); `MEMBER_NOT_FOUND` when the investigation has no member with that id.
           content:
             application/json:
               schema:
@@ -479,6 +603,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Access token issued by the identity provider for this API's audience. It must carry the application's
+        user id claim.
   parameters:
     InvestigationIdPath:
       name: investigationId
@@ -500,6 +632,7 @@ components:
       description: Stable codes for request-level and unexpected failures.
       enum:
         - INVALID_REQUEST
+        - UNAUTHORIZED
         - INTERNAL_SERVER_ERROR
     ErrorResponse:
       type: object
@@ -519,6 +652,35 @@ components:
         error:
           type: string
           description: Short, stable, client-safe message.
+    UserErrorCode:
+      type: string
+      description: Stable codes for user failures, one per business failure of the model.
+      enum:
+        - INVALID_USER_ID
+    UserErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - code
+        - error
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/UserErrorCode'
+        error:
+          type: string
+          description: Short, stable, client-safe message.
+    UserResponse:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The application's user id.
     InvestigationErrorCode:
       type: string
       description: Stable codes for investigation failures, one per business failure of the model.
@@ -560,16 +722,10 @@ components:
       type: object
       required:
         - caseId
-        - userId
       properties:
         caseId:
           type: string
           description: Identifier (UUID) of the case to investigate.
-        userId:
-          type: string
-          description: >
-            TEMPORARY. Identifier (UUID) of the investigating user, read from the body until it is taken
-            from the authentication token. It will be removed from the request.
     InvestigationProgress:
       type: object
       required:
@@ -618,6 +774,8 @@ components:
       description: Stable codes for investigation event failures, one per business failure of the model.
       enum:
         - INVALID_INVESTIGATION_ID
+        - INVALID_USER_ID
+        - INVESTIGATION_NOT_FOUND
         - INVALID_STAGE_ID
         - INVALID_PROGRESS_VERSION
         - INVALID_SEQUENCE_NUMBER
@@ -780,6 +938,8 @@ components:
       enum:
         - INVALID_INVESTIGATION_ID
         - INVALID_MEMBER_ID
+        - INVALID_USER_ID
+        - INVESTIGATION_NOT_FOUND
         - INVESTIGATION_NOT_JOINABLE
         - MEMBER_NOT_FOUND
         - DETECTIVE_NAME_GENERATION_EXHAUSTED

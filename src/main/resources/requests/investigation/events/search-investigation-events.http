@@ -1,4 +1,4 @@
-# List the stored events of an investigation after a sequence number (all audiences). Open locally like the record requests.
+# List the stored events of an investigation after a sequence number (all audiences). Open locally with OPEN_INVESTIGATION_EVENTS=true and SPRING_PROFILES_ACTIVE=local.
 
 ### All events (defaults: afterSequence=0, limit=50)
 GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/events/history

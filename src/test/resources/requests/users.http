@@ -1,0 +1,6 @@
+### Register the signed-in user (token goes in http-client.private.env.json as "accessToken")
+POST {{baseUrl}}/v1/api/users
+Authorization: Bearer {{accessToken}}
+
+### Without a token: expect 401
+POST {{baseUrl}}/v1/api/users

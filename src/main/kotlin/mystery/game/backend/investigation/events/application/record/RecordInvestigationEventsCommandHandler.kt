@@ -9,21 +9,29 @@ import mystery.game.backend.investigation.events.domain.StageUnlocked
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.id.UserId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class RecordInvestigationEventsCommandHandler(
     repository: InvestigationEventRepository,
+    investigations: InvestigationRepository,
     allocator: SequenceNumberAllocator,
     clock: Clock,
     transactions: TransactionRunner,
 ) {
-    private val recorder = InvestigationEventRecorder(repository, allocator, clock, transactions)
+    private val recorder = InvestigationEventRecorder(repository, investigations, allocator, clock, transactions)
 
-    suspend fun handle(commands: List<RecordInvestigationEventCommand>) {
-        recorder(commands.map { it.toEventToRecord() })
+    suspend fun handle(
+        commands: List<RecordInvestigationEventCommand>,
+        userId: String,
+    ) {
+        val ownerId = UserId.createOrElse(userId) { InvalidUserId(userId) }
+        recorder(commands.map { it.toEventToRecord() }, ownerId)
     }
 
     private fun RecordInvestigationEventCommand.toEventToRecord(): EventToRecord =

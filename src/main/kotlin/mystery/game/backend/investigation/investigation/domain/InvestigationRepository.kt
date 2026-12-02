@@ -14,6 +14,8 @@ interface InvestigationRepository {
 sealed interface FindInvestigationCriteria {
     data class ById(val id: InvestigationId) : FindInvestigationCriteria
 
+    data class ByIdAndOwner(val id: InvestigationId, val userId: UserId) : FindInvestigationCriteria
+
     data class ActiveByUserAndCase(val userId: UserId, val caseId: CaseId) : FindInvestigationCriteria
 
     data class ActiveByDisplayCode(val displayCode: DisplayCode) : FindInvestigationCriteria

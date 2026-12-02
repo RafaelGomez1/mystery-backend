@@ -6,5 +6,6 @@ class RemoveMemberApiMapper {
     fun toCommand(
         investigationId: String,
         memberId: String,
-    ): RemoveMemberCommand = RemoveMemberCommand(investigationId, memberId)
+        userId: String,
+    ): RemoveMemberCommand = RemoveMemberCommand(investigationId, memberId, userId)
 }

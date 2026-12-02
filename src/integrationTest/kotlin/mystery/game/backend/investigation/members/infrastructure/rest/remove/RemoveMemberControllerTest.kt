@@ -5,6 +5,8 @@ import mystery.game.backend.investigation.members.application.remove.RemoveMembe
 import mystery.game.backend.investigation.members.application.remove.RemoveMemberCommandHandler
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvalidMemberId
+import mystery.game.backend.investigation.members.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.members.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.members.domain.exception.MemberException
 import mystery.game.backend.investigation.members.domain.exception.MemberNotFound
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
@@ -18,6 +20,7 @@ import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 
@@ -58,7 +61,16 @@ class RemoveMemberControllerTest : AbstractControllerTest() {
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
 
-    private fun delete() = client.delete().uri(PATH).exchange()
+    @Test
+    fun `removing a member without a token is answered with 401 and the handler is not called`() {
+        client.delete().uri(PATH).exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    private fun delete() = client.mutateWith(mockJwt().jwt { it.subject(USER_ID) }).delete().uri(PATH).exchange()
 
     data class Scenario(
         val exception: MemberException,
@@ -71,7 +83,8 @@ class RemoveMemberControllerTest : AbstractControllerTest() {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/members/$MEMBER_ID"
-        private val COMMAND = RemoveMemberCommand(INVESTIGATION_ID, MEMBER_ID)
+        private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
+        private val COMMAND = RemoveMemberCommand(INVESTIGATION_ID, MEMBER_ID, USER_ID)
 
         private fun errorJson(
             code: String,
@@ -83,6 +96,13 @@ class RemoveMemberControllerTest : AbstractControllerTest() {
             listOf(
                 Scenario(InvalidInvestigationId("x"), HttpStatus.BAD_REQUEST, "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
                 Scenario(InvalidMemberId("x"), HttpStatus.BAD_REQUEST, "INVALID_MEMBER_ID", "Invalid member id"),
+                Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
+                Scenario(
+                    InvestigationNotFound(InvestigationIdMother.random()),
+                    HttpStatus.NOT_FOUND,
+                    "INVESTIGATION_NOT_FOUND",
+                    "Investigation not found",
+                ),
                 Scenario(
                     MemberNotFound(InvestigationIdMother.random(), MemberIdMother.random()),
                     HttpStatus.NOT_FOUND,

@@ -34,6 +34,7 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import java.time.OffsetDateTime
@@ -96,16 +97,7 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a missing caseId is answered with 400 INVALID_REQUEST`() {
-        post("""{"userId": "$USER_ID"}""")
-            .expectStatus().isBadRequest
-            .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
-
-        Mockito.verifyNoInteractions(handler)
-    }
-
-    @Test
-    fun `a missing userId is answered with 400 INVALID_REQUEST`() {
-        post("""{"caseId": "$CASE_ID"}""")
+        post("""{"other": "value"}""")
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -123,7 +115,8 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a body that is not json is answered with 415 INVALID_REQUEST`() {
-        client.post().uri(PATH)
+        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
+            .post().uri(PATH)
             .contentType(MediaType.TEXT_PLAIN)
             .bodyValue(REQUEST)
             .exchange()
@@ -151,13 +144,23 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `the old unversioned path stays unauthorized with the open property on`() {
+    fun `creating without a token is answered with 401 and the handler is not called`() {
+        client.post().uri(PATH).contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `the old unversioned path stays unauthorized`() {
         client.post().uri("/api/investigations").contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
             .expectStatus().isUnauthorized
     }
 
     private fun post(body: String) =
-        client.post().uri(PATH)
+        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
+            .post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body)
             .exchange()
@@ -185,7 +188,7 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val CASE_ID = "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11"
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
-        private const val REQUEST = """{"caseId": "$CASE_ID", "userId": "$USER_ID"}"""
+        private const val REQUEST = """{"caseId": "$CASE_ID"}"""
         private val COMMAND = CreateInvestigationCommand(caseId = CASE_ID, userId = USER_ID)
 
         private val INVESTIGATION_JSON =

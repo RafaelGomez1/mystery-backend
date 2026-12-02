@@ -1,3 +1,6 @@
 package mystery.game.backend.investigation.members.application.search
 
-data class SearchMembersQuery(val investigationId: String)
+data class SearchMembersQuery(
+    val investigationId: String,
+    val userId: String,
+)

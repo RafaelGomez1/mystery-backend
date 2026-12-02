@@ -1,13 +1,14 @@
-# Start an investigation, or get the user's active one for the case. Open locally with OPEN_INVESTIGATION_CREATION=true.
+# Start an investigation, or get the signed-in user's active one for the case. The owner is the user of the access token:
+# put accessToken in http-client.private.env.json next to http-client.env.json (gitignored), taken from tools/auth0-login.
 # Pick the "local" environment (http-client.env.json) in the run configuration selector.
 
 ### Create (200). Sending it again returns the same investigation
 POST {{baseUrl}}/v1/api/investigations
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
-  "caseId": "{{caseId}}",
-  "userId": "{{userId}}"
+  "caseId": "{{caseId}}"
 }
 
 > {%

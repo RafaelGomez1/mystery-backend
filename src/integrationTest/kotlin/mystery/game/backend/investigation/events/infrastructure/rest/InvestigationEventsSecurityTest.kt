@@ -35,7 +35,7 @@ class InvestigationEventsSecurityTest : AbstractControllerTest() {
     private lateinit var latestHandler: FindLatestSequenceQueryHandler
 
     @Test
-    fun `recording an event without a token is unauthorized when the open property is off`() {
+    fun `recording an event without a token is unauthorized when the open events property is off`() {
         client.post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"type": "stage.unlocked", "stage": "2", "progressVersion": 3}""")
@@ -46,14 +46,14 @@ class InvestigationEventsSecurityTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `listing events without a token is unauthorized when the open property is off`() {
+    fun `listing events without a token is unauthorized when the open events property is off`() {
         client.get().uri(HISTORY_PATH).exchange().expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(searchHandler)
     }
 
     @Test
-    fun `subscribing to the stream without a token is unauthorized when the open property is off`() {
+    fun `subscribing to the stream without a token is unauthorized when the open events property is off`() {
         client.get().uri("$PATH?role=DISPLAY").accept(MediaType.TEXT_EVENT_STREAM).exchange().expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(searchHandler, latestHandler)

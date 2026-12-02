@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.http.MediaType
+import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -14,14 +15,15 @@ import kotlin.test.assertTrue
 
 class StartInvestigationE2ETest : AbstractE2ETest() {
     @Test
-    fun `a client can start an investigation without a token and gets the same one when starting it again`() {
+    fun `a signed-in client can start an investigation and gets the same one when starting it again`() {
         val caseId = UUID.randomUUID().toString()
         val userId = UUID.randomUUID().toString()
-        val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId, "userId" to userId)
+        val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
+        val signedIn = clientAuthenticatedAs(userId)
         val expected =
             FileLoaderForTest.load("investigation/responses/investigation-created.json", "caseId" to caseId, "userId" to userId)
 
-        val created = start(request)
+        val created = start(signedIn, request)
 
         JSONAssert.assertEquals(expected, created, JSONCompareMode.LENIENT)
         val id = UUID.fromString(JsonPath.read<String>(created, "$.id"))
@@ -29,15 +31,18 @@ class StartInvestigationE2ETest : AbstractE2ETest() {
         assertTrue(Regex("""\d{8}""").matches(displayCode), "display code is not 8 digits: $displayCode")
         OffsetDateTime.parse(JsonPath.read<String>(created, "$.startedAt"))
 
-        val repeated = start(request)
+        val repeated = start(signedIn, request)
 
         JSONAssert.assertEquals(expected, repeated, JSONCompareMode.LENIENT)
         assertEquals(id.toString(), JsonPath.read<String>(repeated, "$.id"))
         assertEquals(displayCode, JsonPath.read<String>(repeated, "$.displayCode"))
     }
 
-    private fun start(request: String): String =
-        client.post().uri("/v1/api/investigations")
+    private fun start(
+        signedIn: WebTestClient,
+        request: String,
+    ): String =
+        signedIn.post().uri("/v1/api/investigations")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(request)
             .exchange()

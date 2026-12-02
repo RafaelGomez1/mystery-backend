@@ -1,8 +1,10 @@
-# Remove a member from an investigation. Open locally with OPEN_INVESTIGATION_MEMBERS=true.
+# Remove a member from an investigation.
+# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
 # {{memberId}} is set by register-detective.http.
 
 ### Remove a member (204)
 DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/{{memberId}}
+Authorization: Bearer {{accessToken}}
 
 > {%
     client.test("204", function () {
@@ -12,6 +14,7 @@ DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/{{memberId}
 
 ### Member not in the investigation (404 MEMBER_NOT_FOUND)
 DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/00000000-0000-4000-8000-000000000000
+Authorization: Bearer {{accessToken}}
 
 > {%
     client.test("404 MEMBER_NOT_FOUND", function () {
@@ -22,6 +25,7 @@ DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/00000000-00
 
 ### Invalid member id (400 INVALID_MEMBER_ID)
 DELETE {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/not-a-uuid
+Authorization: Bearer {{accessToken}}
 
 > {%
     client.test("400 INVALID_MEMBER_ID", function () {

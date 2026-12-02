@@ -4,6 +4,8 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.members.application.search.SearchMembersQuery
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
+import mystery.game.backend.investigation.members.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.members.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.members.domain.exception.MemberException
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
 import mystery.game.backend.investigation.members.mother.DetectiveNameMother
@@ -19,6 +21,7 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import java.time.OffsetDateTime
@@ -91,7 +94,17 @@ class SearchMembersControllerTest : AbstractControllerTest() {
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
 
-    private fun get() = client.get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
+    @Test
+    fun `listing members without a token is answered with 401 and the handler is not called`() {
+        client.get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    private fun get() =
+        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) }).get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
 
     private fun display() =
         MemberMother.display(
@@ -120,7 +133,8 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         private const val DISPLAY_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         private const val DETECTIVE_ID = "8e2a4c91-6b3d-4f50-a7c8-1d9e0b5f3a62"
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/members"
-        private val QUERY = SearchMembersQuery(INVESTIGATION_ID)
+        private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
+        private val QUERY = SearchMembersQuery(INVESTIGATION_ID, USER_ID)
 
         private fun errorJson(
             code: String,
@@ -131,6 +145,13 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         fun scenarios(): List<Scenario> =
             listOf(
                 Scenario(InvalidInvestigationId("x"), HttpStatus.BAD_REQUEST, "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
+                Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
+                Scenario(
+                    InvestigationNotFound(InvestigationIdMother.random()),
+                    HttpStatus.NOT_FOUND,
+                    "INVESTIGATION_NOT_FOUND",
+                    "Investigation not found",
+                ),
             )
     }
 }

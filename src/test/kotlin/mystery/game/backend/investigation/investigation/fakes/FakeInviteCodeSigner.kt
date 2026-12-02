@@ -16,6 +16,8 @@ class FakeInviteCodeSigner : InviteCodeSigner {
         issued = 0
     }
 
+    fun assertNothingIssued() = issued shouldBe 0
+
     fun unsignedCode(): InviteCode = InviteCodeMother.of("unsigned.invite.code")
 
     fun assertVerifiesTo(

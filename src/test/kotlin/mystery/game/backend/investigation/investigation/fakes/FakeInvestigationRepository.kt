@@ -35,6 +35,7 @@ class FakeInvestigationRepository :
         willFailWith {
             when (criteria) {
                 is FindInvestigationCriteria.ById -> elements[criteria.id]
+                is FindInvestigationCriteria.ByIdAndOwner -> elements[criteria.id]?.takeIf { it.userId == criteria.userId }
                 is FindInvestigationCriteria.ActiveByUserAndCase ->
                     elements.values.firstOrNull {
                         it.userId == criteria.userId && it.caseId == criteria.caseId && it.isActive()

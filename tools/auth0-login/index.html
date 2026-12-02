@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8"><title>Auth0 token check</title></head>
+  <body>
+    <h3>Auth0 token check (local only)</h3>
+    <button id="login">Sign in with Google</button>
+    <button id="logout">Sign out</button>
+    <button id="register" disabled>POST /v1/api/users</button>
+    <label>API <input id="api" value="http://localhost:8080" size="28"></label>
+    <p id="status">Loading...</p>
+    <pre id="response"></pre>
+    <pre id="out"></pre>
+    <script src="https://cdn.auth0.com/js/auth0-spa-js/2.1/auth0-spa-js.production.js"></script>
+    <script>
+      const DOMAIN = "mystery-game.eu.auth0.com";
+      const CLIENT_ID = "8zmUBeNZ59JfNvhdbcxwAGDmMRyEqUuu";
+      const AUDIENCE = "https://api.mystery.local";
+      const CLAIM = "https://mystery.local/user_id";
+      const out = document.getElementById("out");
+      const status = document.getElementById("status");
+      const loginButton = document.getElementById("login");
+      const logoutButton = document.getElementById("logout");
+
+      const decode = (jwt) => JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+
+      (async () => {
+        const params = new URLSearchParams(location.search);
+        if (params.has("error")) {
+          status.textContent = "Auth0 error: " + params.get("error") + " - " + params.get("error_description");
+          history.replaceState({}, "", "/");
+        }
+
+        const client = await auth0.createAuth0Client({
+          domain: DOMAIN,
+          clientId: CLIENT_ID,
+          useRefreshTokens: true,
+          cacheLocation: "memory",
+          authorizationParams: { redirect_uri: window.location.origin, audience: AUDIENCE, scope: "openid profile email offline_access" },
+        });
+
+        let callbackFailed = false;
+        if (params.has("code") && params.has("state")) {
+          try {
+            await client.handleRedirectCallback();
+          } catch (error) {
+            callbackFailed = true;
+            status.textContent = "Sign-in callback failed: " + error.message;
+          }
+          history.replaceState({}, "", "/");
+        }
+
+        loginButton.onclick = () => client.loginWithRedirect({ authorizationParams: { prompt: "select_account" } });
+        logoutButton.onclick = () => client.logout({ logoutParams: { returnTo: window.location.origin } });
+
+        const signedIn = await client.isAuthenticated();
+        loginButton.disabled = signedIn;
+        logoutButton.disabled = !signedIn;
+        if (!signedIn) {
+          if (!params.has("error") && !callbackFailed) status.textContent = "Signed out.";
+          return;
+        }
+
+        status.textContent = "Signed in.";
+        const registerButton = document.getElementById("register");
+        registerButton.disabled = false;
+        registerButton.onclick = async () => {
+          const response = document.getElementById("response");
+          response.textContent = "Calling...";
+          try {
+            const fresh = await client.getTokenSilently();
+            const result = await fetch(document.getElementById("api").value + "/v1/api/users", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + fresh },
+            });
+            response.textContent = "HTTP " + result.status + "\n" + (await result.text());
+          } catch (error) {
+            response.textContent = "Request failed (is the backend running, and CORS_ALLOWED_ORIGINS set?): " + error;
+          }
+        };
+        const token = await client.getTokenSilently();
+        const claims = decode(token);
+        out.textContent =
+          "iss: " + claims.iss + "\naud: " + JSON.stringify(claims.aud) + "\nexp: " + new Date(claims.exp * 1000).toISOString() +
+          "\nuser_id claim: " + claims[CLAIM] + "\n\naccess token (copy into http-client.private.env.json, never into chat):\n\n" + token;
+      })();
+    </script>
+  </body>
+</html>

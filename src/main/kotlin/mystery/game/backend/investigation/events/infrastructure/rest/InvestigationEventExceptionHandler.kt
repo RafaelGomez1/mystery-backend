@@ -8,7 +8,9 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidPageSiz
 import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
+import mystery.game.backend.investigation.events.domain.exception.InvestigationNotFound
 import mystery.game.backend.shared.clock.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
@@ -32,6 +34,9 @@ class InvestigationEventExceptionHandler(
         return when (e) {
             is InvalidInvestigationId ->
                 respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_INVESTIGATION_ID, "Invalid investigation id")
+            is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_USER_ID, "Invalid user id")
+            is InvestigationNotFound ->
+                respond(HttpStatus.NOT_FOUND, InvestigationEventErrorCode.INVESTIGATION_NOT_FOUND, "Investigation not found")
             is InvalidStageId -> respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_STAGE_ID, "Invalid stage id")
             is InvalidProgressVersion ->
                 respond(HttpStatus.BAD_REQUEST, InvestigationEventErrorCode.INVALID_PROGRESS_VERSION, "Invalid progress version")

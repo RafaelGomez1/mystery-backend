@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.flow
 import mystery.game.backend.infrastructure.api.SearchMembersApi
 import mystery.game.backend.infrastructure.contract.MemberResponse
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
+import mystery.game.backend.shared.security.authenticatedUserId
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -14,5 +15,5 @@ class SearchMembersController(
     private val mapper = SearchMembersApiMapper()
 
     override fun searchMembers(investigationId: String): Flow<MemberResponse> =
-        flow { handler.handle(mapper.toQuery(investigationId)).forEach { emit(mapper.toResponse(it)) } }
+        flow { handler.handle(mapper.toQuery(investigationId, authenticatedUserId())).forEach { emit(mapper.toResponse(it)) } }
 }

@@ -18,7 +18,6 @@ import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
-import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
 @WebFluxTest(
@@ -30,7 +29,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
     ],
 )
 @Import(MemberExceptionHandler::class)
-@TestPropertySource(properties = ["mystery.security.open-investigation-members=false"])
 class MembersSecurityTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var registerDisplayHandler: RegisterDisplayCommandHandler
@@ -45,7 +43,7 @@ class MembersSecurityTest : AbstractControllerTest() {
     private lateinit var removeHandler: RemoveMemberCommandHandler
 
     @Test
-    fun `registering a display needs no token even when the open property is off`() =
+    fun `registering a display needs no token`() =
         runTest {
             Mockito.`when`(registerDisplayHandler.handle(RegisterDisplayCommand(INVESTIGATION_ID, "04817352"))).thenReturn(MemberMother.display())
 
@@ -57,7 +55,7 @@ class MembersSecurityTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `registering a detective needs no token even when the open property is off`() =
+    fun `registering a detective needs no token`() =
         runTest {
             Mockito.`when`(registerDetectiveHandler.handle(RegisterDetectiveCommand(INVESTIGATION_ID, "payload.signature")))
                 .thenReturn(MemberMother.detective())
@@ -86,14 +84,14 @@ class MembersSecurityTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `listing members without a token is unauthorized when the open property is off`() {
+    fun `listing members without a token is unauthorized`() {
         client.get().uri(MEMBERS_PATH).exchange().expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(searchHandler)
     }
 
     @Test
-    fun `removing a member without a token is unauthorized when the open property is off`() {
+    fun `removing a member without a token is unauthorized`() {
         client.delete().uri("$MEMBERS_PATH/3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01").exchange().expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(removeHandler)

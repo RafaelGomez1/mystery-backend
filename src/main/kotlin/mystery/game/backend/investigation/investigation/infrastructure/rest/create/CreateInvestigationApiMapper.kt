@@ -9,8 +9,10 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.infrastructure.contract.InvestigationStatus as ApiInvestigationStatus
 
 class CreateInvestigationApiMapper {
-    fun toCommand(request: CreateInvestigationRequest): CreateInvestigationCommand =
-        CreateInvestigationCommand(caseId = request.caseId, userId = request.userId)
+    fun toCommand(
+        request: CreateInvestigationRequest,
+        userId: String,
+    ): CreateInvestigationCommand = CreateInvestigationCommand(caseId = request.caseId, userId = userId)
 
     fun toResponse(result: CreateInvestigationResult): InvestigationResponse {
         val investigation = result.investigation

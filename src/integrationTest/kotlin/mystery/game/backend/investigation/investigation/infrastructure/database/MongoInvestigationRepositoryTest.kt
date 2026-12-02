@@ -359,6 +359,38 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
+    fun `find by id and owner returns the investigation of any status to its owner`() = runTest {
+        val investigations =
+            listOf(
+                InvestigationMother.ongoing(),
+                InvestigationMother.paused(),
+                InvestigationMother.canceled(),
+                InvestigationMother.finished(),
+            )
+        investigations.forEach { repository.save(it) }
+
+        investigations.forEach {
+            assertEquals(it, repository.find(FindInvestigationCriteria.ByIdAndOwner(it.id, it.userId)), "status ${it.status}")
+        }
+    }
+
+    @Test
+    fun `find by id and owner returns null to another user`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        repository.save(investigation)
+
+        assertNull(repository.find(FindInvestigationCriteria.ByIdAndOwner(investigation.id, UserIdMother.random())))
+    }
+
+    @Test
+    fun `find by id and owner returns null for an unknown id`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        repository.save(investigation)
+
+        assertNull(repository.find(FindInvestigationCriteria.ByIdAndOwner(InvestigationIdMother.random(), investigation.userId)))
+    }
+
+    @Test
     fun `find active by display code returns an ongoing or paused investigation`() = runTest {
         val ongoing = InvestigationMother.ongoing()
         val paused = InvestigationMother.paused()

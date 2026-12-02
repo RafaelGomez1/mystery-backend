@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.http.MediaType
+import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -15,11 +16,16 @@ import kotlin.test.assertTrue
 class JoinInvestigationE2ETest : AbstractE2ETest() {
     @Test
     fun `a detective joins with an invite code, the display joins with the display code, and the detective is then removed`() {
-        val investigation = startInvestigation()
+        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
+        val investigation = startInvestigation(owner)
         val investigationId = JsonPath.read<String>(investigation, "$.id")
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
 
-        val invite = issueInviteCode(investigationId)
+        clientAuthenticatedAs(UUID.randomUUID().toString()).post().uri("/v1/api/investigations/$investigationId/invite-code")
+            .exchange()
+            .expectStatus().isNotFound
+
+        val invite = issueInviteCode(owner, investigationId)
         val inviteCode = JsonPath.read<String>(invite, "$.code")
         assertTrue(inviteCode.isNotBlank())
         OffsetDateTime.parse(JsonPath.read<String>(invite, "$.expiresAt"))
@@ -52,7 +58,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         val displayId = UUID.fromString(JsonPath.read<String>(display, "$.id")).toString()
         OffsetDateTime.parse(JsonPath.read<String>(display, "$.registeredAt"))
 
-        val both = listMembers(investigationId)
+        val both = listMembers(owner, investigationId)
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "members/responses/display-and-detective-listed.json",
@@ -66,7 +72,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         )
         assertEquals(2, JsonPath.read<List<Any>>(both, "$").size)
 
-        client.delete().uri("/v1/api/investigations/$investigationId/members/$detectiveId")
+        owner.delete().uri("/v1/api/investigations/$investigationId/members/$detectiveId")
             .exchange()
             .expectStatus().isNoContent
             .expectBody().isEmpty
@@ -77,19 +83,18 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
                 "investigationId" to investigationId,
                 "displayId" to displayId,
             ),
-            listMembers(investigationId),
+            listMembers(owner, investigationId),
             JSONCompareMode.LENIENT,
         )
     }
 
-    private fun startInvestigation(): String =
-        client.post().uri("/v1/api/investigations")
+    private fun startInvestigation(owner: WebTestClient): String =
+        owner.post().uri("/v1/api/investigations")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(
                 FileLoaderForTest.load(
                     "investigation/requests/create-investigation.json",
                     "caseId" to UUID.randomUUID().toString(),
-                    "userId" to UUID.randomUUID().toString(),
                 ),
             )
             .exchange()
@@ -98,8 +103,11 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
             .returnResult()
             .responseBody!!
 
-    private fun issueInviteCode(investigationId: String): String =
-        client.post().uri("/v1/api/investigations/$investigationId/invite-code")
+    private fun issueInviteCode(
+        owner: WebTestClient,
+        investigationId: String,
+    ): String =
+        owner.post().uri("/v1/api/investigations/$investigationId/invite-code")
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)
@@ -119,8 +127,11 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
             .returnResult()
             .responseBody!!
 
-    private fun listMembers(investigationId: String): String =
-        client.get().uri("/v1/api/investigations/$investigationId/members")
+    private fun listMembers(
+        owner: WebTestClient,
+        investigationId: String,
+    ): String =
+        owner.get().uri("/v1/api/investigations/$investigationId/members")
             .accept(MediaType.APPLICATION_JSON)
             .exchange()
             .expectStatus().isOk

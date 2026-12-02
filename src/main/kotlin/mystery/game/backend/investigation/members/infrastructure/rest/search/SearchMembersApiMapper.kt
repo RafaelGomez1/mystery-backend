@@ -8,7 +8,10 @@ import mystery.game.backend.investigation.members.infrastructure.rest.MemberResp
 class SearchMembersApiMapper {
     private val responses = MemberResponseMapper()
 
-    fun toQuery(investigationId: String): SearchMembersQuery = SearchMembersQuery(investigationId)
+    fun toQuery(
+        investigationId: String,
+        userId: String,
+    ): SearchMembersQuery = SearchMembersQuery(investigationId, userId)
 
     fun toResponse(member: Member): MemberResponse = responses.toResponse(member)
 }

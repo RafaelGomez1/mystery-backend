@@ -18,6 +18,7 @@ class OpenApiPathsTest {
                 "/v1/api/investigations/{investigationId}/members/detective",
                 "/v1/api/investigations/{investigationId}/members/display",
                 "/v1/api/investigations/{investigationId}/members/{memberId}",
+                "/v1/api/users",
             ).sorted()
 
         assertEquals(expected, openApiPaths().sorted())

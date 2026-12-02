@@ -10,7 +10,9 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidPageSiz
 import mystery.game.backend.investigation.events.domain.exception.InvalidProgressVersion
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
+import mystery.game.backend.investigation.events.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
@@ -23,6 +25,7 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import kotlin.test.assertEquals
@@ -40,7 +43,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
                 .expectStatus().isNoContent
                 .expectBody().isEmpty
 
-            Mockito.verify(handler).handle(listOf(UNLOCKED_COMMAND))
+            Mockito.verify(handler).handle(listOf(UNLOCKED_COMMAND), USER_ID)
         }
 
     @Test
@@ -50,14 +53,14 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
                 .expectStatus().isNoContent
                 .expectBody().isEmpty
 
-            Mockito.verify(handler).handle(listOf(REVEALED_COMMAND))
+            Mockito.verify(handler).handle(listOf(REVEALED_COMMAND), USER_ID)
         }
 
     @ParameterizedTest
     @MethodSource("scenarios")
     fun `an investigation event failure is answered by the investigation event handler`(scenario: Scenario) =
         runTest {
-            Mockito.`when`(handler.handle(listOf(UNLOCKED_COMMAND))).thenThrow(scenario.exception)
+            Mockito.`when`(handler.handle(listOf(UNLOCKED_COMMAND), USER_ID)).thenThrow(scenario.exception)
 
             post(UNLOCKED_REQUEST)
                 .expectStatus().isEqualTo(scenario.status)
@@ -127,7 +130,8 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a body that is not json is answered with 415 INVALID_REQUEST`() {
-        client.post().uri(PATH)
+        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
+            .post().uri(PATH)
             .contentType(MediaType.TEXT_PLAIN)
             .bodyValue(UNLOCKED_REQUEST)
             .exchange()
@@ -140,7 +144,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
     @Test
     fun `an unexpected failure is answered with 500 without leaking its message`() =
         runTest {
-            Mockito.`when`(handler.handle(listOf(UNLOCKED_COMMAND))).thenThrow(IllegalStateException("database down"))
+            Mockito.`when`(handler.handle(listOf(UNLOCKED_COMMAND), USER_ID)).thenThrow(IllegalStateException("database down"))
 
             post(UNLOCKED_REQUEST)
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -156,8 +160,21 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
             .expectStatus().isUnauthorized
     }
 
-    private fun post(body: String) =
+    @Test
+    fun `recording an event without a token is answered with 401 even with the open events property on`() {
         client.post().uri(PATH)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(UNLOCKED_REQUEST)
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    private fun post(body: String) =
+        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
+            .post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body)
             .exchange()
@@ -171,6 +188,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
 
     companion object {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
+        private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
         private const val UNLOCKED_REQUEST = """{"type": "stage.unlocked", "stage": "2", "progressVersion": 3}"""
         private const val REVEALED_REQUEST = """{"type": "stage.solutionRevealed", "stage": "2", "progressVersion": 4}"""
@@ -186,6 +204,13 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
         fun scenarios(): List<Scenario> =
             listOf(
                 Scenario(InvalidInvestigationId("x"), HttpStatus.BAD_REQUEST, "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
+                Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
+                Scenario(
+                    InvestigationNotFound(InvestigationIdMother.random()),
+                    HttpStatus.NOT_FOUND,
+                    "INVESTIGATION_NOT_FOUND",
+                    "Investigation not found",
+                ),
                 Scenario(InvalidStageId("x"), HttpStatus.BAD_REQUEST, "INVALID_STAGE_ID", "Invalid stage id"),
                 Scenario(InvalidProgressVersion(-1), HttpStatus.BAD_REQUEST, "INVALID_PROGRESS_VERSION", "Invalid progress version"),
                 Scenario(InvalidSequenceNumber(-1), HttpStatus.BAD_REQUEST, "INVALID_SEQUENCE_NUMBER", "Invalid sequence number"),

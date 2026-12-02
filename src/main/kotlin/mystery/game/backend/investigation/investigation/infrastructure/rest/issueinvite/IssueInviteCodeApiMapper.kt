@@ -5,7 +5,10 @@ import mystery.game.backend.investigation.investigation.application.issueinvite.
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeResult
 
 class IssueInviteCodeApiMapper {
-    fun toCommand(investigationId: String): IssueInviteCodeCommand = IssueInviteCodeCommand(investigationId)
+    fun toCommand(
+        investigationId: String,
+        userId: String,
+    ): IssueInviteCodeCommand = IssueInviteCodeCommand(investigationId, userId)
 
     fun toResponse(result: IssueInviteCodeResult): InviteCodeResponse =
         InviteCodeResponse(code = result.code.value, expiresAt = result.expiresAt)

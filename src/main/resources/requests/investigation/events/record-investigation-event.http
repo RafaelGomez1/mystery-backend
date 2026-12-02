@@ -1,8 +1,10 @@
-# Append an event to an investigation's log. Open locally with OPEN_INVESTIGATION_EVENTS=true and SPRING_PROFILES_ACTIVE=local.
+# Append an event to an investigation's log. Only the investigation's owner can record.
+# Needs the access token of the owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
 # Run the stream requests (stream-investigation-events.http) first to watch these arrive.
 
 ### stage.unlocked (204, audience: everyone)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -19,6 +21,7 @@ Content-Type: application/json
 
 ### stage.solutionRevealed (204, audience: display and lead only)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -35,6 +38,7 @@ Content-Type: application/json
 
 ### Unknown type (400 INVALID_REQUEST)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -52,6 +56,7 @@ Content-Type: application/json
 
 ### Blank stage (400 INVALID_STAGE_ID)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -69,6 +74,7 @@ Content-Type: application/json
 
 ### Negative progress version (400 INVALID_PROGRESS_VERSION)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -86,6 +92,7 @@ Content-Type: application/json
 
 ### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
 POST {{baseUrl}}/v1/api/investigations/not-a-uuid/events
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -103,6 +110,7 @@ Content-Type: application/json
 
 ### Malformed body (400 INVALID_REQUEST)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 { "type":

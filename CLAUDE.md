@@ -90,19 +90,18 @@ saying anything is done. A person reviews and merges.
 - Never read, print or commit secrets (`local.env`, `.env*`, keys, tokens, connection strings).
 - Configuration: `src/main/resources/application.properties` is the only main property file and holds placeholders only, no secrets and
   no per-profile files. Required values have no default (a missing one stops the startup): `MONGO_DB_CONNECTION_STRING`, `MONGO_DB_NAME`,
-  `JWT_JWK_SET_URI`, `NEW_RELIC_API_KEY`, `NEW_RELIC_ACCOUNT_ID`, `INVITE_CODE_SIGNING_KEY` (at least 32 characters); `OPEN_INVESTIGATION_CREATION`, `OPEN_INVESTIGATION_EVENTS`
-  and `OPEN_INVESTIGATION_MEMBERS` default to `false`. Real environments provide them as environment variables. `src/test/resources/application-test.properties` (profile `test`, set
+  `JWT_JWK_SET_URI`, `JWT_ISSUER` (the token's `iss`, with its trailing slash), `JWT_AUDIENCE`, `NEW_RELIC_API_KEY`, `NEW_RELIC_ACCOUNT_ID`, `INVITE_CODE_SIGNING_KEY` (at least 32 characters); `JWT_USER_ID_CLAIM` is optional (defaults to `https://mystery.local/user_id`), `JWT_AUTHORIZED_PARTY` is optional (when set, only tokens whose `azp` is that client id are accepted) and `CORS_ALLOWED_ORIGINS` is optional (comma separated browser origins allowed to call the API, empty means none; locally `http://localhost:5173`); `OPEN_INVESTIGATION_EVENTS`
+  (opens only the two read paths of the events, the stream and the history; recording an event always needs a token) defaults to `false`. Real environments provide them as environment variables. `src/test/resources/application-test.properties` (profile `test`, set
   automatically for all Gradle test tasks) holds **dummy** values only and `local.env` is never loaded in tests, so tests never reach a real database
   (Mongo comes from Testcontainers).
 - Running locally: put the variables in the untracked `local.env` in the project root, a plain env file of `NAME=value` lines, and pass that
   file to the IDE run configuration of `MysteryApplication` so they reach the process as real environment variables (IntelliJ: the EnvFile
   plugin's EnvFile tab, or the IDE's own env-file support if your version has it; not verified here). Spring resolves the `${...}` placeholders
   from them, so nothing in the code or the build knows about the file and nothing local ships. Example: `SPRING_PROFILES_ACTIVE=local` (required
-  for the three `OPEN_INVESTIGATION_*` flags, which `SecurityConfiguration` only accepts with the `local` or `test` profile),
+  for the `OPEN_INVESTIGATION_EVENTS` flag, which `SecurityConfiguration` only accepts with the `local` or `test` profile),
   `MONGO_DB_CONNECTION_STRING=<Atlas SRV URI, password URL-encoded>`, `MONGO_DB_NAME=mystery-local`,
-  `JWT_JWK_SET_URI=http://localhost:9999/dummy-jwks.json`, `NEW_RELIC_API_KEY=dummy-local-api-key`, `NEW_RELIC_ACCOUNT_ID=000000`,
-  `INVITE_CODE_SIGNING_KEY=<any local string of 32+ characters>`, `OPEN_INVESTIGATION_CREATION=true`, `OPEN_INVESTIGATION_EVENTS=true`,
-  `OPEN_INVESTIGATION_MEMBERS=true`. Use the exact variable names above (no dotted Spring names). For
+  `JWT_JWK_SET_URI=http://localhost:9999/dummy-jwks.json`, `JWT_ISSUER=https://dummy.example.test/`, `JWT_AUDIENCE=https://api.mystery.local`, `NEW_RELIC_API_KEY=dummy-local-api-key`, `NEW_RELIC_ACCOUNT_ID=000000`,
+  `INVITE_CODE_SIGNING_KEY=<any local string of 32+ characters>`, `OPEN_INVESTIGATION_EVENTS=true`. Use the exact variable names above (no dotted Spring names). For
   `./gradlew bootRun`, export the same variables in the shell first. Confirm the cluster host in the startup log (`org.mongodb.driver.cluster`).
   Spring Boot 4 name: `spring.mongodb.uri` (`spring.data.mongodb.uri` is no longer valid). Run `MysteryApplication`, not `TestMysteryApplication`:
   its Testcontainers connection overrides the connection string and the app would silently use Docker. Use a dedicated development cluster or
@@ -121,7 +120,8 @@ saying anything is done. A person reviews and merges.
   Controllers handle no errors: one `<Model>ExceptionHandler` per sealed exception maps it to the
   generated error response, and one `GlobalExceptionHandler` covers everything else
   (`.claude/rules/error-handling.md`). Client messages are short and stable; technical detail goes to logs.
-- Beans: only port adapters and command/query handlers, declared with `@Bean` in `<Module>Dependencies`. No
+- Beans: only port adapters and command/query handlers, declared with `@Bean` in `<Module>Dependencies` (the one exception is the framework
+  security wiring in `shared/security/SecurityConfiguration`: filter chain, token decoder, authentication converter, CORS source). No
   `@Component`/`@Service` on use cases, mappers, domain services or adapters; controllers depend on handlers, not use cases.
 - Use `suspend` functions and `Flow` for async code. Never block (`runBlocking`, `.block()`) in main code.
   Never use stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code: it swallows cancellation.

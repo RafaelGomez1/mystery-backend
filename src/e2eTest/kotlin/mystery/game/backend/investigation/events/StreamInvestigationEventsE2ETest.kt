@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events
 
+import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
@@ -8,6 +9,7 @@ import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType
 import org.springframework.http.codec.ServerSentEvent
+import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -17,10 +19,11 @@ import kotlin.test.assertEquals
 class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     @Test
     fun `a display replays what it missed and then receives new events as they are recorded`() {
-        val investigationId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
+        val investigationId = startInvestigation(owner)
         val missedStage = "stage-${UUID.randomUUID()}"
         val liveStage = "stage-${UUID.randomUUID()}"
-        record(investigationId, missedStage)
+        record(owner, investigationId, missedStage)
 
         val replayedSeen = CompletableFuture<Unit>()
         val received =
@@ -37,7 +40,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
                 .toFuture()
 
         replayedSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
-        record(investigationId, liveStage)
+        record(owner, investigationId, liveStage)
         val events = received.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertStreamed(events[0], investigationId, sequence = 1, stage = missedStage, replayed = true)
@@ -45,14 +48,33 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     }
 
     private fun record(
+        owner: WebTestClient,
         investigationId: String,
         stage: String,
     ) {
-        client.post().uri("/v1/api/investigations/$investigationId/events")
+        owner.post().uri("/v1/api/investigations/$investigationId/events")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(FileLoaderForTest.load("events/requests/record-stage-unlocked.json", "stage" to stage))
             .exchange()
             .expectStatus().isNoContent
+    }
+
+    private fun startInvestigation(owner: WebTestClient): String {
+        val started =
+            owner.post().uri("/v1/api/investigations")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(
+                    FileLoaderForTest.load(
+                        "investigation/requests/create-investigation.json",
+                        "caseId" to UUID.randomUUID().toString(),
+                    ),
+                )
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+        return JsonPath.read(started, "$.id")
     }
 
     private fun assertStreamed(
