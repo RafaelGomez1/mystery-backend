@@ -414,7 +414,10 @@ paths:
         event id the stream starts after the latest event and sends no backlog; with one (`Last-Event-ID` header,
         or `lastEventId` query parameter, the header winning) it first replays the events after it, flagged
         `replayed`, then continues live. Each SSE event has `id` = sequence, `event` = type and `data` = the JSON
-        of `StreamedInvestigationEvent`. A `: heartbeat` comment is sent every 20 seconds.
+        of `StreamedInvestigationEvent`. A `: heartbeat` comment is sent every 20 seconds. Phone events
+        (`phone.messageReceived`, `phone.callReceived`) appear on the stream once their delay has elapsed: the server
+        promotes the due ones into the event log, with the next sequence number, while the stream is open and when it
+        opens.
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
         gets no body. A seat exists only for a real investigation, so an unknown investigation is answered `401`. A
         client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
@@ -1788,13 +1791,106 @@ components:
       type: object
       description: >
         Facts of the event. `stage` is set on stage and hint events and `hint` only on hint events; both are `null`
-        on events that carry no data, such as `investigation.ended`.
+        on events that carry no data, such as `investigation.ended`. `phone.messageReceived` events set
+        `phoneEventId`, `sender` and `content`; `phone.callReceived` events set `phoneEventId`, `caller` and
+        `recording`. A field that does not apply to the event type is absent or `null`.
       properties:
         stage:
           type: string
         hint:
           type: string
           format: uuid
+        phoneEventId:
+          type: string
+          description: Identifier of the phone event in the case, stable across investigations.
+        sender:
+          $ref: '#/components/schemas/PhoneSenderPayload'
+        content:
+          $ref: '#/components/schemas/PhoneMessageContentPayload'
+        caller:
+          $ref: '#/components/schemas/PhoneSenderPayload'
+        recording:
+          type: string
+          description: Object key of the recorded call in the media storage.
+    PhoneSenderPayload:
+      type: object
+      description: Who sent a message or called, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/KnownPhoneSenderPayload'
+        - $ref: '#/components/schemas/UnknownPhoneSenderPayload'
+      discriminator:
+        propertyName: type
+        mapping:
+          known: '#/components/schemas/KnownPhoneSenderPayload'
+          unknown: '#/components/schemas/UnknownPhoneSenderPayload'
+    KnownPhoneSenderPayload:
+      type: object
+      required:
+        - type
+        - characterId
+        - name
+      properties:
+        type:
+          type: string
+        characterId:
+          type: string
+        name:
+          type: string
+    UnknownPhoneSenderPayload:
+      type: object
+      required:
+        - type
+        - label
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+    PhoneMessageContentPayload:
+      type: object
+      description: The content of a phone message, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/TextPhoneContentPayload'
+        - $ref: '#/components/schemas/ImagePhoneContentPayload'
+        - $ref: '#/components/schemas/VoiceNotePhoneContentPayload'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/TextPhoneContentPayload'
+          image: '#/components/schemas/ImagePhoneContentPayload'
+          voiceNote: '#/components/schemas/VoiceNotePhoneContentPayload'
+    TextPhoneContentPayload:
+      type: object
+      required:
+        - type
+        - text
+      properties:
+        type:
+          type: string
+        text:
+          type: string
+    ImagePhoneContentPayload:
+      type: object
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+        key:
+          type: string
+          description: Object key of the image in the media storage.
+    VoiceNotePhoneContentPayload:
+      type: object
+      required:
+        - type
+        - key
+      properties:
+        type:
+          type: string
+        key:
+          type: string
+          description: Object key of the voice note in the media storage.
     StreamedInvestigationEventSse:
       type: object
       description: >
@@ -1821,6 +1917,9 @@ components:
         type:
           type: string
           example: stage.unlocked
+          description: >
+            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
+            `phone.messageReceived` or `phone.callReceived`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:
@@ -1850,6 +1949,9 @@ components:
         type:
           type: string
           example: stage.unlocked
+          description: >
+            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
+            `phone.messageReceived` or `phone.callReceived`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:

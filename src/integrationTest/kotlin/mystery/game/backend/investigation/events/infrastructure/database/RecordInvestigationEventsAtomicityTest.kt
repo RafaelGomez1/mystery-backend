@@ -9,11 +9,22 @@ import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventCommand
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.events.application.record.PhoneContentToRecord
+import mystery.game.backend.investigation.events.application.record.PhoneSenderToRecord
+import mystery.game.backend.investigation.events.application.record.RecordPhoneCallReceived
+import mystery.game.backend.investigation.events.application.record.RecordPhoneMessageReceived
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.HintRevealed
+import mystery.game.backend.investigation.events.domain.DelayedEvent
+import mystery.game.backend.investigation.events.domain.DelayedEventRepository
+import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
+import mystery.game.backend.investigation.investigation.infrastructure.database.SavesThenFailsDelayedEventRepository
+import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
+import mystery.game.backend.investigation.events.domain.PhoneCallReceived
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
@@ -55,19 +66,22 @@ import kotlin.test.assertTrue
     MongoInvestigationEventRepository::class,
     MongoSequenceNumberAllocator::class,
     MongoInvestigationRepository::class,
+    MongoDelayedEventRepository::class,
 )
 class RecordInvestigationEventsAtomicityTest(
     @Autowired private val repository: InvestigationEventRepository,
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val allocator: SequenceNumberAllocator,
     @Autowired private val jpaRepository: JpaInvestigationEventRepository,
+    @Autowired private val delayedEvents: DelayedEventRepository,
+    @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
     @Autowired private val manager: ReactiveMongoTransactionManager,
-    @Autowired transactions: TransactionRunner,
+    @Autowired private val transactions: TransactionRunner,
 ) {
     private val owner = UserIdMother.random()
     private val ownerId = owner.value.toString()
-    private val handler = RecordInvestigationEventsCommandHandler(repository, investigations, allocator, clock, transactions)
+    private val handler = RecordInvestigationEventsCommandHandler(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
 
     @Test
     fun `a failing batch leaves no event and no gap, and the same batch can then be recorded once`() = runTest {
@@ -101,7 +115,15 @@ class RecordInvestigationEventsAtomicityTest(
     fun `two concurrent batches for the same investigation are both stored with consecutive events`() = runTest {
         val investigationId = ownedInvestigationId()
         val patientHandler =
-            RecordInvestigationEventsCommandHandler(repository, investigations, allocator, clock, MongoTransactionRunner(manager, 10))
+            RecordInvestigationEventsCommandHandler(
+                repository,
+                delayedEvents,
+                investigations,
+                allocator,
+                idGenerator,
+                clock,
+                MongoTransactionRunner(manager, 10),
+            )
         val throwawayId = ownedInvestigationId().value.toString()
         patientHandler.handle(listOf(RecordStageUnlocked(throwawayId, "warm-up")), ownerId)
 
@@ -117,6 +139,70 @@ class RecordInvestigationEventsAtomicityTest(
         assertEquals(setOf("A", "B"), stages.toSet())
     }
 
+    @Test
+    fun `a batch with a trigger event, an immediate phone event and a delayed one commits atomically`() = runTest {
+        val investigationId = ownedInvestigationId()
+
+        handler.handle(phoneBatch(investigationId), ownerId)
+
+        val recorded = storedEvents(investigationId)
+        assertEquals(listOf(1L, 2L), recorded.map { it.sequence.value })
+        assertTrue(recorded[0].payload is StageUnlocked)
+        assertTrue(recorded[1].payload is PhoneMessageReceived)
+        val pending = pendingDelayedEvents(investigationId)
+        assertTrue(pending.single().payload is PhoneCallReceived)
+        assertEquals(owner, pending.single().ownerId)
+    }
+
+    @Test
+    fun `delayed events sharing a delay keep their authoring order when they become due`() = runTest {
+        val investigationId = ownedInvestigationId()
+        val first = RecordPhoneCallReceived(investigationId.value.toString(), "first", 3600, PhoneSenderToRecord.Unknown("a"), "calls/a.mp3")
+        val second = RecordPhoneCallReceived(investigationId.value.toString(), "second", 3600, PhoneSenderToRecord.Unknown("b"), "calls/b.mp3")
+
+        handler.handle(listOf(first, second), ownerId)
+
+        assertEquals(
+            listOf("first", "second"),
+            pendingDelayedEvents(investigationId).map { (it.payload as PhoneCallReceived).phoneEventId.value },
+        )
+    }
+
+    @Test
+    fun `a failing immediate event rolls back the delayed rows of its batch`() = runTest {
+        val investigationId = ownedInvestigationId()
+        repository.save(collidingEvent(investigationId, 2))
+
+        assertFailsWith<EventSequenceAlreadyRecorded> { handler.handle(phoneBatch(investigationId), ownerId) }
+
+        assertFalse(repository.exists(bySequence(investigationId, 1)))
+        assertEquals(emptyList(), pendingDelayedEvents(investigationId))
+    }
+
+    @Test
+    fun `a failure when the delayed row is saved leaves no event recorded`() = runTest {
+        val investigationId = ownedInvestigationId()
+        val failing =
+            RecordInvestigationEventsCommandHandler(
+                repository,
+                SavesThenFailsDelayedEventRepository(delayedEvents),
+                investigations,
+                allocator,
+                idGenerator,
+                clock,
+                transactions,
+            )
+
+        assertFailsWith<IllegalStateException> { failing.handle(phoneBatch(investigationId), ownerId) }
+
+        assertEquals(emptyList(), storedEvents(investigationId))
+        assertEquals(emptyList(), pendingDelayedEvents(investigationId))
+
+        handler.handle(phoneBatch(investigationId), ownerId)
+
+        assertEquals(listOf(1L, 2L), storedEvents(investigationId).map { it.sequence.value })
+    }
+
     private suspend fun ownedInvestigationId(): InvestigationId {
         val investigation = InvestigationMother.ongoing(userId = owner)
         investigations.save(investigation)
@@ -130,6 +216,24 @@ class RecordInvestigationEventsAtomicityTest(
         listOf(
             RecordStageUnlocked(investigationId.value.toString(), stage),
             RecordStageSolutionRevealed(investigationId.value.toString(), stage),
+        )
+
+    private fun phoneBatch(investigationId: InvestigationId): List<RecordInvestigationEventCommand> =
+        listOf(
+            RecordStageUnlocked(investigationId.value.toString(), "1"),
+            RecordPhoneMessageReceived(
+                investigationId.value.toString(),
+                "immediate",
+                0,
+                PhoneSenderToRecord.Known("c1", "Ada"),
+                PhoneContentToRecord.Text("Hello"),
+            ),
+            RecordPhoneCallReceived(investigationId.value.toString(), "later", 3600, PhoneSenderToRecord.Unknown("Blocked"), "calls/a.mp3"),
+        )
+
+    private suspend fun pendingDelayedEvents(investigationId: InvestigationId): List<DelayedEvent> =
+        delayedEvents.search(
+            SearchDelayedEventsCriteria.DueOf(investigationId, OffsetDateTime.now(ZoneOffset.UTC).plusDays(1), PageSizeMother.of(10)),
         )
 
     private fun collidingEvent(
@@ -167,5 +271,6 @@ class RecordInvestigationEventsAtomicityTest(
             is StageSolutionRevealed -> payload.stage.value
             is HintRevealed -> payload.stage.value
             is InvestigationEnded -> error("An ended event has no stage")
+            is PhoneMessageReceived, is PhoneCallReceived -> error("A phone event has no stage")
         }
 }

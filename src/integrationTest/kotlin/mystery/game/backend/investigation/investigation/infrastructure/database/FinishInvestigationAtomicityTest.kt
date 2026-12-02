@@ -4,6 +4,9 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.events.domain.DelayedEventRepository
+import mystery.game.backend.investigation.events.infrastructure.database.MongoDelayedEventRepository
+import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
@@ -47,15 +50,18 @@ import kotlin.test.assertTrue
     MongoInvestigationRepository::class,
     MongoInvestigationEventRepository::class,
     MongoSequenceNumberAllocator::class,
+    MongoDelayedEventRepository::class,
 )
 class FinishInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val events: InvestigationEventRepository,
     @Autowired private val allocator: SequenceNumberAllocator,
+    @Autowired private val delayedEvents: DelayedEventRepository,
+    @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
     @Autowired transactions: TransactionRunner,
 ) {
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, investigations, allocator, clock, transactions)
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
     private val handler = FinishInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
 
     @Test

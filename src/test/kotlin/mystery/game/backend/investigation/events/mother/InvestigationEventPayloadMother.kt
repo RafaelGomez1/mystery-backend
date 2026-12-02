@@ -2,6 +2,12 @@ package mystery.game.backend.investigation.events.mother
 
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.MediaKey
+import mystery.game.backend.investigation.events.domain.PhoneCallReceived
+import mystery.game.backend.investigation.events.domain.PhoneEventId
+import mystery.game.backend.investigation.events.domain.PhoneMessageContent
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.domain.PhoneSender
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
@@ -19,6 +25,8 @@ object InvestigationEventPayloadMother {
             StageSolutionRevealed::class to { stageSolutionRevealed() },
             HintRevealed::class to { hintRevealed() },
             InvestigationEnded::class to { investigationEnded() },
+            PhoneMessageReceived::class to { phoneMessageReceived() },
+            PhoneCallReceived::class to { phoneCallReceived() },
         )
 
     fun all(): List<InvestigationEventPayload> = factories.values.map { it() }
@@ -42,4 +50,16 @@ object InvestigationEventPayloadMother {
         stage: StageId = StageIdMother.random(),
         hint: HintId = HintIdMother.random(),
     ): HintRevealed = HintRevealed(stage, hint)
+
+    fun phoneMessageReceived(
+        id: PhoneEventId = PhoneEventIdMother.random(),
+        sender: PhoneSender = PhoneSenderMother.random(),
+        content: PhoneMessageContent = PhoneMessageContentMother.random(),
+    ): PhoneMessageReceived = PhoneMessageReceived(id, sender, content)
+
+    fun phoneCallReceived(
+        id: PhoneEventId = PhoneEventIdMother.random(),
+        caller: PhoneSender = PhoneSenderMother.random(),
+        recording: MediaKey = MediaKeyMother.random(),
+    ): PhoneCallReceived = PhoneCallReceived(id, caller, recording)
 }

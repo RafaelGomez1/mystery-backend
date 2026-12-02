@@ -2,9 +2,26 @@ package mystery.game.backend.investigation.investigation.infrastructure.caserule
 
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQuery
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
+import mystery.game.backend.cases.cases.application.outline.MessageContentView
+import mystery.game.backend.cases.cases.application.outline.PhoneActionView
+import mystery.game.backend.cases.cases.application.outline.PhoneEventView
+import mystery.game.backend.cases.cases.application.outline.SenderView
 import mystery.game.backend.cases.cases.application.outline.StageOutlineView
+import mystery.game.backend.cases.cases.application.outline.TriggerQuery
 import mystery.game.backend.investigation.investigation.domain.CaseOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.CharacterId
+import mystery.game.backend.investigation.investigation.domain.CharacterName
+import mystery.game.backend.investigation.investigation.domain.MediaKey
+import mystery.game.backend.investigation.investigation.domain.MessageText
+import mystery.game.backend.investigation.investigation.domain.PhoneActionOutline
+import mystery.game.backend.investigation.investigation.domain.PhoneContentOutline
+import mystery.game.backend.investigation.investigation.domain.PhoneDelay
+import mystery.game.backend.investigation.investigation.domain.PhoneEventId
+import mystery.game.backend.investigation.investigation.domain.PhoneEventOutline
+import mystery.game.backend.investigation.investigation.domain.PhoneSenderOutline
+import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
+import mystery.game.backend.investigation.investigation.domain.SenderLabel
 import mystery.game.backend.investigation.investigation.domain.StageOutline
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
@@ -21,13 +38,62 @@ class CasesCaseRules(
         caseId: CaseId,
         userId: UserId,
     ): CaseOutline? =
-        findOutline.handle(FindCaseOutlineQuery(caseId.value.toString(), userId.value.toString()))?.let { view ->
+        findOutline.handle(FindCaseOutlineQuery.Stages(caseId.value.toString(), userId.value.toString()))?.let { view ->
             CaseOutline.createOrElse(view.stages.map { it.toOutline() }) { CaseWithoutStages(caseId) }
         }
+
+    override suspend fun phoneEvents(
+        caseId: CaseId,
+        userId: UserId,
+        trigger: PhoneTrigger,
+    ): List<PhoneEventOutline>? =
+        findOutline
+            .handle(FindCaseOutlineQuery.TriggeredPhoneEvents(caseId.value.toString(), userId.value.toString(), trigger.toQuery()))
+            ?.events
+            ?.map { it.toOutline() }
 
     private fun StageOutlineView.toOutline(): StageOutline =
         StageOutline(
             id = StageId.createOrElse(id) { InvalidStageId(id) },
             hints = hints.map { hint -> HintId.createOrElse(hint) { InvalidHintId(hint) } },
         )
+
+    private fun PhoneTrigger.toQuery(): TriggerQuery =
+        when (this) {
+            is PhoneTrigger.StageUnlocked -> TriggerQuery.StageUnlocked(stage.value)
+            is PhoneTrigger.HintRevealed -> TriggerQuery.HintRevealed(stage.value, hint.value.toString())
+            is PhoneTrigger.SolutionRevealed -> TriggerQuery.SolutionRevealed(stage.value)
+        }
+
+    private fun PhoneEventView.toOutline(): PhoneEventOutline =
+        PhoneEventOutline(
+            id = PhoneEventId.createOrElse(id) { corrupt("id") },
+            delay = PhoneDelay.createOrElse(delaySeconds) { corrupt("delaySeconds") },
+            action =
+                when (val view = action) {
+                    is PhoneActionView.Message -> PhoneActionOutline.Message(view.sender.toOutline(), view.content.toOutline())
+                    is PhoneActionView.Call -> PhoneActionOutline.Call(view.caller.toOutline(), mediaKey(view.recording))
+                },
+        )
+
+    private fun SenderView.toOutline(): PhoneSenderOutline =
+        when (this) {
+            is SenderView.Known ->
+                PhoneSenderOutline.Known(
+                    CharacterId.createOrElse(characterId) { corrupt("sender.characterId") },
+                    CharacterName.createOrElse(name) { corrupt("sender.name") },
+                )
+            is SenderView.Unknown -> PhoneSenderOutline.Unknown(SenderLabel.createOrElse(label) { corrupt("sender.label") })
+        }
+
+    private fun MessageContentView.toOutline(): PhoneContentOutline =
+        when (this) {
+            is MessageContentView.Text -> PhoneContentOutline.Text(MessageText.createOrElse(text) { corrupt("content.text") })
+            is MessageContentView.Image -> PhoneContentOutline.Image(mediaKey(key))
+            is MessageContentView.VoiceNote -> PhoneContentOutline.VoiceNote(mediaKey(key))
+        }
+
+    private fun mediaKey(raw: String): MediaKey = MediaKey.createOrElse(raw) { corrupt("mediaKey") }
+
+    private fun corrupt(field: String): Throwable = IllegalStateException("The case has a phone event with an invalid $field")
 }

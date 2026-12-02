@@ -1,0 +1,45 @@
+{
+  "ownerId": "{{ownerId}}",
+  "purchaseId": "{{purchaseId}}",
+  "caseReference": "{{caseReference}}",
+  "purchasedAt": "2026-03-01T09:00:00Z",
+  "title": "The Manor",
+  "stages": [
+    {
+      "id": "s1",
+      "title": "The arrival",
+      "challenge": {"type": "question", "text": "Who rang the bell?", "solution": "The butler"},
+      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "text": "Look at the guest list"}]
+    },
+    {
+      "id": "s2",
+      "title": "The accusation",
+      "challenge": {"type": "culpritSelection", "culprit": "c1", "walkthrough": "It was Ada, all along"},
+      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0002", "text": "Count the umbrellas"}]
+    }
+  ],
+  "characters": [
+    {"id": "c1", "name": "Ada", "portrait": "characters/ada.png"},
+    {"id": "c2", "name": "Bob", "portrait": "characters/bob.png"}
+  ],
+  "phoneEvents": [
+    {
+      "id": "p1",
+      "trigger": {"type": "hintRevealed", "stage": "s1", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001"},
+      "delaySeconds": 0,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c2"}, "content": {"type": "text", "text": "Did you see that?"}}
+    },
+    {
+      "id": "p2",
+      "trigger": {"type": "hintRevealed", "stage": "s2", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0002"},
+      "delaySeconds": 0,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c2"}, "content": {"type": "text", "text": "Did you see that?"}}
+    },
+    {
+      "id": "p3",
+      "trigger": {"type": "stageUnlocked", "stage": "s2"},
+      "delaySeconds": 0,
+      "action": {"type": "call", "caller": {"type": "unknown", "label": "Unknown number"}, "recording": "calls/threat.mp3"}
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.events.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
@@ -17,6 +18,7 @@ import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationR
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.shared.fakes.FakeClock
+import mystery.game.backend.shared.fakes.FakeIdGenerator
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.HintIdMother
@@ -34,11 +36,13 @@ private typealias CommandFactory = (String) -> RecordInvestigationEventCommand
 
 class RecordInvestigationEventsTest {
     private val repository = FakeInvestigationEventRepository()
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val idGenerator = FakeIdGenerator()
     private val investigations = FakeInvestigationRepository()
     private val allocator = FakeSequenceNumberAllocator()
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
-    private val handler = RecordInvestigationEventsCommandHandler(repository, investigations, allocator, clock, transactions)
+    private val handler = RecordInvestigationEventsCommandHandler(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
 
     private val investigationId = InvestigationIdMother.random()
     private val owner = UserIdMother.random()
@@ -54,11 +58,19 @@ class RecordInvestigationEventsTest {
             RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString()) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
+            RecordPhoneMessageReceived::class to { id ->
+                RecordPhoneMessageReceived(id, "phone-message", 0, PhoneSenderToRecord.Unknown("caller"), PhoneContentToRecord.Text("hello"))
+            },
+            RecordPhoneCallReceived::class to { id ->
+                RecordPhoneCallReceived(id, "phone-call", 0, PhoneSenderToRecord.Unknown("caller"), "recordings/call.mp3")
+            },
         )
 
     @BeforeEach
     fun setUp() {
         repository.resetFake()
+        delayedEvents.resetFake()
+        idGenerator.resetFake()
         investigations.resetFake()
         allocator.resetFake()
         clock.resetFake()

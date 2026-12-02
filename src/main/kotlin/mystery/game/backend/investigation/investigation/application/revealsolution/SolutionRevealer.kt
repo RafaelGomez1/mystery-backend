@@ -2,8 +2,12 @@ package mystery.game.backend.investigation.investigation.application.revealsolut
 
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
+import mystery.game.backend.investigation.investigation.application.phoneevents.PhoneEventCommandMapper
+import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
+import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.InvestigationId
@@ -13,10 +17,13 @@ import mystery.game.backend.shared.transaction.TransactionRunner
 
 class SolutionRevealer(
     private val repository: InvestigationRepository,
+    private val caseRules: CaseRules,
     private val recordEvents: RecordInvestigationEventsCommandHandler,
     private val clock: Clock,
     private val transactions: TransactionRunner,
 ) {
+    private val phoneCommands = PhoneEventCommandMapper()
+
     suspend operator fun invoke(
         id: InvestigationId,
         stage: StageId,
@@ -27,8 +34,12 @@ class SolutionRevealer(
             val revealed = investigation.revealSolution(stage, clock.now())
             if (revealed != investigation) {
                 repository.save(revealed)
+                val phoneEvents =
+                    caseRules.phoneEvents(investigation.caseId, ownerId, PhoneTrigger.SolutionRevealed(stage))
+                        ?: throw CaseNotOwned(investigation.caseId, ownerId)
                 recordEvents.handle(
-                    listOf(RecordStageSolutionRevealed(id.value.toString(), stage.value)),
+                    listOf(RecordStageSolutionRevealed(id.value.toString(), stage.value)) +
+                        phoneCommands.toCommands(id, phoneEvents),
                     ownerId.value.toString(),
                 )
             }

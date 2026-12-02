@@ -1,6 +1,25 @@
 package mystery.game.backend.cases.cases.application.outline
 
-data class FindCaseOutlineQuery(
-    val caseId: String,
-    val ownerId: String,
-)
+sealed interface FindCaseOutlineQuery<R : CaseOutlineView> {
+    val caseId: String
+    val ownerId: String
+
+    data class Stages(
+        override val caseId: String,
+        override val ownerId: String,
+    ) : FindCaseOutlineQuery<CaseOutlineView.Stages>
+
+    data class TriggeredPhoneEvents(
+        override val caseId: String,
+        override val ownerId: String,
+        val trigger: TriggerQuery,
+    ) : FindCaseOutlineQuery<CaseOutlineView.PhoneEvents>
+}
+
+sealed interface TriggerQuery {
+    data class StageUnlocked(val stage: String) : TriggerQuery
+
+    data class HintRevealed(val stage: String, val hint: String) : TriggerQuery
+
+    data class SolutionRevealed(val stage: String) : TriggerQuery
+}

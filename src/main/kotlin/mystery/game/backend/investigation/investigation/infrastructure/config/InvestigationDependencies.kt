@@ -72,15 +72,18 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
-    ): RevealHintCommandHandler = RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+    ): RevealHintCommandHandler =
+        RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions)
 
     @Bean
     fun revealSolutionCommandHandler(
         repository: InvestigationRepository,
+        caseRules: CaseRules,
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
-    ): RevealSolutionCommandHandler = RevealSolutionCommandHandler(repository, recordEvents, clock, transactions)
+    ): RevealSolutionCommandHandler =
+        RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions)
 
     @Bean
     fun unlockNextStageCommandHandler(
@@ -89,5 +92,6 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
-    ): UnlockNextStageCommandHandler = UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+    ): UnlockNextStageCommandHandler =
+        UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions)
 }

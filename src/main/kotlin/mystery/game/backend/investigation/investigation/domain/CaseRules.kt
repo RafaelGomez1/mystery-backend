@@ -8,4 +8,10 @@ interface CaseRules {
         caseId: CaseId,
         userId: UserId,
     ): CaseOutline?
+
+    suspend fun phoneEvents(
+        caseId: CaseId,
+        userId: UserId,
+        trigger: PhoneTrigger,
+    ): List<PhoneEventOutline>?
 }

@@ -14,6 +14,8 @@ class InvestigationEventPayloadTest {
             Triple(StageSolutionRevealed::class, "stage.solutionRevealed", Audience.DisplayAndLead),
             Triple(HintRevealed::class, "stage.hintRevealed", Audience.DisplayAndLead),
             Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
+            Triple(PhoneMessageReceived::class, "phone.messageReceived", Audience.Everyone),
+            Triple(PhoneCallReceived::class, "phone.callReceived", Audience.Everyone),
         )
 
     @Test
@@ -55,6 +57,8 @@ class InvestigationEventPayloadTest {
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageUnlocked()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.hintRevealed()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.phoneMessageReceived()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.phoneCallReceived()).isTerminal())
     }
 
     @Test

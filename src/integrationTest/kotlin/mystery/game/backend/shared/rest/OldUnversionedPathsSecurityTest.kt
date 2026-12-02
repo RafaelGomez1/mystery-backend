@@ -1,6 +1,7 @@
 package mystery.game.backend.shared.rest
 
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
@@ -57,6 +58,9 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var latestHandler: FindLatestSequenceQueryHandler
+
+    @MockitoBean
+    private lateinit var promoteHandler: PromoteDueDelayedEventsCommandHandler
 
     @MockitoBean
     private lateinit var registerDisplayHandler: RegisterDisplayCommandHandler

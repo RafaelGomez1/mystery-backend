@@ -37,6 +37,8 @@ data class Case private constructor(
         if (ownerId != userId) throw CasePurchaseConflict(purchaseId)
     }
 
+    fun phoneEventsFor(trigger: Trigger): List<PhoneEvent> = phoneEvents.filter { it.trigger == trigger }
+
     companion object {
         fun create(
             id: CaseId,

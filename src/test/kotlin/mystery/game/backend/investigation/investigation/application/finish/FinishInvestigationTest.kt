@@ -5,6 +5,7 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.SequenceNumber
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.investigation.domain.Investigation
@@ -17,6 +18,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Transit
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.shared.fakes.FakeClock
+import mystery.game.backend.shared.fakes.FakeIdGenerator
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -28,10 +30,12 @@ import kotlin.test.assertFailsWith
 class FinishInvestigationTest {
     private val repository = FakeInvestigationRepository()
     private val events = FakeInvestigationEventRepository()
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val ids = FakeIdGenerator()
     private val allocator = FakeSequenceNumberAllocator()
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, repository, allocator, clock, transactions)
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, repository, allocator, ids, clock, transactions)
     private val handler = FinishInvestigationCommandHandler(repository, recordEvents, clock, transactions)
 
     private val owner = UserIdMother.random()
@@ -41,6 +45,8 @@ class FinishInvestigationTest {
     fun setUp() {
         repository.resetFake()
         events.resetFake()
+        delayedEvents.resetFake()
+        ids.resetFake()
         allocator.resetFake()
         clock.resetFake()
         transactions.resetFake()

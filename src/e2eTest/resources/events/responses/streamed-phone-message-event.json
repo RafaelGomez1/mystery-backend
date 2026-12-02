@@ -1,0 +1,11 @@
+{
+  "investigationId": "{{investigationId}}",
+  "sequence": 2,
+  "type": "phone.messageReceived",
+  "audience": "EVERYONE",
+  "payload": {
+    "phoneEventId": "p1",
+    "sender": {"type": "known", "characterId": "c2", "name": "Bob"},
+    "content": {"type": "text", "text": "Did you see that?"}
+  }
+}

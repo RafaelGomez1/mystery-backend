@@ -1,6 +1,31 @@
 package mystery.game.backend.investigation.investigation.application.unlocknextstage
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.events.domain.DelayedEvent
+import mystery.game.backend.investigation.events.domain.PhoneCallReceived
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
+import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
+import mystery.game.backend.investigation.events.mother.EventDelayMother
+import mystery.game.backend.investigation.events.mother.PhoneSenderMother
+import mystery.game.backend.investigation.events.mother.PhoneMessageContentMother
+import mystery.game.backend.investigation.events.mother.PhoneEventIdMother as EventsPhoneEventIdMother
+import mystery.game.backend.investigation.events.mother.CharacterIdMother as EventsCharacterIdMother
+import mystery.game.backend.investigation.events.mother.CharacterNameMother as EventsCharacterNameMother
+import mystery.game.backend.investigation.events.mother.MessageTextMother as EventsMessageTextMother
+import mystery.game.backend.investigation.events.mother.MediaKeyMother as EventsMediaKeyMother
+import mystery.game.backend.investigation.events.mother.SenderLabelMother as EventsSenderLabelMother
+import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
+import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
+import mystery.game.backend.investigation.investigation.mother.CharacterNameMother
+import mystery.game.backend.investigation.investigation.mother.MediaKeyMother
+import mystery.game.backend.investigation.investigation.mother.MessageTextMother
+import mystery.game.backend.investigation.investigation.mother.PhoneDelayMother
+import mystery.game.backend.investigation.investigation.mother.PhoneEventIdMother
+import mystery.game.backend.investigation.investigation.mother.PhoneEventOutlineMother
+import mystery.game.backend.investigation.investigation.mother.SenderLabelMother
+import mystery.game.backend.shared.fakes.FakeIdGenerator
+import java.util.UUID
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.Audience
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
@@ -35,6 +60,7 @@ import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -51,8 +77,10 @@ class UnlockNextStageTest {
     private val allocator = FakeSequenceNumberAllocator()
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, repository, allocator, clock, transactions)
-    private val revealHandler = RevealSolutionCommandHandler(repository, recordEvents, clock, transactions)
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val ids = FakeIdGenerator()
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, repository, allocator, ids, clock, transactions)
+    private val revealHandler = RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions)
     private val handler = UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions)
 
     private val owner = UserIdMother.random()
@@ -72,6 +100,8 @@ class UnlockNextStageTest {
         allocator.resetFake()
         clock.resetFake()
         transactions.resetFake()
+        delayedEvents.resetFake()
+        ids.resetFake()
         caseRules.ownedBy(owner, caseId, CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage, thirdStage)))
     }
 
@@ -495,5 +525,130 @@ class UnlockNextStageTest {
             assertFailsWith<IllegalStateException> { handler.handle(unlockCommand(investigation)) }
 
             events.assertEmpty()
+        }
+
+    private val messageId = "phone-message"
+    private val callId = "phone-call"
+
+    private fun expectedMessage(text: String = "The butler saw you") =
+        PhoneMessageReceived(
+            EventsPhoneEventIdMother.of(messageId),
+            PhoneSenderMother.known(EventsCharacterIdMother.of("character-1"), EventsCharacterNameMother.of("Ada")),
+            PhoneMessageContentMother.text(EventsMessageTextMother.of(text)),
+        )
+
+    private fun expectedCall() =
+        PhoneCallReceived(
+            EventsPhoneEventIdMother.of(callId),
+            PhoneSenderMother.unknown(EventsSenderLabelMother.of("sender")),
+            EventsMediaKeyMother.of("recordings/call.mp3"),
+        )
+
+    private fun immediateMessage(text: String = "The butler saw you") =
+        PhoneEventOutlineMother.random(
+            id = PhoneEventIdMother.of(messageId),
+            delay = PhoneDelayMother.of(0),
+            action =
+                PhoneEventOutlineMother.textMessage(
+                    PhoneEventOutlineMother.knownSender(CharacterIdMother.of("character-1"), CharacterNameMother.of("Ada")),
+                    MessageTextMother.of(text),
+                ),
+        )
+
+    private fun delayedCall(seconds: Long = 30) =
+        PhoneEventOutlineMother.random(
+            id = PhoneEventIdMother.of(callId),
+            delay = PhoneDelayMother.of(seconds),
+            action =
+                PhoneEventOutlineMother.call(
+                    PhoneEventOutlineMother.unknownSender(SenderLabelMother.of("sender")),
+                    MediaKeyMother.of("recordings/call.mp3"),
+                ),
+        )
+
+    private fun trigger(stage: StageId = secondStage) = PhoneTrigger.StageUnlocked(stage)
+
+    @Test
+    fun `an immediate phone event of the unlocked stage is recorded right after the stage unlocked event`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, trigger(), listOf(immediateMessage()))
+            clock.willReturn(now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            events.assertCount(3)
+            events.assertContains(event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage)))
+            events.assertContains(event(investigation, SequenceNumber.first().next().next(), expectedMessage()))
+            delayedEvents.assertEmpty()
+        }
+
+    @Test
+    fun `a delayed phone event of the unlocked stage is scheduled and not recorded yet`() =
+        runTest {
+            val investigation = ongoing()
+            val delayedId = UUID.randomUUID()
+            caseRules.withPhoneEvents(owner, caseId, trigger(), listOf(delayedCall(30)))
+            ids.generateIds(delayedId)
+            clock.willReturn(now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            events.assertCount(2)
+            delayedEvents.assertCount(1)
+            delayedEvents.assertContains(
+                DelayedEvent.schedule(DelayedEventIdMother.of(delayedId.toString()), investigation.id, owner, expectedCall(), EventDelayMother.of(30), now),
+            )
+        }
+
+    @Test
+    fun `only the phone events of the unlocked stage are forwarded`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, trigger(), listOf(immediateMessage("for the second stage")))
+            caseRules.withPhoneEvents(owner, caseId, trigger(thirdStage), listOf(immediateMessage("for the third stage")))
+            caseRules.withPhoneEvents(owner, caseId, trigger(firstStage), listOf(immediateMessage("for the first stage")))
+            caseRules.withPhoneEvents(owner, caseId, PhoneTrigger.HintRevealed(secondStage, HintIdMother.random()), listOf(immediateMessage("for a hint")))
+            caseRules.withPhoneEvents(owner, caseId, PhoneTrigger.SolutionRevealed(secondStage), listOf(immediateMessage("for the solution")))
+            clock.willReturn(now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            events.assertCount(3)
+            events.assertContains(event(investigation, SequenceNumber.first().next().next(), expectedMessage("for the second stage")))
+        }
+
+    @Test
+    fun `a repeated unlock forwards no phone event again`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, trigger(), listOf(immediateMessage(), delayedCall()))
+            ids.willReturnRandomIds(1)
+            clock.willReturn(now, now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            events.assertCount(3)
+            delayedEvents.assertCount(1)
+        }
+
+    @Test
+    fun `a failure recording the phone events propagates`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, trigger(), listOf(delayedCall()))
+            ids.willReturnRandomIds(1)
+            delayedEvents.shouldFailWith(IllegalStateException("database down"))
+            clock.willReturn(now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            assertFailsWith<IllegalStateException> { handler.handle(unlockCommand(investigation)) }
+
+            delayedEvents.assertEmpty()
         }
 }

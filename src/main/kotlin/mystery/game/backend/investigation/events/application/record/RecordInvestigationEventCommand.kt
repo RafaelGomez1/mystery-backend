@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.events.application.record
 
 sealed interface RecordInvestigationEventCommand {
     val investigationId: String
+    val delaySeconds: Long get() = 0
 }
 
 data class RecordStageUnlocked(
@@ -23,3 +24,33 @@ data class RecordHintRevealed(
     val stage: String,
     val hint: String,
 ) : RecordInvestigationEventCommand
+
+data class RecordPhoneMessageReceived(
+    override val investigationId: String,
+    val phoneEventId: String,
+    override val delaySeconds: Long,
+    val sender: PhoneSenderToRecord,
+    val content: PhoneContentToRecord,
+) : RecordInvestigationEventCommand
+
+data class RecordPhoneCallReceived(
+    override val investigationId: String,
+    val phoneEventId: String,
+    override val delaySeconds: Long,
+    val caller: PhoneSenderToRecord,
+    val recording: String,
+) : RecordInvestigationEventCommand
+
+sealed interface PhoneSenderToRecord {
+    data class Known(val characterId: String, val name: String) : PhoneSenderToRecord
+
+    data class Unknown(val label: String) : PhoneSenderToRecord
+}
+
+sealed interface PhoneContentToRecord {
+    data class Text(val text: String) : PhoneContentToRecord
+
+    data class Image(val key: String) : PhoneContentToRecord
+
+    data class VoiceNote(val key: String) : PhoneContentToRecord
+}

@@ -12,13 +12,28 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
+import mystery.game.backend.investigation.events.domain.DelayedEvent
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
+import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
+import mystery.game.backend.investigation.events.mother.DelayedEventMother
+import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
+import mystery.game.backend.investigation.investigation.mother.InvestigationMother
+import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.fakes.FakeIdGenerator
+import mystery.game.backend.shared.fakes.FakeTransactionRunner
+import mystery.game.backend.shared.mother.UserIdMother
+import java.time.OffsetDateTime
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.ParticipantRole
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
+import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
+import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.shared.id.InvestigationId
@@ -32,12 +47,96 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class InvestigationEventFeedTest {
     private val repository = FakeInvestigationEventRepository()
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val investigations = FakeInvestigationRepository()
+    private val allocator = FakeSequenceNumberAllocator()
+    private val transactions = FakeTransactionRunner()
     private val investigationId = InvestigationIdMother.random()
+    private val owner = UserIdMother.random()
+    private val start = OffsetDateTime.parse("2030-03-01T10:00:00Z")
 
     @BeforeEach
     fun setUp() {
         repository.resetFake()
+        delayedEvents.resetFake()
+        investigations.resetFake()
+        allocator.resetFake()
+        transactions.resetFake()
+        investigations.elements[investigationId] = InvestigationMother.ongoing(id = investigationId, userId = owner)
     }
+
+    @Test
+    fun `a due delayed event is promoted when a subscriber connects and a replay from before it delivers it`() =
+        runTest {
+            val due = delayed(visibleAt = start.minusSeconds(1))
+            val feed = newFeed()
+
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = 0)
+            passTime(2.seconds)
+
+            delayedEvents.assertCount(0)
+            subscription.sequences() shouldBe listOf(1L)
+            subscription.replayed() shouldBe listOf(true)
+            subscription.payloads() shouldBe listOf(due.payload)
+        }
+
+    @Test
+    fun `a due delayed event is promoted on connect even when no backlog is requested`() =
+        runTest {
+            delayed(visibleAt = start.minusSeconds(1))
+            val feed = newFeed()
+
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            passTime(2.seconds)
+
+            delayedEvents.assertCount(0)
+            subscription.sequences() shouldBe emptyList()
+            repository.search(latestAfterNone()).map { it.sequence.value } shouldBe listOf(1L)
+        }
+
+    @Test
+    fun `a delayed event that becomes due while the stream is open is promoted by the poll and delivered live`() =
+        runTest {
+            val pending = delayed(visibleAt = start.plusSeconds(5))
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+
+            passTime(3.seconds)
+            subscription.sequences() shouldBe emptyList()
+            delayedEvents.assertCount(1)
+
+            passTime(4.seconds)
+
+            delayedEvents.assertCount(0)
+            subscription.sequences() shouldBe listOf(1L)
+            subscription.replayed() shouldBe listOf(false)
+            subscription.payloads() shouldBe listOf(pending.payload)
+        }
+
+    @Test
+    fun `a failing promotion is retried like a failing poll and the event is delivered afterwards`() =
+        runTest {
+            val pending = delayed(visibleAt = start.plusSeconds(1))
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            delayedEvents.shouldFailWith(IllegalStateException("database unavailable"))
+
+            passTime(5.seconds)
+
+            subscription.sequences() shouldBe listOf(1L)
+            subscription.payloads() shouldBe listOf(pending.payload)
+        }
+
+    @Test
+    fun `a failing promotion while subscribing fails before any stream exists and starts no poll loop`() =
+        runTest {
+            delayedEvents.shouldFailWith(IllegalStateException("database unavailable"))
+            val feed = newFeed()
+
+            assertFailsWith<IllegalStateException> { feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null) }
+
+            feed.activeInvestigations() shouldBe 0
+        }
 
     @Test
     fun `without a last event id the backlog is skipped and only new events arrive`() =
@@ -524,8 +623,26 @@ class InvestigationEventFeedTest {
         InvestigationEventFeed(
             SearchInvestigationEventsQueryHandler(repository),
             FindLatestSequenceQueryHandler(repository),
+            PromoteDueDelayedEventsCommandHandler(delayedEvents, repository, investigations, allocator, FakeIdGenerator(), virtualClock(), transactions),
             backgroundScope,
         )
+
+    private fun TestScope.virtualClock(): Clock =
+        object : Clock {
+            override fun now(): OffsetDateTime = start.plusNanos(testScheduler.currentTime * NANOS_PER_MILLI)
+        }
+
+    private fun delayed(visibleAt: OffsetDateTime): DelayedEvent =
+        DelayedEventMother
+            .random(
+                investigationId = investigationId,
+                ownerId = owner,
+                payload = InvestigationEventPayloadMother.phoneMessageReceived(),
+                visibleAt = visibleAt,
+            ).also { delayedEvents.elements[it.id] = it }
+
+    private fun latestAfterNone() =
+        SearchInvestigationEventsCriteria.AfterSequence(investigationId, LastSeenSequenceMother.none(), PageSizeMother.of(10))
 
     private suspend fun record(
         sequence: Long,
@@ -565,5 +682,11 @@ class InvestigationEventFeedTest {
         fun sequences(): List<Long> = received.map { it.event.sequence.value }
 
         fun replayed(): List<Boolean> = received.map { it is FeedEvent.Replayed }
+
+        fun payloads(): List<InvestigationEventPayload> = received.map { it.event.payload }
+    }
+
+    private companion object {
+        const val NANOS_PER_MILLI = 1_000_000L
     }
 }

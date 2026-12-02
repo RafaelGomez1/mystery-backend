@@ -2,7 +2,9 @@ package mystery.game.backend.investigation.investigation.application.unlocknexts
 
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
+import mystery.game.backend.investigation.investigation.application.phoneevents.PhoneEventCommandMapper
 import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
@@ -20,6 +22,8 @@ class NextStageUnlocker(
     private val clock: Clock,
     private val transactions: TransactionRunner,
 ) {
+    private val phoneCommands = PhoneEventCommandMapper()
+
     suspend operator fun invoke(
         id: InvestigationId,
         stage: StageId,
@@ -31,8 +35,12 @@ class NextStageUnlocker(
             val unlocked = investigation.unlockStage(stage, outline, clock.now())
             if (unlocked != investigation) {
                 repository.save(unlocked)
+                val phoneEvents =
+                    caseRules.phoneEvents(unlocked.caseId, ownerId, PhoneTrigger.StageUnlocked(unlocked.progress.currentStage))
+                        ?: throw CaseNotOwned(unlocked.caseId, ownerId)
                 recordEvents.handle(
-                    listOf(RecordStageUnlocked(id.value.toString(), unlocked.progress.currentStage.value)),
+                    listOf(RecordStageUnlocked(id.value.toString(), unlocked.progress.currentStage.value)) +
+                        phoneCommands.toCommands(id, phoneEvents),
                     ownerId.value.toString(),
                 )
             }

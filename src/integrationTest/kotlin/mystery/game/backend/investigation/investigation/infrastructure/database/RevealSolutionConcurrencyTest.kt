@@ -8,6 +8,16 @@ import kotlinx.coroutines.runBlocking
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.events.domain.DelayedEventRepository
+import mystery.game.backend.investigation.events.domain.DelayedEvent
+import mystery.game.backend.investigation.events.domain.PhoneCallReceived
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
+import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
+import mystery.game.backend.investigation.investigation.mother.PhoneDelayMother
+import mystery.game.backend.investigation.investigation.mother.PhoneEventOutlineMother
+import mystery.game.backend.investigation.events.infrastructure.database.MongoDelayedEventRepository
+import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
@@ -20,6 +30,8 @@ import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommand
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommandHandler
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
+import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
+import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -38,6 +50,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @DataMongoTest
 @Import(
@@ -47,16 +60,20 @@ import kotlin.test.assertEquals
     MongoInvestigationRepository::class,
     MongoInvestigationEventRepository::class,
     MongoSequenceNumberAllocator::class,
+    MongoDelayedEventRepository::class,
 )
 class RevealSolutionConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val events: InvestigationEventRepository,
     @Autowired private val allocator: SequenceNumberAllocator,
+    @Autowired private val delayedEvents: DelayedEventRepository,
+    @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
     @Autowired transactions: TransactionRunner,
 ) {
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, investigations, allocator, clock, transactions)
-    private val handler = RevealSolutionCommandHandler(investigations, recordEvents, clock, transactions)
+    private val caseRules = FakeCaseRules()
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val handler = RevealSolutionCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
     private val stage: StageId = StageIdMother.random()
 
     @Test
@@ -75,6 +92,38 @@ class RevealSolutionConcurrencyTest(
         assertEquals(StageSolutionRevealed(stage), recorded.single().payload)
     }
 
+    @Test
+    fun `parallel triggers of the same solution record its immediate phone event once`() = runBlocking(Dispatchers.Default) {
+        val investigation = ongoingInvestigation()
+        val command = RevealSolutionCommand(investigation.id.value.toString(), stage.value, investigation.userId.value.toString())
+        caseRules.withPhoneEvents(investigation.userId, investigation.caseId, PhoneTrigger.SolutionRevealed(stage), immediatePhoneEvents())
+
+        coroutineScope {
+            List(PARALLEL_REQUESTS) { async { handler.handle(command) } }.awaitAll()
+        }
+
+        val recorded = storedEvents(investigation.id)
+        assertEquals(listOf(1L, 2L), recorded.map { it.sequence.value })
+        assertEquals(1, recorded.count { it.payload is PhoneMessageReceived })
+        assertTrue(recorded.last().payload is PhoneMessageReceived)
+        assertEquals(1, recorded.count { it.payload == StageSolutionRevealed(stage) })
+        assertEquals(emptyList(), pendingDelayedEvents(investigation.id))
+    }
+
+    @Test
+    fun `parallel triggers of the same solution schedule its delayed phone event once`() = runBlocking(Dispatchers.Default) {
+        val investigation = ongoingInvestigation()
+        val command = RevealSolutionCommand(investigation.id.value.toString(), stage.value, investigation.userId.value.toString())
+        caseRules.withPhoneEvents(investigation.userId, investigation.caseId, PhoneTrigger.SolutionRevealed(stage), delayedPhoneEvents())
+
+        coroutineScope {
+            List(PARALLEL_REQUESTS) { async { handler.handle(command) } }.awaitAll()
+        }
+
+        assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
+        assertTrue(pendingDelayedEvents(investigation.id).single().payload is PhoneCallReceived)
+    }
+
     private suspend fun ongoingInvestigation(): Investigation {
         val startedAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1).truncatedTo(ChronoUnit.MILLIS)
         val investigation =
@@ -84,8 +133,20 @@ class RevealSolutionConcurrencyTest(
                 progress = ProgressMother.random(currentStage = stage, revealedSolutions = emptySet()),
             )
         investigations.save(investigation)
+        caseRules.ownedBy(investigation.userId, investigation.caseId, CaseOutlineMother.ofStageIds(listOf(stage)))
         return investigation
     }
+
+    private fun immediatePhoneEvents() =
+        listOf(PhoneEventOutlineMother.random(delay = PhoneDelayMother.of(0), action = PhoneEventOutlineMother.textMessage()))
+
+    private fun delayedPhoneEvents() =
+        listOf(PhoneEventOutlineMother.random(delay = PhoneDelayMother.of(3600), action = PhoneEventOutlineMother.call()))
+
+    private suspend fun pendingDelayedEvents(investigationId: InvestigationId): List<DelayedEvent> =
+        delayedEvents.search(
+            SearchDelayedEventsCriteria.DueOf(investigationId, OffsetDateTime.now(ZoneOffset.UTC).plusDays(1), PageSizeMother.of(10)),
+        )
 
     private suspend fun storedEvents(investigationId: InvestigationId): List<InvestigationEvent> =
         events.search(SearchInvestigationEventsCriteria.AfterSequence(investigationId, LastSeenSequence.none(), PageSizeMother.of(50)))

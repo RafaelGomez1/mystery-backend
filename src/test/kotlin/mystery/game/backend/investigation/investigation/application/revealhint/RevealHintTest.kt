@@ -1,6 +1,31 @@
 package mystery.game.backend.investigation.investigation.application.revealhint
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.events.domain.DelayedEvent
+import mystery.game.backend.investigation.events.domain.PhoneCallReceived
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
+import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
+import mystery.game.backend.investigation.events.mother.EventDelayMother
+import mystery.game.backend.investigation.events.mother.PhoneSenderMother
+import mystery.game.backend.investigation.events.mother.PhoneMessageContentMother
+import mystery.game.backend.investigation.events.mother.PhoneEventIdMother as EventsPhoneEventIdMother
+import mystery.game.backend.investigation.events.mother.CharacterIdMother as EventsCharacterIdMother
+import mystery.game.backend.investigation.events.mother.CharacterNameMother as EventsCharacterNameMother
+import mystery.game.backend.investigation.events.mother.MessageTextMother as EventsMessageTextMother
+import mystery.game.backend.investigation.events.mother.MediaKeyMother as EventsMediaKeyMother
+import mystery.game.backend.investigation.events.mother.SenderLabelMother as EventsSenderLabelMother
+import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
+import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
+import mystery.game.backend.investigation.investigation.mother.CharacterNameMother
+import mystery.game.backend.investigation.investigation.mother.MediaKeyMother
+import mystery.game.backend.investigation.investigation.mother.MessageTextMother
+import mystery.game.backend.investigation.investigation.mother.PhoneDelayMother
+import mystery.game.backend.investigation.investigation.mother.PhoneEventIdMother
+import mystery.game.backend.investigation.investigation.mother.PhoneEventOutlineMother
+import mystery.game.backend.investigation.investigation.mother.SenderLabelMother
+import mystery.game.backend.shared.fakes.FakeIdGenerator
+import java.util.UUID
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.Audience
 import mystery.game.backend.investigation.events.domain.HintRevealed
@@ -51,7 +76,9 @@ class RevealHintTest {
     private val allocator = FakeSequenceNumberAllocator()
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, repository, allocator, clock, transactions)
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val ids = FakeIdGenerator()
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, repository, allocator, ids, clock, transactions)
     private val handler = RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions)
 
     private val owner = UserIdMother.random()
@@ -72,6 +99,8 @@ class RevealHintTest {
         allocator.resetFake()
         clock.resetFake()
         transactions.resetFake()
+        delayedEvents.resetFake()
+        ids.resetFake()
         caseRules.ownedBy(
             owner,
             caseId,
@@ -410,5 +439,130 @@ class RevealHintTest {
             assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
 
             events.assertEmpty()
+        }
+
+    private val messageId = "phone-message"
+    private val callId = "phone-call"
+
+    private fun hintTrigger(hintId: HintId = hint) = PhoneTrigger.HintRevealed(currentStage, hintId)
+
+    private fun expectedMessage(text: String = "The butler saw you") =
+        PhoneMessageReceived(
+            EventsPhoneEventIdMother.of(messageId),
+            PhoneSenderMother.known(EventsCharacterIdMother.of("character-1"), EventsCharacterNameMother.of("Ada")),
+            PhoneMessageContentMother.text(EventsMessageTextMother.of(text)),
+        )
+
+    private fun expectedCall() =
+        PhoneCallReceived(
+            EventsPhoneEventIdMother.of(callId),
+            PhoneSenderMother.unknown(EventsSenderLabelMother.of("sender")),
+            EventsMediaKeyMother.of("recordings/call.mp3"),
+        )
+
+    private fun immediateMessage(text: String = "The butler saw you") =
+        PhoneEventOutlineMother.random(
+            id = PhoneEventIdMother.of(messageId),
+            delay = PhoneDelayMother.of(0),
+            action =
+                PhoneEventOutlineMother.textMessage(
+                    PhoneEventOutlineMother.knownSender(CharacterIdMother.of("character-1"), CharacterNameMother.of("Ada")),
+                    MessageTextMother.of(text),
+                ),
+        )
+
+    private fun delayedCall(seconds: Long = 30) =
+        PhoneEventOutlineMother.random(
+            id = PhoneEventIdMother.of(callId),
+            delay = PhoneDelayMother.of(seconds),
+            action =
+                PhoneEventOutlineMother.call(
+                    PhoneEventOutlineMother.unknownSender(
+                        SenderLabelMother.of("sender"),
+                    ),
+                    MediaKeyMother.of("recordings/call.mp3"),
+                ),
+        )
+
+    @Test
+    fun `an immediate phone event of the hint is recorded right after the hint revealed event`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, hintTrigger(), listOf(immediateMessage()))
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation))
+
+            events.assertCount(2)
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first()))
+            events.assertContains(InvestigationEvent.record(investigation.id, SequenceNumber.first().next(), expectedMessage(), now))
+            delayedEvents.assertEmpty()
+        }
+
+    @Test
+    fun `a delayed phone event of the hint is scheduled and not recorded yet`() =
+        runTest {
+            val investigation = ongoing()
+            val delayedId = UUID.randomUUID()
+            caseRules.withPhoneEvents(owner, caseId, hintTrigger(), listOf(delayedCall(30)))
+            ids.generateIds(delayedId)
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation))
+
+            events.assertCount(1)
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first()))
+            delayedEvents.assertCount(1)
+            delayedEvents.assertContains(
+                DelayedEvent.schedule(DelayedEventIdMother.of(delayedId.toString()), investigation.id, owner, expectedCall(), EventDelayMother.of(30), now),
+            )
+        }
+
+    @Test
+    fun `only the phone events of the revealed hint are forwarded`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, hintTrigger(), listOf(immediateMessage("for the first hint")))
+            caseRules.withPhoneEvents(owner, caseId, hintTrigger(secondHint), listOf(immediateMessage("for the second hint")))
+            caseRules.withPhoneEvents(owner, caseId, PhoneTrigger.StageUnlocked(currentStage), listOf(immediateMessage("for the stage")))
+            caseRules.withPhoneEvents(owner, caseId, PhoneTrigger.HintRevealed(otherStage, hint), listOf(immediateMessage("same hint id in the other stage")))
+            caseRules.withPhoneEvents(owner, caseId, PhoneTrigger.HintRevealed(otherStage, otherStageHint), listOf(immediateMessage("for the other stage")))
+            caseRules.withPhoneEvents(owner, caseId, PhoneTrigger.SolutionRevealed(currentStage), listOf(immediateMessage("for the solution")))
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation))
+
+            events.assertCount(2)
+            events.assertContains(InvestigationEvent.record(investigation.id, SequenceNumber.first().next(), expectedMessage("for the first hint"), now))
+        }
+
+    @Test
+    fun `revealing the same hint again forwards no phone event`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, hintTrigger(), listOf(immediateMessage(), delayedCall()))
+            ids.willReturnRandomIds(1)
+            clock.willReturn(now, now, now)
+
+            handler.handle(command(investigation))
+            handler.handle(command(investigation))
+
+            events.assertCount(2)
+            delayedEvents.assertCount(1)
+            allocator.assertLastAllocated(investigation.id, SequenceNumber.first().next())
+        }
+
+    @Test
+    fun `a failure recording the phone events propagates`() =
+        runTest {
+            val investigation = ongoing()
+            caseRules.withPhoneEvents(owner, caseId, hintTrigger(), listOf(delayedCall()))
+            ids.willReturnRandomIds(1)
+            delayedEvents.shouldFailWith(IllegalStateException("database down"))
+            clock.willReturn(now, now)
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
+
+            delayedEvents.assertEmpty()
         }
 }

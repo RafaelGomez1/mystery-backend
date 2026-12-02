@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.application.revealsolution
 
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
@@ -13,11 +14,12 @@ import mystery.game.backend.shared.transaction.TransactionRunner
 
 class RevealSolutionCommandHandler(
     repository: InvestigationRepository,
+    caseRules: CaseRules,
     recordEvents: RecordInvestigationEventsCommandHandler,
     clock: Clock,
     transactions: TransactionRunner,
 ) {
-    private val revealer = SolutionRevealer(repository, recordEvents, clock, transactions)
+    private val revealer = SolutionRevealer(repository, caseRules, recordEvents, clock, transactions)
 
     suspend fun handle(command: RevealSolutionCommand) {
         val id = InvestigationId.createOrElse(command.investigationId) { InvalidInvestigationId(command.investigationId) }

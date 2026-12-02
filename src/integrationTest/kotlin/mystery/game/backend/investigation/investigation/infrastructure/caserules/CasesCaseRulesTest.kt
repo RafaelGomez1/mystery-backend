@@ -3,7 +3,30 @@ package mystery.game.backend.investigation.investigation.infrastructure.caserule
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
+import mystery.game.backend.cases.cases.domain.Case
+import mystery.game.backend.cases.cases.domain.Trigger
 import mystery.game.backend.cases.cases.mother.CaseMother
+import mystery.game.backend.cases.cases.mother.MessageContentMother
+import mystery.game.backend.cases.cases.mother.SenderMother
+import mystery.game.backend.cases.cases.mother.CharacterIdMother as CasesCharacterIdMother
+import mystery.game.backend.cases.cases.mother.CharacterNameMother as CasesCharacterNameMother
+import mystery.game.backend.cases.cases.mother.DelayMother as CasesDelayMother
+import mystery.game.backend.cases.cases.mother.MessageTextMother as CasesMessageTextMother
+import mystery.game.backend.cases.cases.mother.ObjectKeyMother as CasesObjectKeyMother
+import mystery.game.backend.cases.cases.mother.PhoneActionMother as CasesPhoneActionMother
+import mystery.game.backend.cases.cases.mother.PhoneEventIdMother as CasesPhoneEventIdMother
+import mystery.game.backend.cases.cases.mother.PhoneEventMother as CasesPhoneEventMother
+import mystery.game.backend.cases.cases.mother.SenderLabelMother as CasesSenderLabelMother
+import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
+import mystery.game.backend.investigation.investigation.mother.CharacterNameMother
+import mystery.game.backend.investigation.investigation.mother.MediaKeyMother
+import mystery.game.backend.investigation.investigation.mother.MessageTextMother
+import mystery.game.backend.investigation.investigation.mother.PhoneDelayMother
+import mystery.game.backend.investigation.investigation.mother.PhoneEventIdMother
+import mystery.game.backend.investigation.investigation.mother.PhoneEventOutlineMother
+import mystery.game.backend.investigation.investigation.mother.PhoneTriggerMother
+import mystery.game.backend.investigation.investigation.mother.SenderLabelMother
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.cases.cases.mother.CharacterMother
 import mystery.game.backend.cases.cases.mother.ChallengeMother
 import mystery.game.backend.cases.cases.mother.HintMother
@@ -15,6 +38,7 @@ import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class CasesCaseRulesTest {
@@ -69,5 +93,168 @@ class CasesCaseRulesTest {
             repository.save(case)
 
             assertNull(rules.outline(case.id, owner))
+        }
+
+    @Test
+    fun `every trigger returns the phone events fired by it translated to the investigation language`() =
+        runTest {
+            val arrival = StageIdMother.of("arrival")
+            val accusation = StageIdMother.of("accusation")
+            val hint = HintIdMother.named("arrival-1")
+            val ada = CharacterMother.random(id = CasesCharacterIdMother.of("ada"), name = CasesCharacterNameMother.of("Ada"))
+            val bob = CharacterMother.random(id = CasesCharacterIdMother.of("bob"), name = CasesCharacterNameMother.of("Bob"))
+            val stages =
+                listOf(
+                    StageMother.random(id = arrival, hints = listOf(HintMother.random(id = hint))),
+                    StageMother.random(id = accusation, challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList()),
+                )
+            val case =
+                CaseMother.random(
+                    ownerId = owner,
+                    characters = listOf(ada, bob),
+                    stages = stages,
+                    phoneEvents =
+                        listOf(
+                            CasesPhoneEventMother.random(
+                                id = CasesPhoneEventIdMother.of("unlocked-text"),
+                                trigger = Trigger.StageUnlocked(arrival),
+                                delay = CasesDelayMother.of(0),
+                                action = CasesPhoneActionMother.textMessage(SenderMother.known(ada.id), MessageContentMother.text(CasesMessageTextMother.of("Hello"))),
+                            ),
+                            CasesPhoneEventMother.random(
+                                id = CasesPhoneEventIdMother.of("unlocked-call"),
+                                trigger = Trigger.StageUnlocked(arrival),
+                                delay = CasesDelayMother.of(45),
+                                action = CasesPhoneActionMother.call(SenderMother.unknown(CasesSenderLabelMother.of("Blocked")), CasesObjectKeyMother.of("calls/a.mp3")),
+                            ),
+                            CasesPhoneEventMother.random(
+                                id = CasesPhoneEventIdMother.of("hint-image"),
+                                trigger = Trigger.HintRevealed(arrival, hint),
+                                delay = CasesDelayMother.of(5),
+                                action = CasesPhoneActionMother.textMessage(SenderMother.unknown(CasesSenderLabelMother.of("Stranger")), MessageContentMother.image(CasesObjectKeyMother.of("img/a.png"))),
+                            ),
+                            CasesPhoneEventMother.random(
+                                id = CasesPhoneEventIdMother.of("hint-voice"),
+                                trigger = Trigger.HintRevealed(arrival, hint),
+                                delay = CasesDelayMother.of(10),
+                                action = CasesPhoneActionMother.textMessage(SenderMother.known(bob.id), MessageContentMother.voiceNote(CasesObjectKeyMother.of("voice/a.mp3"))),
+                            ),
+                            CasesPhoneEventMother.random(
+                                id = CasesPhoneEventIdMother.of("solution-call"),
+                                trigger = Trigger.SolutionRevealed(accusation),
+                                delay = CasesDelayMother.of(1),
+                                action = CasesPhoneActionMother.call(SenderMother.known(bob.id), CasesObjectKeyMother.of("calls/b.mp3")),
+                            ),
+                        ),
+                )
+            repository.save(case)
+
+            assertEquals(
+                listOf(
+                    PhoneEventOutlineMother.random(
+                        PhoneEventIdMother.of("unlocked-text"),
+                        PhoneDelayMother.of(0),
+                        PhoneEventOutlineMother.textMessage(
+                            PhoneEventOutlineMother.knownSender(CharacterIdMother.of("ada"), CharacterNameMother.of("Ada")),
+                            MessageTextMother.of("Hello"),
+                        ),
+                    ),
+                    PhoneEventOutlineMother.random(
+                        PhoneEventIdMother.of("unlocked-call"),
+                        PhoneDelayMother.of(45),
+                        PhoneEventOutlineMother.call(
+                            PhoneEventOutlineMother.unknownSender(SenderLabelMother.of("Blocked")),
+                            MediaKeyMother.of("calls/a.mp3"),
+                        ),
+                    ),
+                ),
+                rules.phoneEvents(case.id, owner, PhoneTriggerMother.stageUnlocked(arrival)),
+            )
+            assertEquals(
+                listOf(
+                    PhoneEventOutlineMother.random(
+                        PhoneEventIdMother.of("hint-image"),
+                        PhoneDelayMother.of(5),
+                        PhoneEventOutlineMother.imageMessage(
+                            PhoneEventOutlineMother.unknownSender(SenderLabelMother.of("Stranger")),
+                            MediaKeyMother.of("img/a.png"),
+                        ),
+                    ),
+                    PhoneEventOutlineMother.random(
+                        PhoneEventIdMother.of("hint-voice"),
+                        PhoneDelayMother.of(10),
+                        PhoneEventOutlineMother.voiceNoteMessage(
+                            PhoneEventOutlineMother.knownSender(CharacterIdMother.of("bob"), CharacterNameMother.of("Bob")),
+                            MediaKeyMother.of("voice/a.mp3"),
+                        ),
+                    ),
+                ),
+                rules.phoneEvents(case.id, owner, PhoneTriggerMother.hintRevealed(arrival, hint)),
+            )
+            assertEquals(
+                listOf(
+                    PhoneEventOutlineMother.random(
+                        PhoneEventIdMother.of("solution-call"),
+                        PhoneDelayMother.of(1),
+                        PhoneEventOutlineMother.call(
+                            PhoneEventOutlineMother.knownSender(CharacterIdMother.of("bob"), CharacterNameMother.of("Bob")),
+                            MediaKeyMother.of("calls/b.mp3"),
+                        ),
+                    ),
+                ),
+                rules.phoneEvents(case.id, owner, PhoneTriggerMother.solutionRevealed(accusation)),
+            )
+        }
+
+    @Test
+    fun `a trigger that fires no phone event returns an empty list`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner)
+            repository.save(case)
+
+            assertEquals(emptyList(), rules.phoneEvents(case.id, owner, PhoneTriggerMother.hintRevealed()))
+        }
+
+    @Test
+    fun `a case of another user has no phone events to return`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertNull(rules.phoneEvents(case.id, owner, PhoneTriggerMother.stageUnlocked()))
+        }
+
+    @Test
+    fun `an unknown case has no phone events to return`() =
+        runTest {
+            assertNull(rules.phoneEvents(CaseIdMother.random(), owner, PhoneTriggerMother.stageUnlocked()))
+        }
+
+    @Test
+    fun `a phone event from a sender that is not a character of the case fails with IllegalStateException`() =
+        runTest {
+            val stage = StageIdMother.of("only")
+            val ada = CharacterMother.random(id = CasesCharacterIdMother.of("ada"))
+            val valid = CaseMother.random(characters = listOf(ada), stages = listOf(StageMother.random(id = stage, challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList())), phoneEvents = emptyList())
+            val corrupt =
+                Case.restore(
+                    valid.id,
+                    valid.caseReference,
+                    owner,
+                    valid.purchaseId,
+                    valid.purchasedAt,
+                    valid.title,
+                    valid.stages,
+                    valid.characters,
+                    listOf(
+                        CasesPhoneEventMother.random(
+                            trigger = Trigger.StageUnlocked(stage),
+                            action = CasesPhoneActionMother.textMessage(SenderMother.known(CasesCharacterIdMother.of("ghost"))),
+                        ),
+                    ),
+                )
+            repository.save(corrupt)
+
+            assertFailsWith<IllegalStateException> { rules.phoneEvents(corrupt.id, owner, PhoneTriggerMother.stageUnlocked(stage)) }
         }
 }

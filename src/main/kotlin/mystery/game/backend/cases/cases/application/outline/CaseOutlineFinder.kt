@@ -1,7 +1,12 @@
 package mystery.game.backend.cases.cases.application.outline
 
+import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
+import mystery.game.backend.cases.cases.domain.MessageContent
+import mystery.game.backend.cases.cases.domain.PhoneAction
+import mystery.game.backend.cases.cases.domain.PhoneEvent
+import mystery.game.backend.cases.cases.domain.Sender
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.UserId
 
@@ -11,8 +16,52 @@ class CaseOutlineFinder(
     suspend operator fun invoke(
         caseId: CaseId,
         ownerId: UserId,
+        toFind: OutlineToFind,
     ): CaseOutlineView? =
         repository.find(ByIdAndOwner(caseId, ownerId))?.let { case ->
-            CaseOutlineView(case.stages.map { StageOutlineView(it.id.value, it.hints.map { hint -> hint.id.value.toString() }) })
+            when (toFind) {
+                is OutlineToFind.Stages -> stages(case)
+                is OutlineToFind.TriggeredPhoneEvents -> phoneEvents(case, toFind)
+            }
         }
+
+    private fun stages(case: Case): CaseOutlineView.Stages =
+        CaseOutlineView.Stages(case.stages.map { StageOutlineView(it.id.value, it.hints.map { hint -> hint.id.value.toString() }) })
+
+    private fun phoneEvents(
+        case: Case,
+        toFind: OutlineToFind.TriggeredPhoneEvents,
+    ): CaseOutlineView.PhoneEvents {
+        val names = case.characters.associate { it.id to it.name.value }
+
+        fun sender(sender: Sender): SenderView =
+            when (sender) {
+                is Sender.Known ->
+                    SenderView.Known(
+                        sender.character.value,
+                        checkNotNull(names[sender.character]) { "Character ${sender.character.value} is not part of case ${case.id.value}" },
+                    )
+                is Sender.Unknown -> SenderView.Unknown(sender.label.value)
+            }
+
+        fun content(content: MessageContent): MessageContentView =
+            when (content) {
+                is MessageContent.Text -> MessageContentView.Text(content.text.value)
+                is MessageContent.Image -> MessageContentView.Image(content.key.value)
+                is MessageContent.VoiceNote -> MessageContentView.VoiceNote(content.key.value)
+            }
+
+        fun view(event: PhoneEvent): PhoneEventView =
+            PhoneEventView(
+                id = event.id.value,
+                delaySeconds = event.delay.value.seconds,
+                action =
+                    when (val action = event.action) {
+                        is PhoneAction.Message -> PhoneActionView.Message(sender(action.sender), content(action.content))
+                        is PhoneAction.Call -> PhoneActionView.Call(sender(action.caller), action.recording.value)
+                    },
+            )
+
+        return CaseOutlineView.PhoneEvents(case.phoneEventsFor(toFind.trigger).map(::view))
+    }
 }

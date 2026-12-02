@@ -3,14 +3,25 @@ package mystery.game.backend.investigation.events.infrastructure.rest.stream
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQuery
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommand
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQuery
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
+import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
+import mystery.game.backend.investigation.events.mother.CharacterIdMother
+import mystery.game.backend.investigation.events.mother.CharacterNameMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.MediaKeyMother
+import mystery.game.backend.investigation.events.mother.MessageTextMother
+import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
+import mystery.game.backend.investigation.events.mother.PhoneMessageContentMother
+import mystery.game.backend.investigation.events.mother.PhoneSenderMother
+import mystery.game.backend.investigation.events.mother.SenderLabelMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
@@ -48,6 +59,9 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var latestHandler: FindLatestSequenceQueryHandler
 
+    @MockitoBean
+    private lateinit var promoteHandler: PromoteDueDelayedEventsCommandHandler
+
     @Test
     fun `subscribing answers 200 with a server-sent event per new event carrying its sequence and type`() =
         runTest {
@@ -68,7 +82,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T09:00:00Z",
-                  "payload": {"stage": "2", "hint": null},
+                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "sender": null, "content": null, "caller": null, "recording": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -96,7 +110,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T10:30:00Z",
-                  "payload": {"stage": null, "hint": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "sender": null, "content": null, "caller": null, "recording": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -163,7 +177,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
                   "createdAt": "2026-11-29T09:30:00Z",
-                  "payload": {"stage": "3", "hint": null},
+                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "sender": null, "content": null, "caller": null, "recording": null},
                   "replayed": true
                 }
                 """.trimIndent(),
@@ -268,6 +282,252 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
 
+    @Test
+    fun `subscribing promotes the due delayed events of the investigation before reading the log`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, unlocked(1))
+            stubSearch(after = 1, limit = 100)
+
+            firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+
+            Mockito.verify(promoteHandler, Mockito.atLeastOnce()).handle(PromoteDueDelayedEventsCommand(INVESTIGATION_ID))
+        }
+
+    @Test
+    fun `a failing promotion while subscribing is answered with 500 without leaking its message`() =
+        runTest {
+            Mockito.`when`(promoteHandler.handle(PromoteDueDelayedEventsCommand(INVESTIGATION_ID)))
+                .thenThrow(IllegalStateException("database down"))
+
+            participant(ParticipantRole.DISPLAY).get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+                .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+                .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(searchHandler, latestHandler)
+        }
+
+    @Test
+    fun `a phone text message from a known character is streamed with its sender and content`() =
+        runTest {
+            val event =
+                phoneEvent(
+                    InvestigationEventPayloadMother.phoneMessageReceived(
+                        id = PhoneEventIdMother.of("message-1"),
+                        sender = PhoneSenderMother.known(CharacterIdMother.of("ada"), CharacterNameMother.of("Ada")),
+                        content = PhoneMessageContentMother.text(MessageTextMother.of("Meet me at the pier")),
+                    ),
+                )
+
+            assertStreamedPhoneEvent(
+                event,
+                "phone.messageReceived",
+                """
+                {
+                  "investigationId": "$INVESTIGATION_ID",
+                  "sequence": 1,
+                  "type": "phone.messageReceived",
+                  "audience": "EVERYONE",
+                  "createdAt": "2026-11-29T11:00:00Z",
+                  "payload": {
+                    "stage": null,
+                    "hint": null,
+                    "phoneEventId": "message-1",
+                    "sender": {"type": "known", "characterId": "ada", "name": "Ada"},
+                    "content": {"type": "text", "text": "Meet me at the pier"},
+                    "caller": null,
+                    "recording": null
+                  },
+                  "replayed": false
+                }
+                """.trimIndent(),
+            )
+        }
+
+    @Test
+    fun `a phone image message from an unknown sender is streamed with its label and key`() =
+        runTest {
+            val event =
+                phoneEvent(
+                    InvestigationEventPayloadMother.phoneMessageReceived(
+                        id = PhoneEventIdMother.of("message-2"),
+                        sender = PhoneSenderMother.unknown(SenderLabelMother.of("Unknown number")),
+                        content = PhoneMessageContentMother.image(MediaKeyMother.of("cases/a/photo.png")),
+                    ),
+                )
+
+            assertStreamedPhoneEvent(
+                event,
+                "phone.messageReceived",
+                """
+                {
+                  "investigationId": "$INVESTIGATION_ID",
+                  "sequence": 1,
+                  "type": "phone.messageReceived",
+                  "audience": "EVERYONE",
+                  "createdAt": "2026-11-29T11:00:00Z",
+                  "payload": {
+                    "stage": null,
+                    "hint": null,
+                    "phoneEventId": "message-2",
+                    "sender": {"type": "unknown", "label": "Unknown number"},
+                    "content": {"type": "image", "key": "cases/a/photo.png"},
+                    "caller": null,
+                    "recording": null
+                  },
+                  "replayed": false
+                }
+                """.trimIndent(),
+            )
+        }
+
+    @Test
+    fun `a phone voice note message is streamed with its key`() =
+        runTest {
+            val event =
+                phoneEvent(
+                    InvestigationEventPayloadMother.phoneMessageReceived(
+                        id = PhoneEventIdMother.of("message-3"),
+                        sender = PhoneSenderMother.known(CharacterIdMother.of("bob"), CharacterNameMother.of("Bob")),
+                        content = PhoneMessageContentMother.voiceNote(MediaKeyMother.of("cases/a/note.mp3")),
+                    ),
+                )
+
+            assertStreamedPhoneEvent(
+                event,
+                "phone.messageReceived",
+                """
+                {
+                  "investigationId": "$INVESTIGATION_ID",
+                  "sequence": 1,
+                  "type": "phone.messageReceived",
+                  "audience": "EVERYONE",
+                  "createdAt": "2026-11-29T11:00:00Z",
+                  "payload": {
+                    "stage": null,
+                    "hint": null,
+                    "phoneEventId": "message-3",
+                    "sender": {"type": "known", "characterId": "bob", "name": "Bob"},
+                    "content": {"type": "voiceNote", "key": "cases/a/note.mp3"},
+                    "caller": null,
+                    "recording": null
+                  },
+                  "replayed": false
+                }
+                """.trimIndent(),
+            )
+        }
+
+    @Test
+    fun `a phone call from a known character is streamed with its caller and recording`() =
+        runTest {
+            val event =
+                phoneEvent(
+                    InvestigationEventPayloadMother.phoneCallReceived(
+                        id = PhoneEventIdMother.of("call-1"),
+                        caller = PhoneSenderMother.known(CharacterIdMother.of("ada"), CharacterNameMother.of("Ada")),
+                        recording = MediaKeyMother.of("cases/a/call.mp3"),
+                    ),
+                )
+
+            assertStreamedPhoneEvent(
+                event,
+                "phone.callReceived",
+                """
+                {
+                  "investigationId": "$INVESTIGATION_ID",
+                  "sequence": 1,
+                  "type": "phone.callReceived",
+                  "audience": "EVERYONE",
+                  "createdAt": "2026-11-29T11:00:00Z",
+                  "payload": {
+                    "stage": null,
+                    "hint": null,
+                    "phoneEventId": "call-1",
+                    "sender": null,
+                    "content": null,
+                    "caller": {"type": "known", "characterId": "ada", "name": "Ada"},
+                    "recording": "cases/a/call.mp3"
+                  },
+                  "replayed": false
+                }
+                """.trimIndent(),
+            )
+        }
+
+    @Test
+    fun `a phone call from an unknown caller is streamed with its label`() =
+        runTest {
+            val event =
+                phoneEvent(
+                    InvestigationEventPayloadMother.phoneCallReceived(
+                        id = PhoneEventIdMother.of("call-2"),
+                        caller = PhoneSenderMother.unknown(SenderLabelMother.of("Blocked")),
+                        recording = MediaKeyMother.of("cases/a/call2.mp3"),
+                    ),
+                )
+
+            assertStreamedPhoneEvent(
+                event,
+                "phone.callReceived",
+                """
+                {
+                  "investigationId": "$INVESTIGATION_ID",
+                  "sequence": 1,
+                  "type": "phone.callReceived",
+                  "audience": "EVERYONE",
+                  "createdAt": "2026-11-29T11:00:00Z",
+                  "payload": {
+                    "stage": null,
+                    "hint": null,
+                    "phoneEventId": "call-2",
+                    "sender": null,
+                    "content": null,
+                    "caller": {"type": "unknown", "label": "Blocked"},
+                    "recording": "cases/a/call2.mp3"
+                  },
+                  "replayed": false
+                }
+                """.trimIndent(),
+            )
+        }
+
+    @Test
+    fun `a detective is sent phone events because their audience is everyone`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, revealed(1), phoneEvent(InvestigationEventPayloadMother.phoneCallReceived()))
+            stubSearch(after = 1, limit = 100)
+
+            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+
+            assertEquals("phone.callReceived", event.event())
+        }
+
+    private suspend fun assertStreamedPhoneEvent(
+        event: InvestigationEvent,
+        type: String,
+        expectedJson: String,
+    ) {
+        stubLatest(0)
+        stubSearch(after = 0, limit = 100, event)
+        stubSearch(after = 1, limit = 100)
+
+        val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+
+        assertEquals("1", streamed.id())
+        assertEquals(type, streamed.event())
+        JSONAssert.assertEquals(expectedJson, streamed.data(), JSONCompareMode.STRICT)
+    }
+
+    private fun phoneEvent(payload: InvestigationEventPayload) =
+        InvestigationEventMother.of(
+            payload = payload,
+            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            sequence = SequenceNumberMother.of(1),
+            createdAt = OffsetDateTime.parse("2026-11-29T11:00:00Z"),
+        )
+
     private fun participant(
         role: ParticipantRole,
         investigationId: String = INVESTIGATION_ID,
@@ -307,7 +567,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     }
 
     private fun verifyNoHandlerCalls() {
-        Mockito.verifyNoInteractions(searchHandler, latestHandler)
+        Mockito.verifyNoInteractions(searchHandler, latestHandler, promoteHandler)
     }
 
     private fun unlocked(sequence: Long) =

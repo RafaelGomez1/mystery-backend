@@ -24,6 +24,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQuery
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommand
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQuery
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
@@ -36,6 +38,7 @@ import kotlin.time.Duration.Companion.seconds
 class InvestigationEventFeed(
     private val search: SearchInvestigationEventsQueryHandler,
     private val latest: FindLatestSequenceQueryHandler,
+    private val promote: PromoteDueDelayedEventsCommandHandler,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val pollInterval: Duration = 1.seconds,
     private val retryDelay: Duration = 1.seconds,
@@ -50,6 +53,7 @@ class InvestigationEventFeed(
         role: ParticipantRole,
         lastEventId: Long?,
     ): Flow<FeedEvent> {
+        promote.handle(PromoteDueDelayedEventsCommand(investigationId))
         val latestAtConnect = latest.handle(FindLatestSequenceQuery(investigationId)).value
         if (lastEventId != null) search.handle(SearchInvestigationEventsQuery(investigationId, lastEventId, 1))
         return flow {
@@ -159,6 +163,7 @@ class InvestigationEventFeed(
         var failures = 0
         flow<Nothing> {
             while (true) {
+                promote.handle(PromoteDueDelayedEventsCommand(investigationId))
                 val page = search.handle(SearchInvestigationEventsQuery(investigationId, hub.publishedUpTo, PAGE))
                 failures = 0
                 publish(investigationId, hub, page)

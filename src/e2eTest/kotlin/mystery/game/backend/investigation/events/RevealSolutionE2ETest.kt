@@ -67,11 +67,11 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
         )
 
         val events =
-            openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 2)
+            openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 3)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-        assertEquals(listOf("1", "2"), events.map { it.id() })
-        assertEquals(listOf("stage.solutionRevealed", "stage.unlocked"), events.map { it.event() })
+        assertEquals(listOf("1", "2", "3"), events.map { it.id() })
+        assertEquals(listOf("stage.solutionRevealed", "phone.callReceived", "stage.unlocked"), events.map { it.event() })
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "events/responses/streamed-stage-solution-revealed-event.json",
@@ -87,9 +87,19 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
             FileLoaderForTest.load(
                 "events/responses/streamed-stage-unlocked-event.json",
                 "investigationId" to investigationId,
-                "sequence" to "2",
+                "sequence" to "3",
                 "stage" to "s2",
                 "replayed" to "true",
+            ),
+            events[2].data(),
+            JSONCompareMode.LENIENT,
+        )
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load(
+                "events/responses/streamed-phone-call-event.json",
+                "investigationId" to investigationId,
+                "sequence" to "2",
+                "phoneEventId" to "e2",
             ),
             events[1].data(),
             JSONCompareMode.LENIENT,

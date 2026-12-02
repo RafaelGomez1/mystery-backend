@@ -1,0 +1,11 @@
+{
+  "investigationId": "{{investigationId}}",
+  "sequence": {{sequence}},
+  "type": "phone.callReceived",
+  "audience": "EVERYONE",
+  "payload": {
+    "phoneEventId": "{{phoneEventId}}",
+    "caller": {"type": "unknown", "label": "Unknown number"},
+    "recording": "calls/threat.mp3"
+  }
+}

@@ -1,10 +1,38 @@
 package mystery.game.backend.cases.cases.application.outline
 
-data class CaseOutlineView(
-    val stages: List<StageOutlineView>,
-)
+sealed interface CaseOutlineView {
+    data class Stages(val stages: List<StageOutlineView>) : CaseOutlineView
+
+    data class PhoneEvents(val events: List<PhoneEventView>) : CaseOutlineView
+}
 
 data class StageOutlineView(
     val id: String,
     val hints: List<String>,
 )
+
+data class PhoneEventView(
+    val id: String,
+    val delaySeconds: Long,
+    val action: PhoneActionView,
+)
+
+sealed interface PhoneActionView {
+    data class Message(val sender: SenderView, val content: MessageContentView) : PhoneActionView
+
+    data class Call(val caller: SenderView, val recording: String) : PhoneActionView
+}
+
+sealed interface SenderView {
+    data class Known(val characterId: String, val name: String) : SenderView
+
+    data class Unknown(val label: String) : SenderView
+}
+
+sealed interface MessageContentView {
+    data class Text(val text: String) : MessageContentView
+
+    data class Image(val key: String) : MessageContentView
+
+    data class VoiceNote(val key: String) : MessageContentView
+}

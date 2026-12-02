@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.members.infrastructure.security
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQuery
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQuery
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
@@ -48,6 +49,9 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var latestHandler: FindLatestSequenceQueryHandler
+
+    @MockitoBean
+    private lateinit var promoteHandler: PromoteDueDelayedEventsCommandHandler
 
     @MockitoBean
     private lateinit var searchMembersHandler: SearchMembersQueryHandler

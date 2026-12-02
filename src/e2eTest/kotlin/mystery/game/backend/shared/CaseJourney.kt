@@ -9,13 +9,14 @@ import java.util.UUID
 fun createCase(
     client: WebTestClient,
     ownerId: String,
+    requestFile: String = "cases/requests/create-case.json",
 ): String {
     val created =
         client.post().uri("/v1/api/cases")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(
                 FileLoaderForTest.load(
-                    "cases/requests/create-case.json",
+                    requestFile,
                     "ownerId" to ownerId,
                     "purchaseId" to UUID.randomUUID().toString(),
                     "caseReference" to UUID.randomUUID().toString(),

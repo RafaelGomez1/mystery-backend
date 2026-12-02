@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import mystery.game.backend.infrastructure.api.StreamInvestigationEventsApi
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
+import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.shared.rest.canonicalUuid
 import mystery.game.backend.shared.security.authenticatedParticipant
@@ -16,8 +17,9 @@ import org.springframework.web.bind.annotation.RestController
 class StreamInvestigationEventsController(
     searchHandler: SearchInvestigationEventsQueryHandler,
     latestHandler: FindLatestSequenceQueryHandler,
+    promoteHandler: PromoteDueDelayedEventsCommandHandler,
 ) : StreamInvestigationEventsApi {
-    private val feed = InvestigationEventFeed(searchHandler, latestHandler)
+    private val feed = InvestigationEventFeed(searchHandler, latestHandler, promoteHandler)
     private val mapper = StreamInvestigationEventsApiMapper()
     private val heartbeat = SseHeartbeat()
 

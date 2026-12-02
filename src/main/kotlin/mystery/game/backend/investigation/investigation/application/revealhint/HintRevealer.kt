@@ -2,7 +2,9 @@ package mystery.game.backend.investigation.investigation.application.revealhint
 
 import mystery.game.backend.investigation.events.application.record.RecordHintRevealed
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.investigation.application.phoneevents.PhoneEventCommandMapper
 import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
@@ -21,6 +23,8 @@ class HintRevealer(
     private val clock: Clock,
     private val transactions: TransactionRunner,
 ) {
+    private val phoneCommands = PhoneEventCommandMapper()
+
     suspend operator fun invoke(
         id: InvestigationId,
         stage: StageId,
@@ -37,8 +41,12 @@ class HintRevealer(
 
             if (revealed != investigation) {
                 repository.save(revealed)
+                val phoneEvents =
+                    caseRules.phoneEvents(investigation.caseId, ownerId, PhoneTrigger.HintRevealed(stage, hint))
+                        ?: throw CaseNotOwned(investigation.caseId, ownerId)
                 recordEvents.handle(
-                    listOf(RecordHintRevealed(id.value.toString(), stage.value, hint.value.toString())),
+                    listOf(RecordHintRevealed(id.value.toString(), stage.value, hint.value.toString())) +
+                        phoneCommands.toCommands(id, phoneEvents),
                     ownerId.value.toString(),
                 )
             }
