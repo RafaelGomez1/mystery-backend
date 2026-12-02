@@ -187,7 +187,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 {
                   "id": "s1", "title": "Stage s1",
                   "challenge": {"type": "question", "text": "Who?", "solution": "Nobody"},
-                  "hints": [{"id": "h1", "text": "Look closer"}]
+                  "hints": [{"id": "${HintIdMother.raw("h1")}", "text": "Look closer"}]
                 },
                 {
                   "id": "s2", "title": "Stage s2",
@@ -205,7 +205,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                   "action": {"type": "message", "sender": {"type": "known", "character": "c2"}, "content": {"type": "text", "text": "Hi"}}
                 },
                 {
-                  "id": "e2", "trigger": {"type": "hintRevealed", "stage": "s1", "hint": "h1"}, "delaySeconds": 0,
+                  "id": "e2", "trigger": {"type": "hintRevealed", "stage": "s1", "hint": "${HintIdMother.raw("h1")}"}, "delaySeconds": 0,
                   "action": {"type": "message", "sender": {"type": "unknown", "label": "Unknown number"}, "content": {"type": "image", "key": "images/a.png"}}
                 },
                 {
@@ -233,7 +233,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                             "s1",
                             "Stage s1",
                             ChallengeDefinition.Question("Who?", "Nobody"),
-                            listOf(HintDefinition("h1", "Look closer")),
+                            listOf(HintDefinition(HintIdMother.raw("h1"), "Look closer")),
                         ),
                         StageDefinition(
                             "s2",
@@ -257,7 +257,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                         ),
                         PhoneEventDefinition(
                             "e2",
-                            TriggerDefinition.HintRevealed("s1", "h1"),
+                            TriggerDefinition.HintRevealed("s1", HintIdMother.raw("h1")),
                             0,
                             PhoneActionDefinition.Message(
                                 SenderDefinition.Unknown("Unknown number"),
@@ -304,7 +304,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
         fun scenarios(): List<Scenario> {
             val purchase = PurchaseId.createOrElse(PURCHASE_ID) { error("test") }
             val stage = StageIdMother.of("s1")
-            val hint = HintIdMother.of("h1")
+            val hint = HintIdMother.named("h1")
             val character = CharacterIdMother.of("c1")
             val event = PhoneEventIdMother.of("e1")
             val unprocessable = HttpStatus.UNPROCESSABLE_CONTENT

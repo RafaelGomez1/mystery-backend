@@ -131,7 +131,7 @@ class CreateCaseTest {
                         listOf(
                             stage(
                                 "s1",
-                                hints = listOf(HintDefinition("h1", "Look closer")),
+                                hints = listOf(HintDefinition(HintIdMother.raw("h1"), "Look closer")),
                             ),
                             stage("s2", ChallengeDefinition.CulpritSelection("c1", "It was Ada")),
                         ),
@@ -148,7 +148,7 @@ class CreateCaseTest {
                             ),
                             PhoneEventDefinition(
                                 "e2",
-                                TriggerDefinition.HintRevealed("s1", "h1"),
+                                TriggerDefinition.HintRevealed("s1", HintIdMother.raw("h1")),
                                 0,
                                 PhoneActionDefinition.Message(
                                     SenderDefinition.Unknown("Unknown number"),
@@ -203,7 +203,7 @@ class CreateCaseTest {
                                 StageIdMother.of("s1"),
                                 StageTitleMother.of("Stage s1"),
                                 ChallengeMother.question(QuestionTextMother.of("Who?"), SolutionTextMother.of("Nobody")),
-                                listOf(HintMother.random(HintIdMother.of("h1"), HintTextMother.of("Look closer"))),
+                                listOf(HintMother.random(HintIdMother.named("h1"), HintTextMother.of("Look closer"))),
                             ),
                             StageMother.random(
                                 StageIdMother.of("s2"),
@@ -228,7 +228,7 @@ class CreateCaseTest {
                             ),
                             PhoneEventMother.random(
                                 PhoneEventIdMother.of("e2"),
-                                TriggerMother.hintRevealed(StageIdMother.of("s1"), HintIdMother.of("h1")),
+                                TriggerMother.hintRevealed(StageIdMother.of("s1"), HintIdMother.named("h1")),
                                 DelayMother.of(0),
                                 PhoneActionMother.textMessage(
                                     SenderMother.unknown(SenderLabelMother.of("Unknown number")),
@@ -350,8 +350,12 @@ class CreateCaseTest {
                     "stages[0].id" to command(stages = listOf(stage(" "))),
                     "stages[0].challenge.text" to
                         command(stages = listOf(stage("s1", ChallengeDefinition.Question("", "x")))),
+                    "stages[0].hints[0].id" to
+                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition("not-a-uuid", "a"))))),
+                    "phoneEvents[0].trigger.hint" to
+                        command(phoneEvents = listOf(message("e1", TriggerDefinition.HintRevealed("s1", "not-a-uuid")))),
                     "stages[0].hints[0].text" to
-                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition("h1", ""))))),
+                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), ""))))),
                     "characters[0].name" to command(characters = listOf(character("c1").copy(name = ""))),
                     "characters[0].portrait" to
                         command(characters = listOf(character("c1").copy(portrait = "../secret.png"))),
@@ -414,7 +418,7 @@ class CreateCaseTest {
                     command(
                         stages =
                             listOf(
-                                stage("s1", hints = listOf(HintDefinition("h1", "a"), HintDefinition("h1", "b"))),
+                                stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), "a"), HintDefinition(HintIdMother.raw("h1"), "b"))),
                             ),
                     ),
                 )
@@ -437,7 +441,7 @@ class CreateCaseTest {
     fun `the same hint id may be used in different stages`() =
         runTest {
             declareNewCase()
-            val hints = listOf(HintDefinition("h1", "a"))
+            val hints = listOf(HintDefinition(HintIdMother.raw("h1"), "a"))
 
             val result = handler.handle(command(stages = listOf(stage("s1", hints = hints), culpritStage("s2", hints = hints))))
 
@@ -493,7 +497,7 @@ class CreateCaseTest {
                 handler.handle(command(phoneEvents = listOf(message("e1", TriggerDefinition.StageUnlocked("ghost")))))
             }
             assertFailsWith<PhoneEventReferencesUnknownStage> {
-                handler.handle(command(phoneEvents = listOf(message("e1", TriggerDefinition.HintRevealed("ghost", "h1")))))
+                handler.handle(command(phoneEvents = listOf(message("e1", TriggerDefinition.HintRevealed("ghost", HintIdMother.raw("h1"))))))
             }
         }
 
@@ -501,13 +505,13 @@ class CreateCaseTest {
     fun `a phone event must reference an existing hint of that stage`() =
         runTest {
             declareNewCase()
-            val withHint = listOf(stage("s1", hints = listOf(HintDefinition("h1", "a"))), culpritStage("s2"))
+            val withHint = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), "a"))), culpritStage("s2"))
 
             assertFailsWith<PhoneEventReferencesUnknownHint> {
                 handler.handle(
                     command(
                         stages = withHint,
-                        phoneEvents = listOf(message("e1", TriggerDefinition.HintRevealed("s2", "h1"))),
+                        phoneEvents = listOf(message("e1", TriggerDefinition.HintRevealed("s2", HintIdMother.raw("h1")))),
                     ),
                 )
             }

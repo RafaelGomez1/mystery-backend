@@ -129,6 +129,6 @@ saying anything is done. A person reviews and merges.
   different data are sealed types (`.claude/skills/domain-patterns`).
 - OpenAPI-first: `src/main/resources/static/openapi.yaml` defines endpoints, requests, responses and
   error codes. Update it before the code; never hand-write API DTOs or endpoint interfaces.
-- URLs follow `.claude/rules/api-urls.md`: `/v{n}/api/<module>/...`, nouns only, no verbs and no `public`/`internal`/`admin`/`private` in a path,
+- URLs follow `.claude/rules/api-urls.md`: `/v{n}/api/<module>/...`, nouns only except one trailing action verb as the last segment (`.../hints/{hintId}/reveal`), and no `public`/`internal`/`admin`/`private` in a path,
   the version written literally in each `openapi.yaml` path.
 - Web is a driving adapter only: controllers implement generated interfaces and contain no business rules.

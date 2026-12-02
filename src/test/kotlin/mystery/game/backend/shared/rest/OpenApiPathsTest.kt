@@ -44,6 +44,21 @@ class OpenApiPathsTest {
     }
 
     @Test
+    fun `the checker accepts an action verb as the last segment`() {
+        assertTrue(violationsIn(listOf("/v1/api/investigations/{investigationId}/stages/{stageId}/hints/{hintId}/reveal")).isEmpty())
+    }
+
+    @Test
+    fun `the checker rejects an action verb before the last segment`() {
+        assertEquals(1, violationsIn(listOf("/v1/api/investigations/{investigationId}/reveal/hints")).size)
+    }
+
+    @Test
+    fun `the checker rejects a last segment verb that the http method already expresses`() {
+        assertEquals(1, violationsIn(listOf("/v1/api/investigations/{investigationId}/hints/delete")).size)
+    }
+
+    @Test
     fun `the checker rejects an unversioned path`() {
         assertEquals(1, violationsIn(listOf("/api/investigations")).size)
     }
@@ -90,9 +105,11 @@ class OpenApiPathsTest {
                     add("$path: nothing after /v<n>/api/")
                 }
                 val segments = (tail ?: path.removePrefix("/")).split('/').filter { it.isNotEmpty() }
-                segments.forEach { segment ->
+                segments.forEachIndexed { index, segment ->
                     if (!KEBAB_CASE.matches(segment) && !PATH_PARAMETER.matches(segment)) add("$path: '$segment' is not lowercase kebab-case or a {camelCase} parameter")
-                    if (segment.split('-').any { it in VERBS }) add("$path: '$segment' contains a verb")
+                    val tokens = segment.split('-')
+                    if (tokens.any { it in METHOD_VERBS }) add("$path: '$segment' contains a verb the HTTP method already expresses")
+                    if (index != segments.lastIndex && tokens.any { it in VERBS }) add("$path: '$segment' contains a verb before the last segment")
                     if (segment in ACCESS_KEYWORDS) add("$path: '$segment' is an access keyword")
                 }
             }
@@ -102,11 +119,13 @@ class OpenApiPathsTest {
         val VERSIONED_PREFIX = Regex("^/v\\d+/api/")
         val KEBAB_CASE = Regex("[a-z0-9]+(-[a-z0-9]+)*")
         val PATH_PARAMETER = Regex("\\{[a-z][a-zA-Z0-9]*}")
+        val METHOD_VERBS = setOf("create", "search", "list", "remove", "get", "add", "update", "delete", "find", "set", "make")
         val VERBS =
-            setOf(
-                "create", "register", "issue", "search", "list", "start", "stop", "remove", "get", "add", "update", "delete", "find", "set",
-                "make", "generate", "send", "record", "stream", "join", "cancel", "pause", "resume", "finish", "confirm", "validate", "open", "close",
-            )
+            METHOD_VERBS +
+                setOf(
+                    "register", "issue", "start", "stop", "generate", "send", "record", "stream", "join", "cancel", "pause", "resume", "finish",
+                    "confirm", "validate", "open", "close", "reveal", "unlock",
+                )
         val ACCESS_KEYWORDS = setOf("public", "internal", "admin", "private")
     }
 }

@@ -8,7 +8,7 @@
       "id": "s1",
       "title": "The arrival",
       "challenge": {"type": "question", "text": "Who rang the bell?", "solution": "The butler"},
-      "hints": [{"id": "h1", "text": "Look at the guest list"}, {"id": "h2", "text": "Count the umbrellas"}]
+      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "text": "Look at the guest list"}, {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0002", "text": "Count the umbrellas"}]
     },
     {
       "id": "s2",

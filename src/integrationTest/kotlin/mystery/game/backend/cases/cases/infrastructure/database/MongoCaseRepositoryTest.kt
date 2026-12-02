@@ -68,7 +68,7 @@ class MongoCaseRepositoryTest(
                         listOf(
                             PhoneEventMother.random(
                                 id = PhoneEventIdMother.of("e1"),
-                                trigger = TriggerMother.hintRevealed(stage, HintIdMother.of("hint-1-1")),
+                                trigger = TriggerMother.hintRevealed(stage, HintIdMother.named("hint-1-1")),
                                 action =
                                     PhoneActionMother.textMessage(
                                         SenderMother.unknown(),

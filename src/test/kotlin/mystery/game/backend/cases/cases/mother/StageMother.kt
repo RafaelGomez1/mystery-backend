@@ -24,7 +24,7 @@ object StageMother {
             random(
                 id = StageIdMother.of("stage-$index"),
                 challenge = if (index == count) ChallengeMother.culpritSelection(culprit) else ChallengeMother.question(),
-                hints = listOf(HintMother.random(id = HintIdMother.of("hint-$index-1")), HintMother.random(id = HintIdMother.of("hint-$index-2"))),
+                hints = listOf(HintMother.random(id = HintIdMother.named("hint-$index-1")), HintMother.random(id = HintIdMother.named("hint-$index-2"))),
             )
         }
 }

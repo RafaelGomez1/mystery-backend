@@ -4,6 +4,7 @@ import mystery.game.backend.cases.cases.mother.DelayMother
 import mystery.game.backend.cases.cases.mother.ObjectKeyMother
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -37,9 +38,14 @@ class ValueObjectsTest {
     fun `text and id value objects reject blank values`() {
         listOf("", "   ").forEach { raw ->
             assertFailsWith<Rejected> { CaseTitle.createOrElse(raw) { Rejected() } }
-            assertFailsWith<Rejected> { HintId.createOrElse(raw) { Rejected() } }
             assertFailsWith<Rejected> { CharacterId.createOrElse(raw) { Rejected() } }
         }
+    }
+
+    @Test
+    fun `a hint id accepts only uuids`() {
+        listOf("", "   ", "h1").forEach { raw -> assertFailsWith<Rejected> { HintId.createOrElse(raw) { Rejected() } } }
+        HintId.createOrElse(UUID.randomUUID().toString()) { Rejected() }
     }
 
     @Test

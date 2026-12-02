@@ -1143,6 +1143,7 @@ components:
       properties:
         id:
           type: string
+          description: Identifier (UUID) of the hint, unique within its stage.
         text:
           type: string
     CaseChallengeRequest:
@@ -1251,6 +1252,7 @@ components:
           type: string
         hint:
           type: string
+          description: Identifier (UUID) of a hint of that stage.
     SolutionRevealedTriggerRequest:
       type: object
       required:

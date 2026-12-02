@@ -143,7 +143,7 @@ private fun Stage.toDocument(): JpaStage =
                 is Challenge.CulpritSelection ->
                     JpaChallenge(CULPRIT_SELECTION, null, null, current.culprit.value, current.walkthrough.value)
             },
-        hints = hints.map { JpaHint(it.id.value, it.text.value) },
+        hints = hints.map { JpaHint(it.id.value.toString(), it.text.value) },
     )
 
 private fun PhoneEvent.toDocument(): JpaPhoneEvent =
@@ -152,7 +152,7 @@ private fun PhoneEvent.toDocument(): JpaPhoneEvent =
         trigger =
             when (val current = trigger) {
                 is Trigger.StageUnlocked -> JpaTrigger(STAGE_UNLOCKED, current.stage.value, null)
-                is Trigger.HintRevealed -> JpaTrigger(HINT_REVEALED, current.stage.value, current.hint.value)
+                is Trigger.HintRevealed -> JpaTrigger(HINT_REVEALED, current.stage.value, current.hint.value.toString())
                 is Trigger.SolutionRevealed -> JpaTrigger(SOLUTION_REVEALED, current.stage.value, null)
             },
         delaySeconds = delay.value.seconds,

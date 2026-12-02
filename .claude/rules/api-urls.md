@@ -23,11 +23,16 @@ Example: `/v1/api/investigations/{investigationId}/members/{memberId}`.
    `openapi.yaml` path. Do not add it with a Spring path prefix, and do not rely on the spec's `servers` base path.
 2. **Module next.** The segment after `/api` is the module the endpoint belongs to, as a plural noun (`investigations`).
    The sub-module or feature follows (`members`, `events`), then the resource ids and deeper sub-resources.
-3. **Nouns only.** No verbs in a path (`create`, `register`, `issue`, `search`, `list`, `start`, `remove`, `get`...).
-   The HTTP method is the verb; an action is a noun the method acts on (`POST .../invite-code`, `POST .../members/lead`).
-   Segments are lowercase kebab-case; collections are plural. This governs URLs only: operation ids, tags and
+3. **Nouns, plus one trailing verb.** Every segment is a noun (collections plural, an action named as a noun:
+   `POST .../invite-code`, `POST .../members/lead`), with one exception: the **last** segment may be a verb when the
+   operation is an action on the resource named just before it, written in the imperative as a single lowercase word
+   (`POST /v1/api/investigations/{investigationId}/stages/{stageId}/hints/{hintId}/reveal`). The verb is never
+   followed by anything, never replaces a resource that the HTTP method already expresses (`create`, `get`, `list`,
+   `search`, `update`, `delete`, `remove` stay out: use `POST`/`GET`/`PUT`/`PATCH`/`DELETE` on the noun), and never
+   appears in the middle of a path. Segments are lowercase kebab-case. This governs URLs only: operation ids, tags and
    package names (`registerDisplay`, `rest/issueinvite`) stay verb-based. `OpenApiPathsTest` enforces the prefix, the
-   kebab-case shape and a deny-list of common verbs; the list is best effort, so a review still has to judge new segments.
+   kebab-case shape and a deny-list of common verbs in non-final segments (it allows a final verb that is not one of the
+   method verbs listed above); the list is best effort, so a review still has to judge new segments.
 4. **No access keywords.** `public`, `internal`, `admin` or `private` never appear in a path. Who may call an endpoint is
    decided by `SecurityConfiguration`, not by the URL.
 5. **Parameters.** Path parameters are `{camelCase}` and name what they identify (`{investigationId}`); ids are UUIDs
