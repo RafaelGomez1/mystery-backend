@@ -23,7 +23,6 @@ import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
-import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import kotlin.test.assertEquals
@@ -40,7 +39,7 @@ class MemberExceptionHandlerControllerTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(handler.handle(COMMAND)).thenThrow(scenario.exception)
 
-            client.mutateWith(mockJwt().jwt { it.subject(USER_ID) }).delete().uri(PATH).exchange()
+            client.mutateWith(jwtWithScopes(USER_ID, "members:remove")).delete().uri(PATH).exchange()
                 .expectStatus().isEqualTo(scenario.status)
                 .expectBody().json(
                     """{"timestamp": "$NOW_JSON", "code": "${scenario.code}", "error": "${scenario.error}"}""",

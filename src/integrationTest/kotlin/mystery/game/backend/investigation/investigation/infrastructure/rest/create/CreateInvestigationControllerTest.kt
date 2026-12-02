@@ -35,7 +35,6 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import java.time.OffsetDateTime
@@ -116,7 +115,7 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a body that is not json is answered with 415 INVALID_REQUEST`() {
-        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
+        client.mutateWith(jwtWithScopes(USER_ID, "investigations:create"))
             .post().uri(PATH)
             .contentType(MediaType.TEXT_PLAIN)
             .bodyValue(REQUEST)
@@ -154,13 +153,23 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
     }
 
     @Test
+    fun `creating without the scope is answered with 403 and the handler is not called`() {
+        client.mutateWith(jwtWithScopes(USER_ID)).post().uri(PATH).contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+            .expectStatus().isForbidden
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
     fun `the old unversioned path stays unauthorized`() {
         client.post().uri("/api/investigations").contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
             .expectStatus().isUnauthorized
     }
 
     private fun post(body: String) =
-        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
+        client.mutateWith(jwtWithScopes(USER_ID, "investigations:create"))
             .post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body)

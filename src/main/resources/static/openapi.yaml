@@ -220,6 +220,8 @@ paths:
       description: >
         Returns a summary of every case owned by the user identified by the access token, newest purchase first.
         A user without cases gets an empty list.
+      x-required-scopes:
+        - cases:search
       security:
         - bearerAuth: []
       responses:
@@ -243,6 +245,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
           content:
@@ -259,6 +267,8 @@ paths:
         Creates an investigation for the signed-in user and the case; the user is the one identified by the
         access token. When the user already has an active (ongoing) investigation of that case,
         nothing is created and the existing one is returned. Both cases answer `200` with the same body.
+      x-required-scopes:
+        - investigations:create
       security:
         - bearerAuth: []
       requestBody:
@@ -286,6 +296,12 @@ paths:
                   - $ref: '#/components/schemas/InvestigationErrorResponse'
         '401':
           description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -325,7 +341,8 @@ paths:
       summary: Record an event of an investigation.
       description: >
         Appends one event to the investigation's event log; the server assigns the next sequence number. Only the
-        user who owns the investigation can record events.
+        user who owns the investigation can record events. Temporary, for development only: it requires no scope
+        and will be removed.
       security:
         - bearerAuth: []
       parameters:
@@ -462,6 +479,8 @@ paths:
         Returns a signed code, valid for ten minutes from now, that a detective sends to `POST /v1/api/investigations/{investigationId}/members/detective`.
         Each call issues a new code and earlier codes stay valid until they expire. Only ongoing investigations can
         issue codes. Only the user who owns the investigation can issue codes.
+      x-required-scopes:
+        - investigations:issue-invite-code
       security:
         - bearerAuth: []
       parameters:
@@ -481,6 +500,12 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '401':
           description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -518,6 +543,8 @@ paths:
         Every open event stream of the investigation receives that event and is then closed by the server, and the seats
         of the investigation stop being accepted. Finishing an already finished investigation changes nothing and
         records no new event. Only the user who owns the investigation can finish it.
+      x-required-scopes:
+        - investigations:finish
       security:
         - bearerAuth: []
       parameters:
@@ -533,6 +560,12 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '401':
           description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -581,6 +614,8 @@ paths:
         cookie is sent back only if the frontend and the API share the same registrable domain (`SameSite=Lax`) and the
         frontend uses `credentials: 'include'` (`EventSource`: `withCredentials: true`). The credential is never part of
         a response body.
+      x-required-scopes:
+        - members:register-lead
       security:
         - bearerAuth: []
       parameters:
@@ -613,6 +648,12 @@ paths:
                   - $ref: '#/components/schemas/MemberErrorResponse'
         '401':
           description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -761,6 +802,8 @@ paths:
       description: >
         Returns the display and the detectives of the investigation ordered by `registeredAt` ascending. An investigation
         without members answers an empty list. Only the user who owns the investigation can list its members.
+      x-required-scopes:
+        - members:search
       security:
         - bearerAuth: []
       parameters:
@@ -783,6 +826,12 @@ paths:
                 $ref: '#/components/schemas/MemberErrorResponse'
         '401':
           description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -810,6 +859,8 @@ paths:
       description: >
         Removes the display or the detective with that id from the investigation. Only the user who owns the
         investigation can remove members.
+      x-required-scopes:
+        - members:remove
       security:
         - bearerAuth: []
       parameters:
@@ -828,6 +879,12 @@ paths:
                 $ref: '#/components/schemas/MemberErrorResponse'
         '401':
           description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -874,7 +931,9 @@ components:
       bearerFormat: JWT
       description: >
         Access token issued by the identity provider for this API's audience. It must carry the application's
-        user id claim.
+        user id claim. Operations that list `x-required-scopes` also need those values in the token's `permissions`
+        claim; a token without them is answered `403` (`FORBIDDEN`). Operations without `x-required-scopes` need only a
+        valid token (`registerUser`, and `createCase` and `recordInvestigationEvent` until they get their own rules).
   parameters:
     InvestigationIdPath:
       name: investigationId
@@ -897,6 +956,7 @@ components:
       enum:
         - INVALID_REQUEST
         - UNAUTHORIZED
+        - FORBIDDEN
         - INTERNAL_SERVER_ERROR
     ErrorResponse:
       type: object

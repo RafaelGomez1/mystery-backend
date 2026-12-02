@@ -76,6 +76,7 @@ abstract class AbstractE2ETest {
                 .issueTime(Date.from(Instant.now().minusSeconds(10)))
                 .expirationTime(Date.from(Instant.now().plusSeconds(1800)))
                 .claim(userIdClaim, userId)
+                .claim("permissions", PLAYER_PERMISSIONS)
                 .build(),
         )
 
@@ -106,6 +107,16 @@ abstract class AbstractE2ETest {
     }
 
     companion object {
+        private val PLAYER_PERMISSIONS =
+            listOf(
+                "cases:search",
+                "investigations:create",
+                "investigations:finish",
+                "investigations:issue-invite-code",
+                "members:register-lead",
+                "members:search",
+                "members:remove",
+            )
         private val signingKey: RSAKey = RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyID("e2e-key").generate()
         private val jwks: WireMockServer =
             WireMockServer(wireMockConfig().dynamicPort()).apply {

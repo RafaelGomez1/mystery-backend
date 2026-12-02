@@ -20,7 +20,7 @@ import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
-import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
+import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 
@@ -70,7 +70,17 @@ class RemoveMemberControllerTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(handler)
     }
 
-    private fun delete() = client.mutateWith(mockJwt().jwt { it.subject(USER_ID) }).delete().uri(PATH).exchange()
+    @Test
+    fun `removing a member without the scope is answered with 403 and the handler is not called`() {
+        client.mutateWith(jwtWithScopes(USER_ID)).delete().uri(PATH).exchange()
+            .expectStatus().isForbidden
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    private fun delete() = client.mutateWith(jwtWithScopes(USER_ID, "members:remove")).delete().uri(PATH).exchange()
 
     data class Scenario(
         val exception: MemberException,

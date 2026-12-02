@@ -11,7 +11,9 @@ import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity
 import org.springframework.security.config.web.server.ServerHttpSecurity
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverter
+import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtGrantedAuthoritiesConverterAdapter
 import org.springframework.security.web.server.SecurityWebFilterChain
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.reactive.CorsConfigurationSource
@@ -42,7 +44,10 @@ class SecurityConfiguration {
     fun accessTokenAuthenticationConverter(
         @Value("\${mystery.security.jwt.user-id-claim}") userIdClaim: String,
     ): ReactiveJwtAuthenticationConverter =
-        ReactiveJwtAuthenticationConverter().apply { setPrincipalClaimName(userIdClaim) }
+        ReactiveJwtAuthenticationConverter().apply {
+            setPrincipalClaimName(userIdClaim)
+            setJwtGrantedAuthoritiesConverter(ReactiveJwtGrantedAuthoritiesConverterAdapter(permissionsConverter()))
+        }
 
     @Bean
     fun corsConfigurationSource(
@@ -75,13 +80,15 @@ class SecurityConfiguration {
         jsonMapper: JsonMapper,
     ): SecurityWebFilterChain {
         val unauthorized = UnauthorizedEntryPoint(clock, jsonMapper)
+        val forbidden = ForbiddenAccessDeniedHandler(clock, jsonMapper)
         return http
             .csrf { it.disable() }
             .cors { it.configurationSource(corsConfigurationSource) }
-            .exceptionHandling { it.authenticationEntryPoint(unauthorized) }
+            .exceptionHandling { it.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden) }
             .authorizeExchange { exchanges ->
                 exchanges.pathMatchers(*PUBLIC_PATHS).permitAll()
                 exchanges.pathMatchers(HttpMethod.POST, *PUBLIC_MEMBER_PATHS).permitAll()
+                SCOPE_RULES.forEach { rule -> rule.methods.forEach { exchanges.pathMatchers(it, rule.pattern).hasAuthority(rule.scope) } }
                 exchanges.anyExchange().authenticated()
             }
             .oauth2ResourceServer { resourceServer ->
@@ -94,10 +101,15 @@ class SecurityConfiguration {
             .build()
     }
 
+    private fun permissionsConverter() =
+        JwtGrantedAuthoritiesConverter().apply {
+            setAuthoritiesClaimName(PERMISSIONS_CLAIM)
+            setAuthorityPrefix("")
+        }
+
     private companion object {
+        const val PERMISSIONS_CLAIM = "permissions"
         const val PREFLIGHT_MAX_AGE_SECONDS = 3600L
-        const val INVESTIGATIONS_PATH = "$API_PREFIX/investigations"
-        const val MEMBERS_PATH = "$INVESTIGATIONS_PATH/*/members"
         val PUBLIC_MEMBER_PATHS = arrayOf("$MEMBERS_PATH/display", "$MEMBERS_PATH/detective")
         val PUBLIC_PATHS = arrayOf("/scalar", "/scalar/**", "/openapi.yaml")
     }

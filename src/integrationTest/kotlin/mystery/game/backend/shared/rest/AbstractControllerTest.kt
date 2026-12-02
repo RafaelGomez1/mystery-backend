@@ -9,6 +9,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
+import org.springframework.security.core.authority.SimpleGrantedAuthority
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.JwtMutator
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.OffsetDateTime
@@ -31,6 +34,11 @@ abstract class AbstractControllerTest {
         idTokenDecoder.reset()
         Mockito.`when`(clock.now()).thenReturn(NOW)
     }
+
+    protected fun jwtWithScopes(
+        userId: String,
+        vararg scopes: String,
+    ): JwtMutator = mockJwt().jwt { it.subject(userId) }.authorities(scopes.map(::SimpleGrantedAuthority))
 
     protected fun assertPartCookie(
         setCookieHeaders: List<String>?,

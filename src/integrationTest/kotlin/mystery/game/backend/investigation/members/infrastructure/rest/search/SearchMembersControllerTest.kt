@@ -21,7 +21,6 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import java.time.OffsetDateTime
@@ -103,8 +102,18 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(handler)
     }
 
+    @Test
+    fun `listing members without the scope is answered with 403 and the handler is not called`() {
+        client.mutateWith(jwtWithScopes(USER_ID)).get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
+            .expectStatus().isForbidden
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
     private fun get() =
-        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) }).get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
+        client.mutateWith(jwtWithScopes(USER_ID, "members:search")).get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
 
     private fun display() =
         MemberMother.display(

@@ -17,7 +17,6 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import java.time.OffsetDateTime
@@ -99,7 +98,24 @@ class SearchCasesControllerTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(handler)
     }
 
-    private fun get() = client.mutateWith(mockJwt().jwt { it.subject(USER_ID) }).get().uri(PATH).exchange()
+    @Test
+    fun `listing without the scope is answered with 403 and the handler is not called`() {
+        client.mutateWith(jwtWithScopes(USER_ID)).get().uri(PATH).exchange()
+            .expectStatus().isForbidden
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `a HEAD request without the scope is answered with 403 and the handler is not called`() {
+        client.mutateWith(jwtWithScopes(USER_ID)).head().uri(PATH).exchange().expectStatus().isForbidden
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    private fun get() = client.mutateWith(jwtWithScopes(USER_ID, "cases:search")).get().uri(PATH).exchange()
 
     private companion object {
         const val PATH = "/v1/api/cases"

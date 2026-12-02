@@ -212,6 +212,7 @@ class UserDependencies {
 - A second credential on a path other than the event stream, or a second `SecurityWebFilterChain` other than the members module's participant chain: that chain matches only `GET`/`HEAD`
   `/v1/api/investigations/{id}/events`, authenticates the `part-<investigationId>` cookie (never the `Authorization` header) and takes the role from the stored member, never from the request.
   Every other path uses the Bearer chain in `SecurityConfiguration`.
+- A Bearer operation that needs a scope but has no `ScopeRules` entry plus `x-required-scopes` and a `403` response in `openapi.yaml`, or a scope read from the `scope` claim instead of `permissions` (`OpenApiScopesTest` fails on drift).
 - A raw member token anywhere but the cookie: it is stored only as its SHA-256 hash, never returned in a body, logged or put in `toString`.
 - A path in `openapi.yaml` that does not start with `/v{n}/api/`, or that contains a verb or an access keyword
   (`public`, `internal`, `admin`, `private`), or a hard-coded `/api/` path in `SecurityConfiguration` instead of its `API_PREFIX` (`.claude/rules/api-urls.md`).
