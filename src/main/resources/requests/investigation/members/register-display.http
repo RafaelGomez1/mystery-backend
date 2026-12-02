@@ -1,5 +1,6 @@
 # Register the display screen with the investigation's display code. Public: no token needed, in every environment.
 # Set displayCode in http-client.env.json to the displayCode returned by create-investigation.http.
+@displayCode=31973911
 
 ### Register the display (201). Registering again replaces the previous display
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/display

@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="playground.css">
+<div id="app"></div>
+<script src="https://cdn.auth0.com/js/auth0-spa-js/2.1/auth0-spa-js.production.js"></script>
+<script src="shared.js"></script>
+<script>
+  const DOMAIN = "mystery-game.eu.auth0.com";
+  const CLIENT_ID = "8zmUBeNZ59JfNvhdbcxwAGDmMRyEqUuu";
+  const AUDIENCE = "https://api.mystery.local";
+
+  mountPlayground({
+    role: "LEAD",
+    title: "Lead detective",
+    registerPanel: async ({ byId, panel, postJson, investigationPath, seen, onSummary, setInvestigationId }) => {
+      panel.insertAdjacentHTML("beforeend", `
+        <div class="row"><span id="auth" class="pill">Signed out</span><button id="login">Sign in with Auth0</button><button id="logout" disabled>Sign out</button></div>
+        <p class="hint">The access token stays in memory only and is never shown. A reload needs a new sign in (quick, the Auth0 session persists).</p>
+        <label>Case id</label>
+        <div class="row"><input id="caseId" spellcheck="false"><button id="newCase">New</button><button id="create" disabled>Create investigation</button></div>
+        <div class="row"><button id="registerLead" disabled>Register lead seat</button><button id="invite" disabled>Issue invite code</button></div>
+        <p>Display code: <b id="displayCode">-</b> &nbsp; Invite code: <input id="inviteCode" readonly style="width:60%"></p>
+        <label>Stage</label><input id="stage" value="stage-1">
+        <div class="row">
+          <button id="unlock" disabled>Record stage.unlocked</button>
+          <button id="reveal" disabled>Record stage.solutionRevealed</button>
+          <button id="finish" disabled>Finish investigation</button>
+        </div>
+        <p class="hint">Expected lists for the other roles, built from the audience of the events this stream received.</p>
+        <p>Display should have: <code id="expDisplay">-</code> <button id="copyDisplay">Copy</button></p>
+        <p>Detective should have: <code id="expDetective">-</code> <button id="copyDetective">Copy</button></p>`);
+
+      byId("caseId").value = crypto.randomUUID();
+      byId("newCase").onclick = () => (byId("caseId").value = crypto.randomUUID());
+      let progressVersion = 0;
+
+      const roleSequences = (role) => {
+        const audiences = { EVERYONE: ["DISPLAY", "DETECTIVE"], DISPLAY_AND_LEAD: ["DISPLAY"], LEAD_ONLY: [] };
+        return [...seen.entries()].filter(([, e]) => (audiences[e.audience] ?? []).includes(role)).map(([n]) => n).sort((a, b) => a - b).join(",");
+      };
+      onSummary(() => {
+        byId("expDisplay").textContent = roleSequences("DISPLAY") || "-";
+        byId("expDetective").textContent = roleSequences("DETECTIVE") || "-";
+      });
+      const copyTo = (id, buttonId) => (byId(buttonId).onclick = () => navigator.clipboard.writeText(byId(id).textContent));
+      copyTo("expDisplay", "copyDisplay");
+      copyTo("expDetective", "copyDetective");
+
+      const params = new URLSearchParams(location.search);
+      let failure = params.has("error") ? `Auth0 error: ${params.get("error")} - ${params.get("error_description")}` : null;
+      if (failure) history.replaceState({}, "", location.pathname);
+
+      const client = await auth0.createAuth0Client({
+        domain: DOMAIN,
+        clientId: CLIENT_ID,
+        useRefreshTokens: true,
+        cacheLocation: "memory",
+        authorizationParams: { redirect_uri: location.origin, audience: AUDIENCE, scope: "openid profile email offline_access" },
+      });
+      if (params.has("code") && params.has("state")) {
+        try {
+          await client.handleRedirectCallback();
+        } catch (error) {
+          failure = `Sign-in callback failed: ${error.message}`;
+        }
+        history.replaceState({}, "", location.pathname);
+      }
+
+      byId("login").onclick = () => client.loginWithRedirect({ authorizationParams: { prompt: "select_account" } });
+      byId("logout").onclick = () => client.logout({ logoutParams: { returnTo: location.origin } });
+
+      const signedIn = await client.isAuthenticated();
+      const auth = byId("auth");
+      auth.textContent = signedIn ? "Signed in" : failure ?? "Signed out";
+      auth.className = `pill ${signedIn ? "ok" : failure ? "bad" : ""}`;
+      byId("login").disabled = signedIn;
+      byId("logout").disabled = !signedIn;
+      if (!signedIn) return;
+
+      const bearer = async () => ({ Authorization: `Bearer ${await client.getTokenSilently()}` });
+      const enable = (id, action) => {
+        byId(id).disabled = false;
+        byId(id).onclick = action;
+      };
+      const stagePayload = (type) => ({ type, stage: byId("stage").value.trim(), progressVersion: ++progressVersion });
+
+      enable("create", async () => {
+        const investigation = await postJson("/v1/api/investigations", { caseId: byId("caseId").value }, await bearer());
+        if (!investigation) return;
+        setInvestigationId(investigation.id);
+        byId("displayCode").textContent = investigation.displayCode;
+      });
+      enable("registerLead", async () => postJson(`${investigationPath()}/members/lead`, null, await bearer()));
+      enable("invite", async () => {
+        const issued = await postJson(`${investigationPath()}/invite-code`, null, await bearer());
+        if (issued) byId("inviteCode").value = issued.code;
+      });
+      enable("unlock", async () => postJson(`${investigationPath()}/events`, stagePayload("stage.unlocked"), await bearer()));
+      enable("reveal", async () => postJson(`${investigationPath()}/events`, stagePayload("stage.solutionRevealed"), await bearer()));
+      enable("finish", async () => postJson(`${investigationPath()}/completion`, null, await bearer()));
+    },
+  });
+</script>

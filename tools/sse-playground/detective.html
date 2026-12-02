@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="playground.css">
+<div id="app"></div>
+<script src="shared.js"></script>
+<script>
+  mountPlayground({
+    role: "DETECTIVE",
+    title: "Detective",
+    registerPanel: ({ byId, panel, postJson, investigationPath }) => {
+      panel.insertAdjacentHTML("beforeend", `
+        <label>Invite code (issued by the lead, valid ten minutes)</label><input id="inviteCode" spellcheck="false">
+        <div class="row"><button id="register">Register detective</button></div>
+        <p class="hint">Public endpoint, no token. The invite code is a secret until it expires, so it is not saved.</p>`);
+      byId("register").onclick = () =>
+        postJson(`${investigationPath()}/members/detective`, { inviteCode: byId("inviteCode").value.trim() });
+    },
+  });
+</script>

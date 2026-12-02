@@ -1,0 +1,22 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; padding: 16px; max-width: 920px; margin-inline: auto; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { opacity: .7; margin: 0 0 16px; font-size: 13px; }
+section { border: 1px solid #8884; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+h2 { font-size: 14px; margin: 0 0 8px; }
+label { display: block; font-size: 12px; opacity: .8; margin-top: 6px; }
+input, textarea { width: 100%; box-sizing: border-box; padding: 6px; font: 13px ui-monospace, monospace; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.row input { width: auto; flex: 1; min-width: 120px; }
+button { padding: 6px 10px; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #8883; }
+.pill.ok { background: #2a72; color: #2a7; }
+.pill.warn { background: #c902; color: #c90; }
+.pill.bad { background: #c332; color: #c33; }
+#log { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; font: 12px ui-monospace, monospace; }
+#log li { padding: 3px 0; border-bottom: 1px solid #8882; word-break: break-all; }
+#log li.system { opacity: .65; font-style: italic; }
+#log li.replayed { color: #c90; }
+#response { white-space: pre-wrap; font: 12px ui-monospace, monospace; margin: 8px 0 0; }
+.hint { font-size: 12px; opacity: .7; }

@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="playground.css">
+<div id="app"></div>
+<script src="shared.js"></script>
+<script>
+  mountPlayground({
+    role: "DISPLAY",
+    title: "Display",
+    registerPanel: ({ byId, panel, postJson, investigationPath }) => {
+      panel.insertAdjacentHTML("beforeend", `
+        <label>Display code (from the lead's investigation)</label><input id="displayCode" spellcheck="false">
+        <div class="row"><button id="register">Register display</button></div>
+        <p class="hint">Public endpoint, no token. Registering again replaces the previous display and the cookie.</p>`);
+      byId("displayCode").value = localStorage.getItem("displayCode") ?? "";
+      byId("register").onclick = () => {
+        localStorage.setItem("displayCode", byId("displayCode").value.trim());
+        postJson(`${investigationPath()}/members/display`, { displayCode: byId("displayCode").value.trim() });
+      };
+    },
+  });
+</script>
