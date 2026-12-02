@@ -10,13 +10,16 @@ import org.springframework.test.web.reactive.server.WebTestClient
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
-fun startInvestigation(owner: WebTestClient): String =
+fun startInvestigation(
+    owner: WebTestClient,
+    ownerId: String,
+): String =
     owner.post().uri("/v1/api/investigations")
         .contentType(MediaType.APPLICATION_JSON)
         .bodyValue(
             FileLoaderForTest.load(
                 "investigation/requests/create-investigation.json",
-                "caseId" to createCase(owner),
+                "caseId" to createCase(owner, ownerId),
             ),
         )
         .exchange()

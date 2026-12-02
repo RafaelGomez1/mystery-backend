@@ -20,19 +20,21 @@
         <div class="row"><input id="caseId" spellcheck="false"><button id="newCase">New</button><button id="create" disabled>Create investigation</button></div>
         <div class="row"><button id="registerLead" disabled>Register lead seat</button><button id="invite" disabled>Issue invite code</button></div>
         <p>Display code: <b id="displayCode">-</b> &nbsp; Invite code: <input id="inviteCode" readonly style="width:60%"></p>
-        <label>Stage</label><input id="stage" value="stage-1">
+        <label>Current stage</label><input id="stage" value="stage-1">
+        <label>Hint id (a hint of that stage, UUID)</label><input id="hint" spellcheck="false">
         <div class="row">
-          <button id="unlock" disabled>Record stage.unlocked</button>
-          <button id="reveal" disabled>Record stage.solutionRevealed</button>
+          <button id="revealHint" disabled>Reveal hint (stage.hintRevealed)</button>
+          <button id="reveal" disabled>Reveal solution (stage.solutionRevealed)</button>
+          <button id="unlock" disabled>Unlock next stage (stage.unlocked)</button>
           <button id="finish" disabled>Finish investigation</button>
         </div>
+        <p class="hint">These call the real endpoints and need the scopes <code>investigations:reveal-hint</code>, <code>investigations:reveal-solution</code> and <code>investigations:unlock-next-stage</code> in the token. Unlock needs the solution of the current stage revealed first; after it, set Current stage to the stage that was unlocked.</p>
         <p class="hint">Expected lists for the other roles, built from the audience of the events this stream received.</p>
         <p>Display should have: <code id="expDisplay">-</code> <button id="copyDisplay">Copy</button></p>
         <p>Detective should have: <code id="expDetective">-</code> <button id="copyDetective">Copy</button></p>`);
 
       byId("caseId").value = crypto.randomUUID();
       byId("newCase").onclick = () => (byId("caseId").value = crypto.randomUUID());
-      let progressVersion = 0;
 
       const roleSequences = (role) => {
         const audiences = { EVERYONE: ["DISPLAY", "DETECTIVE"], DISPLAY_AND_LEAD: ["DISPLAY"], LEAD_ONLY: [] };
@@ -82,7 +84,7 @@
         byId(id).disabled = false;
         byId(id).onclick = action;
       };
-      const stagePayload = (type) => ({ type, stage: byId("stage").value.trim(), progressVersion: ++progressVersion });
+      const stagePath = () => `${investigationPath()}/stages/${encodeURIComponent(byId("stage").value.trim())}`;
 
       enable("create", async () => {
         const investigation = await postJson("/v1/api/investigations", { caseId: byId("caseId").value }, await bearer());
@@ -95,8 +97,9 @@
         const issued = await postJson(`${investigationPath()}/invite-code`, null, await bearer());
         if (issued) byId("inviteCode").value = issued.code;
       });
-      enable("unlock", async () => postJson(`${investigationPath()}/events`, stagePayload("stage.unlocked"), await bearer()));
-      enable("reveal", async () => postJson(`${investigationPath()}/events`, stagePayload("stage.solutionRevealed"), await bearer()));
+      enable("revealHint", async () => postJson(`${stagePath()}/hints/${encodeURIComponent(byId("hint").value.trim())}/reveal`, null, await bearer()));
+      enable("reveal", async () => postJson(`${stagePath()}/reveal`, null, await bearer()));
+      enable("unlock", async () => postJson(`${stagePath()}/unlock`, null, await bearer()));
       enable("finish", async () => postJson(`${investigationPath()}/completion`, null, await bearer()));
     },
   });

@@ -145,17 +145,18 @@ paths:
       tags:
         - CreateCase
       operationId: createCase
-      summary: Create a case for the signed-in user, or return the one already created for the purchase.
+      summary: Create a case for the user named in the body, or return the one already created for the purchase.
       description: >
-        Creates a case owned by the signed-in user, identified by the access token. `purchaseId` is the idempotency
-        key: when a case already exists for it and it belongs to the same user, nothing is created, the request
+        Creates a case owned by the user named in `ownerId`. Temporary, for development only: it needs no access token,
+        so the owner is whatever the body says and anyone who can reach the API can create a case for any user; it
+        will get its authentication back. `purchaseId` is the idempotency
+        key: when a case already exists for it and it belongs to the same owner, nothing is created, the request
         content is ignored and the existing case id is returned with `200`. A first call answers `201`.
         `caseReference` identifies the catalog case this one is a copy of; every copy shares it. `purchasedAt` cannot
         be in the future. A case needs at least one stage and one character, and its last stage, and only that one,
         is the culprit selection. Media (`portrait`, `recording`, image and voice-note `key`) are object keys in the
         media storage, never URLs.
-      security:
-        - bearerAuth: []
+      security: []
       requestBody:
         required: true
         content:
@@ -186,12 +187,6 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/CaseErrorResponse'
-        '401':
-          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: The `purchaseId` already belongs to another user (`CASE_PURCHASE_CONFLICT`).
           content:
@@ -1168,7 +1163,7 @@ components:
         Access token issued by the identity provider for this API's audience. It must carry the application's
         user id claim. Operations that list `x-required-scopes` also need those values in the token's `permissions`
         claim; a token without them is answered `403` (`FORBIDDEN`). Operations without `x-required-scopes` need only a
-        valid token (`registerUser`, and `createCase` and `recordInvestigationEvent` until they get their own rules).
+        valid token (`registerUser` and `recordInvestigationEvent` until they get their own rules).
   parameters:
     InvestigationIdPath:
       name: investigationId
@@ -1335,6 +1330,7 @@ components:
     CreateCaseRequest:
       type: object
       required:
+        - ownerId
         - purchaseId
         - caseReference
         - purchasedAt
@@ -1343,6 +1339,9 @@ components:
         - characters
         - phoneEvents
       properties:
+        ownerId:
+          type: string
+          description: User who owns the case (UUID). Validated by the domain.
         purchaseId:
           type: string
           description: Idempotency key of the purchase (UUID). Validated by the domain.

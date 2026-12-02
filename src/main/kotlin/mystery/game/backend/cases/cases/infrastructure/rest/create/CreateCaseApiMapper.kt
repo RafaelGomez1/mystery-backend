@@ -35,12 +35,9 @@ import mystery.game.backend.cases.cases.application.create.StageDefinition
 import mystery.game.backend.cases.cases.application.create.TriggerDefinition
 
 class CreateCaseApiMapper {
-    fun toCommand(
-        request: CreateCaseRequest,
-        userId: String,
-    ): CreateCaseCommand =
+    fun toCommand(request: CreateCaseRequest): CreateCaseCommand =
         CreateCaseCommand(
-            ownerId = userId,
+            ownerId = request.ownerId,
             purchaseId = request.purchaseId,
             caseReference = request.caseReference,
             purchasedAt = request.purchasedAt.toString(),

@@ -6,13 +6,17 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.reactive.server.WebTestClient
 import java.util.UUID
 
-fun createCase(owner: WebTestClient): String {
+fun createCase(
+    client: WebTestClient,
+    ownerId: String,
+): String {
     val created =
-        owner.post().uri("/v1/api/cases")
+        client.post().uri("/v1/api/cases")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(
                 FileLoaderForTest.load(
                     "cases/requests/create-case.json",
+                    "ownerId" to ownerId,
                     "purchaseId" to UUID.randomUUID().toString(),
                     "caseReference" to UUID.randomUUID().toString(),
                 ),

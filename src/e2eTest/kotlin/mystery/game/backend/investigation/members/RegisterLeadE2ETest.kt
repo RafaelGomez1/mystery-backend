@@ -16,8 +16,9 @@ import kotlin.test.assertEquals
 class RegisterLeadE2ETest : AbstractE2ETest() {
     @Test
     fun `the owner registers the lead seat once per browser and gets it back with the cookie`() {
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigationId = JsonPath.read<String>(startInvestigation(owner), "$.id")
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigationId = JsonPath.read<String>(startInvestigation(owner, ownerId), "$.id")
         val path = "/v1/api/investigations/$investigationId/members/lead"
 
         val created = owner.post().uri(path).exchange().expectStatus().isCreated.expectBody(String::class.java).returnResult()
@@ -45,13 +46,16 @@ class RegisterLeadE2ETest : AbstractE2ETest() {
         assertEquals(leadId, JsonPath.read<String>(again.responseBody!!, "$.id"))
     }
 
-    private fun startInvestigation(owner: WebTestClient): String =
+    private fun startInvestigation(
+        owner: WebTestClient,
+        ownerId: String,
+    ): String =
         owner.post().uri("/v1/api/investigations")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(
                 FileLoaderForTest.load(
                     "investigation/requests/create-investigation.json",
-                    "caseId" to createCase(owner),
+                    "caseId" to createCase(owner, ownerId),
                 ),
             )
             .exchange()

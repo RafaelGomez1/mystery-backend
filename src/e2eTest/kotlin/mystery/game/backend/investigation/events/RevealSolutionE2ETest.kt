@@ -18,7 +18,7 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
     fun `the owner reveals the solution then unlocks the next stage and the lead reads both events`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
-        val investigation = startInvestigation(owner)
+        val investigation = startInvestigation(owner, userId)
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")

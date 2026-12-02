@@ -18,8 +18,9 @@ import kotlin.test.assertTrue
 class JoinInvestigationE2ETest : AbstractE2ETest() {
     @Test
     fun `a detective joins with an invite code, the display joins with the display code, and the detective is then removed`() {
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigation = startInvestigation(owner)
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
         val investigationId = JsonPath.read<String>(investigation, "$.id")
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
 
@@ -90,13 +91,16 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         )
     }
 
-    private fun startInvestigation(owner: WebTestClient): String =
+    private fun startInvestigation(
+        owner: WebTestClient,
+        ownerId: String,
+    ): String =
         owner.post().uri("/v1/api/investigations")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(
                 FileLoaderForTest.load(
                     "investigation/requests/create-investigation.json",
-                    "caseId" to createCase(owner),
+                    "caseId" to createCase(owner, ownerId),
                 ),
             )
             .exchange()

@@ -50,7 +50,6 @@ import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import java.util.UUID
@@ -113,19 +112,8 @@ class CreateCaseControllerTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `an owner id in the body is ignored and the token's user owns the case`() =
-        runTest {
-            Mockito.`when`(handler.handle(COMMAND)).thenReturn(CreateCaseResult.Created(CaseId.from(CASE_UUID)))
-
-            post(REQUEST.replaceFirst("{", "{\"ownerId\": \"0a1b2c3d-0000-4000-8000-000000000000\","))
-                .expectStatus().isCreated
-                .expectBody().json("""{"id": "$CASE_ID"}""", JsonCompareMode.STRICT)
-        }
-
-    @Test
     fun `a body that is not json is answered with 415 INVALID_REQUEST`() {
-        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
-            .post().uri(PATH)
+        client.post().uri(PATH)
             .contentType(MediaType.TEXT_PLAIN)
             .bodyValue(REQUEST)
             .exchange()
@@ -146,17 +134,17 @@ class CreateCaseControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `creating without a token is answered with 401 and the handler is not called`() {
-        client.post().uri(PATH).contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
-            .expectStatus().isUnauthorized
-            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}""", JsonCompareMode.STRICT)
+    fun `creating needs no token and the owner is the one named in the body`() =
+        runTest {
+            Mockito.`when`(handler.handle(COMMAND)).thenReturn(CreateCaseResult.Created(CaseId.from(CASE_UUID)))
 
-        Mockito.verifyNoInteractions(handler)
-    }
+            client.post().uri(PATH).contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+                .expectStatus().isCreated
+                .expectBody().json("""{"id": "$CASE_ID"}""", JsonCompareMode.STRICT)
+        }
 
     private fun post(body: String) =
-        client.mutateWith(mockJwt().jwt { it.subject(USER_ID) })
-            .post().uri(PATH)
+        client.post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body)
             .exchange()
@@ -179,6 +167,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
         private val REQUEST =
             """
             {
+              "ownerId": "$USER_ID",
               "purchaseId": "$PURCHASE_ID",
               "caseReference": "$REFERENCE",
               "purchasedAt": "2026-03-01T09:00:00Z",
@@ -289,6 +278,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
             listOf(
                 """{"purchaseId": """,
                 "{}",
+                REQUEST.replace("\"ownerId\": \"$USER_ID\",", ""),
                 REQUEST.replace("\"purchaseId\": \"$PURCHASE_ID\",", ""),
                 REQUEST.replace("\"title\": \"The Manor\",", ""),
                 REQUEST.replace("\"purchasedAt\": \"2026-03-01T09:00:00Z\"", "\"purchasedAt\": \"yesterday\""),

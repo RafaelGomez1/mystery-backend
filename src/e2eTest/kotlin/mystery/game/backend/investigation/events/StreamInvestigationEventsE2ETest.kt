@@ -18,8 +18,9 @@ import kotlin.test.assertEquals
 class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     @Test
     fun `the lead replays what it missed and then receives new events as they are recorded`() {
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigationId = idOf(startInvestigation(owner))
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigationId = idOf(startInvestigation(owner, ownerId))
         val leadCookie = registerLead(owner, investigationId)
         val missedStage = "stage-${UUID.randomUUID()}"
         val liveStage = "stage-${UUID.randomUUID()}"
@@ -38,8 +39,9 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
 
     @Test
     fun `a client can record an event of an investigation and then replay it through the stream`() {
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigationId = idOf(startInvestigation(owner))
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigationId = idOf(startInvestigation(owner, ownerId))
         val leadCookie = registerLead(owner, investigationId)
         val stage = "stage-${UUID.randomUUID()}"
         recordStageUnlocked(owner, investigationId, stage)
@@ -56,8 +58,9 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
 
     @Test
     fun `the display registered with the display code receives the events meant for it`() {
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigation = startInvestigation(owner)
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
         val investigationId = idOf(investigation)
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
         val revealedStage = "stage-${UUID.randomUUID()}"

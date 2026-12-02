@@ -216,8 +216,8 @@ class UserDependencies {
 - A `Jpa*` or `Mongo*` class outside `infrastructure/database` (or `shared/database`).
 - A test package that does not mirror the package of the code it tests.
 - OpenAPI documentation annotations (`@Operation`, `@Schema`, `@ApiResponse`) on controllers or DTOs: the spec, not the code, documents the API.
-- Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths and the public registration endpoints guarded by their own code
-  (`POST /v1/api/investigations/{id}/members/display` and `/detective`).
+- Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths, the public registration endpoints guarded by their own code
+  (`POST /v1/api/investigations/{id}/members/display` and `/detective`) and the temporary open `POST /v1/api/cases`.
 - A second credential on a path other than the event stream, or a second `SecurityWebFilterChain` other than the members module's participant chain: that chain matches only `GET`/`HEAD`
   `/v1/api/investigations/{id}/events`, authenticates the `part-<investigationId>` cookie (never the `Authorization` header) and takes the role from the stored member, never from the request.
   Every other path uses the Bearer chain in `SecurityConfiguration`.

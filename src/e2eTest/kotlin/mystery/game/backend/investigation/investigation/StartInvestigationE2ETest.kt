@@ -19,7 +19,7 @@ class StartInvestigationE2ETest : AbstractE2ETest() {
     fun `a signed-in client can start an investigation and gets the same one when starting it again`() {
         val userId = UUID.randomUUID().toString()
         val signedIn = clientAuthenticatedAs(userId)
-        val caseId = createCase(signedIn)
+        val caseId = createCase(signedIn, userId)
         val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
         val expected =
             FileLoaderForTest.load("investigation/responses/investigation-created.json", "caseId" to caseId, "userId" to userId)
@@ -41,7 +41,8 @@ class StartInvestigationE2ETest : AbstractE2ETest() {
 
     @Test
     fun `starting an investigation of a case the client does not own is not found`() {
-        val caseId = createCase(clientAuthenticatedAs(UUID.randomUUID().toString()))
+        val ownerId = UUID.randomUUID().toString()
+        val caseId = createCase(clientAuthenticatedAs(ownerId), ownerId)
         val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
 
         clientAuthenticatedAs(UUID.randomUUID().toString()).post().uri("/v1/api/investigations")

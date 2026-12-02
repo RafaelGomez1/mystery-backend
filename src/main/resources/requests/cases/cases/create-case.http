@@ -1,0 +1,117 @@
+# Create a dummy case that uses every feature: 9 characters, 3 stages, 2 hints per stage, a culprit and phone events.
+# Temporary, for development only: this endpoint needs no token and the owner is ownerId in the body.
+# Pick the "local" environment (http-client.env.json) in the run configuration selector.
+# purchaseId is the idempotency key: {{$uuid}} creates a new case on every run; use a fixed UUID to get the same case back (200).
+# Media values are object keys of the media storage, not URLs: they do not resolve locally.
+# The response script stores the case id as the global createdCaseId: set caseId in http-client.env.json to it for create-investigation.http.
+# Hint ids are fixed, to paste into reveal-hint.http (stageId 6fdf0042-234d-4d64-980d-af25d2540bd9, hintId 5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0101 ...).
+
+### Create (201)
+POST {{baseUrl}}/v1/api/cases
+Content-Type: application/json
+
+{
+  "ownerId": "19435527-dcf9-4c1a-9776-929e58ef8153",
+  "purchaseId": "{{$uuid}}",
+  "caseReference": "{{$uuid}}",
+  "purchasedAt": "2026-03-01T09:00:00Z",
+  "title": "Murder at Blackwood Manor",
+  "stages": [
+    {
+      "id": "6fdf0042-234d-4d64-980d-af25d2540bd9",
+      "title": "The arrival",
+      "challenge": {"type": "question", "text": "Who rang the bell at midnight?", "solution": "The butler"},
+      "hints": [
+        {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0101", "text": "Look at the guest list"},
+        {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0102", "text": "Count the umbrellas by the door"}
+      ]
+    },
+    {
+      "id": "e0105120-02e7-4df6-bc3a-552a28e208f9",
+      "title": "The locked study",
+      "challenge": {"type": "question", "text": "Where was the key hidden?", "solution": "Inside the grandfather clock"},
+      "hints": [
+        {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0201", "text": "Time stopped in this room"},
+        {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0202", "text": "Listen to the ticking"}
+      ]
+    },
+    {
+      "id": "1bb67944-aae7-4526-9f26-ad7d7197314d",
+      "title": "The accusation",
+      "challenge": {"type": "culpritSelection", "culprit": "c1", "walkthrough": "Ada forged the will, locked the study and framed the butler"},
+      "hints": [
+        {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0301", "text": "Who gains the most from the will?"},
+        {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0302", "text": "Compare the handwriting"}
+      ]
+    }
+  ],
+  "characters": [
+    {"id": "c1", "name": "Ada Blackwood", "portrait": "characters/ada.png"},
+    {"id": "c2", "name": "Bob Harlow", "portrait": "characters/bob.png"},
+    {"id": "c3", "name": "Clara Finch", "portrait": "characters/clara.png"},
+    {"id": "c4", "name": "Desmond Hale", "portrait": "characters/desmond.png"},
+    {"id": "c5", "name": "Eleanor Voss", "portrait": "characters/eleanor.png"},
+    {"id": "c6", "name": "Felix Moreau", "portrait": "characters/felix.png"},
+    {"id": "c7", "name": "Grace Whitlock", "portrait": "characters/grace.png"},
+    {"id": "c8", "name": "Henry Ashby", "portrait": "characters/henry.png"},
+    {"id": "c9", "name": "Iris Kemp", "portrait": "characters/iris.png"}
+  ],
+  "phoneEvents": [
+    {
+      "id": "e1",
+      "trigger": {"type": "stageUnlocked", "stage": "6fdf0042-234d-4d64-980d-af25d2540bd9"},
+      "delaySeconds": 5,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c2"}, "content": {"type": "text", "text": "Did you see who just arrived?"}}
+    },
+    {
+      "id": "e2",
+      "trigger": {"type": "hintRevealed", "stage": "6fdf0042-234d-4d64-980d-af25d2540bd9", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0101"},
+      "delaySeconds": 10,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c3"}, "content": {"type": "image", "key": "messages/guest-list.jpg"}}
+    },
+    {
+      "id": "e3",
+      "trigger": {"type": "solutionRevealed", "stage": "6fdf0042-234d-4d64-980d-af25d2540bd9"},
+      "delaySeconds": 0,
+      "action": {"type": "call", "caller": {"type": "unknown", "label": "Unknown number"}, "recording": "calls/threat.mp3"}
+    },
+    {
+      "id": "e4",
+      "trigger": {"type": "stageUnlocked", "stage": "e0105120-02e7-4df6-bc3a-552a28e208f9"},
+      "delaySeconds": 3,
+      "action": {"type": "message", "sender": {"type": "unknown", "label": "Blocked"}, "content": {"type": "voiceNote", "key": "messages/whisper.ogg"}}
+    },
+    {
+      "id": "e5",
+      "trigger": {"type": "hintRevealed", "stage": "e0105120-02e7-4df6-bc3a-552a28e208f9", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0202"},
+      "delaySeconds": 8,
+      "action": {"type": "call", "caller": {"type": "known", "character": "c5"}, "recording": "calls/eleanor-clock.mp3"}
+    },
+    {
+      "id": "e6",
+      "trigger": {"type": "solutionRevealed", "stage": "e0105120-02e7-4df6-bc3a-552a28e208f9"},
+      "delaySeconds": 2,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c1"}, "content": {"type": "text", "text": "You should not have opened that clock."}}
+    },
+    {
+      "id": "e7",
+      "trigger": {"type": "stageUnlocked", "stage": "1bb67944-aae7-4526-9f26-ad7d7197314d"},
+      "delaySeconds": 15,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c7"}, "content": {"type": "voiceNote", "key": "messages/grace-confession.ogg"}}
+    },
+    {
+      "id": "e8",
+      "trigger": {"type": "hintRevealed", "stage": "1bb67944-aae7-4526-9f26-ad7d7197314d", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0301"},
+      "delaySeconds": 0,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c9"}, "content": {"type": "image", "key": "messages/will.jpg"}}
+    }
+  ]
+}
+
+> {%
+    client.test("201 with the case id", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.body.id !== undefined, "Expected an id");
+    });
+    client.global.set("createdCaseId", response.body.id);
+%}

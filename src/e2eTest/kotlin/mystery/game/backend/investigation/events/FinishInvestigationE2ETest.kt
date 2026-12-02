@@ -17,8 +17,9 @@ import kotlin.test.assertEquals
 class FinishInvestigationE2ETest : AbstractE2ETest() {
     @Test
     fun `finishing the investigation ends the event stream of the lead and of the display`() {
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigation = startInvestigation(owner)
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
         val investigationId = idOf(investigation)
         val leadCookie = registerLead(owner, investigationId)
         val displayCookie = registerDisplay(investigationId, JsonPath.read(investigation, "$.displayCode"))

@@ -16,8 +16,9 @@ import kotlin.test.assertEquals
 class RevealHintE2ETest : AbstractE2ETest() {
     @Test
     fun `the owner reveals a hint of the first stage and the lead reads the recorded event`() {
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val investigation = startInvestigation(owner)
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
         val investigationId = idOf(investigation)
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val leadCookie = registerLead(owner, investigationId)

@@ -1,7 +1,7 @@
 package mystery.game.backend.shared.security
 
-import mystery.game.backend.identity.user.application.register.RegisterUserCommandHandler
-import mystery.game.backend.identity.user.infrastructure.rest.register.RegisterUserController
+import mystery.game.backend.user.user.application.register.RegisterUserCommandHandler
+import mystery.game.backend.user.user.infrastructure.rest.register.RegisterUserController
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import org.junit.jupiter.api.Test
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest

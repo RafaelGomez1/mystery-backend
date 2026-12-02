@@ -12,14 +12,14 @@ import kotlin.test.assertEquals
 
 class CreateCaseE2ETest : AbstractE2ETest() {
     @Test
-    fun `a signed-in client can create a case, create it again safely and list it`() {
+    fun `a client can create a case without a token, create it again safely and its owner can list it`() {
+        val ownerId = UUID.randomUUID().toString()
         val purchaseId = UUID.randomUUID().toString()
         val caseReference = UUID.randomUUID().toString()
-        val request = FileLoaderForTest.load("cases/requests/create-case.json", "purchaseId" to purchaseId, "caseReference" to caseReference)
-        val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
+        val request = FileLoaderForTest.load("cases/requests/create-case.json", "ownerId" to ownerId, "purchaseId" to purchaseId, "caseReference" to caseReference)
 
         val created =
-            owner.post().uri("/v1/api/cases")
+            client.post().uri("/v1/api/cases")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(request)
                 .exchange()
@@ -32,7 +32,7 @@ class CreateCaseE2ETest : AbstractE2ETest() {
         assertEquals(setOf("id"), JsonPath.read<Map<String, Any>>(created, "$").keys)
 
         val repeated =
-            owner.post().uri("/v1/api/cases")
+            client.post().uri("/v1/api/cases")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(request)
                 .exchange()
@@ -43,7 +43,7 @@ class CreateCaseE2ETest : AbstractE2ETest() {
         JSONAssert.assertEquals(FileLoaderForTest.load("cases/responses/case-created.json", "id" to id), repeated, JSONCompareMode.STRICT)
 
         val listed =
-            owner.get().uri("/v1/api/cases")
+            clientAuthenticatedAs(ownerId).get().uri("/v1/api/cases")
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)
@@ -61,10 +61,11 @@ class CreateCaseE2ETest : AbstractE2ETest() {
         val request =
             FileLoaderForTest.load(
                 "cases/requests/create-case.json",
+                "ownerId" to UUID.randomUUID().toString(),
                 "purchaseId" to UUID.randomUUID().toString(),
                 "caseReference" to UUID.randomUUID().toString(),
             )
-        clientAuthenticatedAs(UUID.randomUUID().toString()).post().uri("/v1/api/cases")
+        client.post().uri("/v1/api/cases")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(request)
             .exchange()

@@ -87,6 +87,6 @@ class OpenApiScopesTest {
         val HTTP_METHODS = setOf("get", "put", "post", "delete", "patch")
         val PATH_PARAMETER = Regex("\\{[^}]+}")
         val CAMEL_BOUNDARY = Regex("([a-z])([A-Z])")
-        val TEMPORARILY_UNSCOPED = setOf("registerUser", "createCase", "recordInvestigationEvent")
+        val TEMPORARILY_UNSCOPED = setOf("registerUser", "recordInvestigationEvent")
     }
 }

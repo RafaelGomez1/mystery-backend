@@ -1,4 +1,4 @@
-const KNOWN_TYPES = ["stage.unlocked", "stage.solutionRevealed", "investigation.ended"];
+const KNOWN_TYPES = ["stage.unlocked", "stage.hintRevealed", "stage.solutionRevealed", "investigation.ended"];
 const AUDIENCE_ROLES = { EVERYONE: ["LEAD", "DISPLAY", "DETECTIVE"], DISPLAY_AND_LEAD: ["LEAD", "DISPLAY"], LEAD_ONLY: ["LEAD"] };
 
 const byId = (id) => document.getElementById(id);
