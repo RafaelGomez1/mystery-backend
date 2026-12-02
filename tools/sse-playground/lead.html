@@ -97,7 +97,14 @@
         const issued = await postJson(`${investigationPath()}/invite-code`, null, await bearer());
         if (issued) byId("inviteCode").value = issued.code;
       });
-      enable("revealHint", async () => postJson(`${stagePath()}/hints/${encodeURIComponent(byId("hint").value.trim())}/reveal`, null, await bearer()));
+      enable("revealHint", async () => {
+        const hintId = byId("hint").value.trim();
+        if (!hintId) {
+          byId("response").textContent = "Fill in the Hint id (a hint of that stage, UUID) first.";
+          return;
+        }
+        return postJson(`${stagePath()}/hints/${encodeURIComponent(hintId)}/reveal`, null, await bearer());
+      });
       enable("reveal", async () => postJson(`${stagePath()}/reveal`, null, await bearer()));
       enable("unlock", async () => postJson(`${stagePath()}/unlock`, null, await bearer()));
       enable("finish", async () => postJson(`${investigationPath()}/completion`, null, await bearer()));
