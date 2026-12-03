@@ -1,0 +1,6 @@
+# Lists the characters of the case of a seat. imageUrl is a placeholder for now.
+# Authenticated only by the seat cookie part-<investigationId> (the Authorization header is ignored): register a seat first
+# (register-lead.http) so the browser or the client holds the cookie, then set caseId and investigationId in http-client.env.json.
+
+### Search characters (200)
+GET {{baseUrl}}/v1/api/cases/{{caseId}}/characters?investigationId={{investigationId}}

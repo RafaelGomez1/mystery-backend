@@ -17,7 +17,7 @@ fun partCookieOf(
     assertTrue(cookie.isHttpOnly)
     assertTrue(cookie.isSecure)
     assertEquals("Lax", cookie.sameSite)
-    assertEquals("/v1/api/investigations/$investigationId", cookie.path)
+    assertEquals("/v1/api", cookie.path)
     assertEquals(Duration.ofDays(1), cookie.maxAge)
     assertNull(cookie.domain)
     return cookie

@@ -1,6 +1,10 @@
 package mystery.game.backend.investigation.members.infrastructure.security
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.cases.cases.application.characters.CharacterView
+import mystery.game.backend.cases.cases.application.characters.SearchCharactersQuery
+import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
+import mystery.game.backend.cases.cases.infrastructure.rest.searchcharacters.SearchCharactersController
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQuery
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
@@ -14,6 +18,7 @@ import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQuery
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticatedMember
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
 import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
@@ -23,8 +28,10 @@ import mystery.game.backend.investigation.phone.application.search.SearchPhoneEn
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQueryHandler
 import mystery.game.backend.investigation.phone.infrastructure.rest.PhoneExceptionHandler
 import mystery.game.backend.investigation.phone.infrastructure.rest.search.SearchPhoneEntriesController
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -43,7 +50,13 @@ import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 
 @WebFluxTest(
-    controllers = [StreamInvestigationEventsController::class, SearchMembersController::class, SearchPhoneEntriesController::class],
+    controllers =
+        [
+            StreamInvestigationEventsController::class,
+            SearchMembersController::class,
+            SearchPhoneEntriesController::class,
+            SearchCharactersController::class,
+        ],
 )
 @Import(
     MembersSecurityConfiguration::class,
@@ -69,6 +82,9 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var searchPhoneHandler: SearchPhoneEntriesQueryHandler
+
+    @MockitoBean
+    private lateinit var searchCharactersHandler: SearchCharactersQueryHandler
 
     @Test
     fun `a valid seat cookie of the investigation reaches the stream as the lead and sees every audience`() =
@@ -318,8 +334,93 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(authenticateHandler, searchMembersHandler)
     }
 
+    @Test
+    fun `a valid seat cookie reaches the characters of the case as the lead, the display and a detective`() =
+        runTest {
+            Mockito.`when`(searchCharactersHandler.handle(CHARACTERS_QUERY)).thenReturn(listOf(CharacterView("ada", "Ada", "https://placeholder.test/ada.png")))
+            listOf(
+                MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+            ).forEach { member ->
+                stubAuthentication(member)
+
+                characters(cookie = COOKIE_NAME to TOKEN)
+                    .expectStatus().isOk
+                    .expectBody().json(
+                        """[{"id": "ada", "name": "Ada", "imageUrl": "https://placeholder.test/ada.png"}]""",
+                        JsonCompareMode.STRICT,
+                    )
+            }
+        }
+
+    @Test
+    fun `a characters request without the seat cookie is unauthorized`() {
+        characters(cookie = null).expectStatus().isUnauthorized.expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchCharactersHandler)
+    }
+
+    @Test
+    fun `a characters request that does not name the investigation is unauthorized even with a seat cookie`() {
+        listOf(CHARACTERS_PATH, "$CHARACTERS_PATH?investigationId=", "$CHARACTERS_PATH?investigationId=not-a-uuid").forEach { uri ->
+            client.get().uri(uri).cookie(COOKIE_NAME, TOKEN).exchange()
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+        }
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchCharactersHandler)
+    }
+
+    @Test
+    fun `the seat cookie of another investigation does not open the characters`() {
+        characters(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchCharactersHandler)
+    }
+
+    @Test
+    fun `a token of a seat of another investigation does not open the characters`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(OTHER_INVESTIGATION_ID)))
+
+            characters(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(searchCharactersHandler)
+        }
+
+    @Test
+    fun `a bearer token alone does not open the characters`() {
+        client.get().uri(CHARACTERS_URI)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchCharactersHandler)
+    }
+
+    @Test
+    fun `the seat cookie does not open other paths below the cases`() {
+        client.get().uri("/v1/api/cases").cookie(COOKIE_NAME, TOKEN).exchange().expectStatus().isUnauthorized
+        client.get().uri("/v1/api/cases/$CASE_ID/characters/extra?investigationId=$INVESTIGATION_ID").cookie(COOKIE_NAME, TOKEN).exchange()
+            .expectStatus().isUnauthorized
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchCharactersHandler)
+    }
+
+    private fun characters(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
+        client.get().uri(CHARACTERS_URI)
+            .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
+            .exchange()
+
     private suspend fun stubAuthentication(member: Member) {
-        Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenReturn(member)
+        Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN)))
+            .thenReturn(AuthenticatedMember(member, CaseIdMother.of(CASE_ID), UserIdMother.of(OWNER_ID)))
     }
 
     private suspend fun stubEvents(requestedId: String = INVESTIGATION_ID) {
@@ -368,6 +469,11 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val OTHER_INVESTIGATION_ID = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92"
         const val EVENTS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
         const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
+        const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
+        const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
+        const val CHARACTERS_PATH = "/v1/api/cases/$CASE_ID/characters"
+        const val CHARACTERS_URI = "$CHARACTERS_PATH?investigationId=$INVESTIGATION_ID"
+        val CHARACTERS_QUERY = SearchCharactersQuery(caseId = CASE_ID, seatCaseId = CASE_ID, ownerId = OWNER_ID)
         const val COOKIE_NAME = "part-$INVESTIGATION_ID"
         const val TOKEN = "seat-token-value"
         const val UNAUTHORIZED_JSON = """{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}"""

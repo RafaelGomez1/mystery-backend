@@ -1,6 +1,9 @@
 package mystery.game.backend.cases.cases
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.events.idOf
+import mystery.game.backend.investigation.events.registerLead
+import mystery.game.backend.investigation.events.startInvestigation
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
@@ -80,5 +83,26 @@ class CreateCaseE2ETest : AbstractE2ETest() {
                 .responseBody!!
 
         assertEquals(0, JsonPath.read<List<Any>>(listed, "$").size)
+    }
+
+    @Test
+    fun `a seat of an investigation can list the characters of its case with its cookie only`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
+        val investigationId = idOf(investigation)
+        val caseId = JsonPath.read<String>(investigation, "$.caseId")
+        val leadCookie = registerLead(owner, investigationId)
+
+        val characters =
+            client.get().uri("/v1/api/cases/$caseId/characters?investigationId=$investigationId")
+                .cookie("part-$investigationId", leadCookie)
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+
+        JSONAssert.assertEquals(FileLoaderForTest.load("cases/responses/characters-listed.json"), characters, JSONCompareMode.STRICT)
     }
 }

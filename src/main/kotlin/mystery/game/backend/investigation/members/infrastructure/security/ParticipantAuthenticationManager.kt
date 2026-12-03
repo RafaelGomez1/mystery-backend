@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.members.infrastructure.security
 import kotlinx.coroutines.reactor.mono
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQuery
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticatedMember
 import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.domain.MemberRole
 import mystery.game.backend.shared.security.ParticipantAuthentication
@@ -22,11 +23,11 @@ class ParticipantAuthenticationManager(
     override fun authenticate(authentication: Authentication): Mono<Authentication> =
         mono {
             val credentials = authentication as PartCredentials
-            val member = handler.handle(AuthenticateMemberQuery(credentials.token))
-            if (member == null || !member.belongsTo(credentials.investigationId)) {
+            val authenticated = handler.handle(AuthenticateMemberQuery(credentials.token))
+            if (authenticated == null || !authenticated.member.belongsTo(credentials.investigationId)) {
                 throw BadCredentialsException("The seat cookie is not valid for this investigation")
             }
-            member.toAuthentication()
+            authenticated.toAuthentication()
         }.onErrorMap({ it !is CancellationException && it !is AuthenticationException }) {
             AuthenticationServiceException("The seat could not be checked", it)
         }
@@ -41,11 +42,13 @@ class ParticipantAuthenticationManager(
             null
         }
 
-    private fun Member.toAuthentication(): Authentication =
+    private fun AuthenticatedMember.toAuthentication(): Authentication =
         ParticipantAuthentication(
-            memberId = id.value.toString(),
-            investigationId = investigationId.value.toString(),
-            role = role.toParticipantRole(),
+            memberId = member.id.value.toString(),
+            investigationId = member.investigationId.value.toString(),
+            caseId = caseId.value.toString(),
+            ownerId = ownerId.value.toString(),
+            role = member.role.toParticipantRole(),
         )
 
     private fun MemberRole.toParticipantRole(): ParticipantRole =

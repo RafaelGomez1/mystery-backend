@@ -42,7 +42,7 @@ class AuthenticateMemberTest {
             val token = MemberTokenMother.random()
             val display = storedMember(MemberMother.display(investigationId = investigation.id, tokenHash = token.hash()))
 
-            assertEquals(display, handler.handle(AuthenticateMemberQuery(token.value)))
+            assertEquals(display, handler.handle(AuthenticateMemberQuery(token.value))?.member)
         }
 
     @Test
@@ -52,7 +52,7 @@ class AuthenticateMemberTest {
             val token = MemberTokenMother.random()
             val detective = storedMember(MemberMother.detective(investigationId = investigation.id, tokenHash = token.hash()))
 
-            assertEquals(detective, handler.handle(AuthenticateMemberQuery(token.value)))
+            assertEquals(detective, handler.handle(AuthenticateMemberQuery(token.value))?.member)
         }
 
     @Test
@@ -62,7 +62,20 @@ class AuthenticateMemberTest {
             val token = MemberTokenMother.random()
             val lead = storedMember(MemberMother.lead(investigationId = investigation.id, tokenHash = token.hash()))
 
-            assertEquals(lead, handler.handle(AuthenticateMemberQuery(token.value)))
+            assertEquals(lead, handler.handle(AuthenticateMemberQuery(token.value))?.member)
+        }
+
+    @Test
+    fun `the authenticated member carries the case and the owner of its investigation`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing())
+            val token = MemberTokenMother.random()
+            storedMember(MemberMother.detective(investigationId = investigation.id, tokenHash = token.hash()))
+
+            val authenticated = handler.handle(AuthenticateMemberQuery(token.value))
+
+            assertEquals(investigation.caseId, authenticated?.caseId)
+            assertEquals(investigation.userId, authenticated?.ownerId)
         }
 
     @Test
@@ -128,8 +141,8 @@ class AuthenticateMemberTest {
             val first = storedMember(MemberMother.detective(investigationId = investigation.id, tokenHash = firstToken.hash()))
             val second = storedMember(MemberMother.display(investigationId = investigation.id, tokenHash = secondToken.hash()))
 
-            assertEquals(first, handler.handle(AuthenticateMemberQuery(firstToken.value)))
-            assertEquals(second, handler.handle(AuthenticateMemberQuery(secondToken.value)))
+            assertEquals(first, handler.handle(AuthenticateMemberQuery(firstToken.value))?.member)
+            assertEquals(second, handler.handle(AuthenticateMemberQuery(secondToken.value))?.member)
         }
 
     @Test

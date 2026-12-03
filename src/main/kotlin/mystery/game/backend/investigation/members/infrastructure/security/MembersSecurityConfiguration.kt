@@ -2,7 +2,6 @@ package mystery.game.backend.investigation.members.infrastructure.security
 
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
 import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.rest.API_PREFIX
 import mystery.game.backend.shared.security.UnauthorizedEntryPoint
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -33,19 +32,18 @@ class MembersSecurityConfiguration {
         jsonMapper: JsonMapper,
     ): SecurityWebFilterChain {
         val unauthorized = UnauthorizedEntryPoint(clock, jsonMapper)
-        val seatPaths = SEAT_PATHS.map { PathPatternParserServerWebExchangeMatcher(it) }
         val seatRequests =
             OrServerWebExchangeMatcher(
-                SEAT_PATHS.flatMap {
+                SEAT_ROUTES.flatMap {
                     listOf(
-                        PathPatternParserServerWebExchangeMatcher(it, HttpMethod.GET),
-                        PathPatternParserServerWebExchangeMatcher(it, HttpMethod.HEAD),
+                        PathPatternParserServerWebExchangeMatcher(it.pattern, HttpMethod.GET),
+                        PathPatternParserServerWebExchangeMatcher(it.pattern, HttpMethod.HEAD),
                     )
                 },
             )
         val authentication =
             AuthenticationWebFilter(ParticipantAuthenticationManager(handler)).apply {
-                setServerAuthenticationConverter(ParticipantCookieAuthenticationConverter(seatPaths))
+                setServerAuthenticationConverter(ParticipantCookieAuthenticationConverter(SEAT_ROUTES))
                 setAuthenticationFailureHandler(ParticipantAuthenticationFailureHandler(unauthorized, clock, jsonMapper))
                 setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance())
             }
@@ -60,13 +58,5 @@ class MembersSecurityConfiguration {
             .authorizeExchange { it.anyExchange().authenticated() }
             .addFilterAt(authentication, SecurityWebFiltersOrder.AUTHENTICATION)
             .build()
-    }
-
-    private companion object {
-        val SEAT_PATHS =
-            listOf(
-                "$API_PREFIX/investigations/{investigationId}/events",
-                "$API_PREFIX/investigations/{investigationId}/phone",
-            )
     }
 }

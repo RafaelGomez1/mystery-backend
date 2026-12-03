@@ -29,6 +29,7 @@ import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseReference
 import mystery.game.backend.cases.cases.domain.exception.InvalidPurchaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidPurchasedAt
+import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownCharacter
@@ -37,6 +38,7 @@ import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnk
 import mystery.game.backend.cases.cases.domain.exception.PurchaseDateInTheFuture
 import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
 import mystery.game.backend.shared.id.CaseId
@@ -301,6 +303,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
             return listOf(
                 Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
                 Scenario(InvalidCaseId("x"), HttpStatus.BAD_REQUEST, "INVALID_CASE_ID", "Invalid case id"),
+                Scenario(CaseNotFound(CaseIdMother.of("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")), HttpStatus.NOT_FOUND, "CASE_NOT_FOUND", "Case not found"),
                 Scenario(InvalidPurchaseId("x"), HttpStatus.BAD_REQUEST, "INVALID_PURCHASE_ID", "Invalid purchase id"),
                 Scenario(InvalidCaseReference("x"), HttpStatus.BAD_REQUEST, "INVALID_CASE_REFERENCE", "Invalid case reference"),
                 Scenario(InvalidPurchasedAt("x"), HttpStatus.BAD_REQUEST, "INVALID_PURCHASED_AT", "Invalid purchase date"),

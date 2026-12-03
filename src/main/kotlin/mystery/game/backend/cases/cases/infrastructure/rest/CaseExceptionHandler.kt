@@ -4,6 +4,7 @@ import mystery.game.backend.infrastructure.contract.CaseErrorCode
 import mystery.game.backend.infrastructure.contract.CaseErrorResponse
 import mystery.game.backend.cases.cases.domain.exception.CasePurchaseConflict
 import mystery.game.backend.cases.cases.domain.exception.CaseException
+import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
 import mystery.game.backend.cases.cases.domain.exception.CaseWithoutCharacters
 import mystery.game.backend.cases.cases.domain.exception.CaseWithoutCulpritSelection
 import mystery.game.backend.cases.cases.domain.exception.CaseWithoutStages
@@ -50,6 +51,7 @@ class CaseExceptionHandler(
                 respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_CASE_REFERENCE, "Invalid case reference")
             is InvalidPurchasedAt -> respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_PURCHASED_AT, "Invalid purchase date")
             is InvalidCaseContent -> respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_CASE_CONTENT, "Invalid case content")
+            is CaseNotFound -> respond(HttpStatus.NOT_FOUND, CaseErrorCode.CASE_NOT_FOUND, "Case not found")
             is CasePurchaseConflict ->
                 respond(HttpStatus.CONFLICT, CaseErrorCode.CASE_PURCHASE_CONFLICT, "Purchase already belongs to another user")
             is PurchaseDateInTheFuture ->

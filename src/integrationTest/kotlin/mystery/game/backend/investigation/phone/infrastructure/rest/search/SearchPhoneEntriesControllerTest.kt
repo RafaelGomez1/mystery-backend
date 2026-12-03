@@ -276,7 +276,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
     private fun participant(
         role: ParticipantRole,
         investigationId: String = INVESTIGATION_ID,
-    ): WebTestClient = client.mutateWith(mockAuthentication(ParticipantAuthentication(MEMBER_ID, investigationId, role)))
+    ): WebTestClient = client.mutateWith(mockAuthentication(ParticipantAuthentication(MEMBER_ID, investigationId, SEAT_CASE_ID, SEAT_OWNER_ID, role)))
 
     private fun errorJson(
         code: String,
@@ -285,6 +285,8 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
 
     private companion object {
         const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
+        const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
+        const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
     }

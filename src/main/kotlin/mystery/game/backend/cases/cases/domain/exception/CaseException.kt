@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.cases.domain.exception
 
 import mystery.game.backend.cases.cases.domain.CharacterId
+import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.PhoneEventId
 import mystery.game.backend.cases.cases.domain.PurchaseId
@@ -53,5 +54,7 @@ class PhoneEventReferencesUnknownCharacter(event: PhoneEventId, character: Chara
     CaseException("Phone event ${event.value} references unknown character ${character.value}")
 
 class CaseWithoutCulpritSelection : CaseException("The last stage of a case must be the culprit selection")
+
+class CaseNotFound(caseId: CaseId) : CaseException("Case not found: ${caseId.value}")
 
 class InvalidCaseId(caseId: String) : CaseException("Invalid case id: $caseId")

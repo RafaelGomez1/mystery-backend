@@ -11,6 +11,7 @@ class OpenApiPathsTest {
         val expected =
             listOf(
                 "/v1/api/cases",
+                "/v1/api/cases/{caseId}/characters",
                 "/v1/api/investigations",
                 "/v1/api/investigations/{investigationId}/finish",
                 "/v1/api/investigations/{investigationId}/events",

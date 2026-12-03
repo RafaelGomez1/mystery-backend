@@ -9,20 +9,21 @@ import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 
 class ParticipantCookieAuthenticationConverter(
-    private val seatPaths: List<PathPatternParserServerWebExchangeMatcher>,
+    routes: List<SeatRoute>,
 ) : ServerAuthenticationConverter {
-    override fun convert(exchange: ServerWebExchange): Mono<Authentication> =
-        Flux.fromIterable(seatPaths)
-            .concatMap { it.matches(exchange) }
-            .filter { it.isMatch }
-            .next()
-            .flatMap { match ->
-                val investigationId = match.variables.getValue(INVESTIGATION_ID_VARIABLE).toString()
-                val cookie = exchange.request.cookies.getFirst(partCookieName(investigationId))
-                Mono.justOrEmpty(cookie?.value?.takeIf { it.isNotBlank() }?.let { PartCredentials(investigationId, it) })
-            }
+    private val matchers = routes.map { it to PathPatternParserServerWebExchangeMatcher(it.pattern) }
 
-    companion object {
-        const val INVESTIGATION_ID_VARIABLE = "investigationId"
-    }
+    override fun convert(exchange: ServerWebExchange): Mono<Authentication> =
+        Flux.fromIterable(matchers)
+            .concatMap { (route, matcher) -> matcher.matches(exchange).filter { it.isMatch }.map { route to it } }
+            .next()
+            .flatMap { (route, match) ->
+                val investigationId =
+                    when (route.investigationSource) {
+                        InvestigationSource.InPath -> match.variables[INVESTIGATION_ID_PARAMETER]?.toString()
+                        InvestigationSource.InQuery -> exchange.request.queryParams.getFirst(INVESTIGATION_ID_PARAMETER)
+                    }?.takeIf { it.isNotBlank() }
+                val token = investigationId?.let { exchange.request.cookies.getFirst(partCookieName(it))?.value }?.takeIf { it.isNotBlank() }
+                if (investigationId == null || token == null) Mono.empty() else Mono.just<Authentication>(PartCredentials(investigationId, token))
+            }
 }

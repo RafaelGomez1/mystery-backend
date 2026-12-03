@@ -9,6 +9,8 @@ enum class ParticipantRole { LEAD, DISPLAY, DETECTIVE }
 class ParticipantAuthentication(
     val memberId: String,
     val investigationId: String,
+    val caseId: String,
+    val ownerId: String,
     val role: ParticipantRole,
 ) : AbstractAuthenticationToken(emptyList()) {
     init {
@@ -23,9 +25,11 @@ class ParticipantAuthentication(
         other is ParticipantAuthentication &&
             memberId == other.memberId &&
             investigationId == other.investigationId &&
+            caseId == other.caseId &&
+            ownerId == other.ownerId &&
             role == other.role
 
-    override fun hashCode(): Int = listOf(memberId, investigationId, role).hashCode()
+    override fun hashCode(): Int = listOf(memberId, investigationId, caseId, ownerId, role).hashCode()
 }
 
 suspend fun authenticatedParticipant(): ParticipantAuthentication =

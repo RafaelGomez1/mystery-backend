@@ -15,6 +15,9 @@ tags:
   - name: SearchCases
     x-displayName: List cases
     description: List the cases of the signed-in user.
+  - name: SearchCharacters
+    x-displayName: List the characters of a case
+    description: List the characters of a case of the signed-in user.
   - name: CreateInvestigation
     x-displayName: Start an investigation
     description: Start an investigation of a case, or return the active one.
@@ -65,6 +68,7 @@ x-tagGroups:
     tags:
       - CreateCase
       - SearchCases
+      - SearchCharacters
   - name: Investigations
     tags:
       - CreateInvestigation
@@ -264,6 +268,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/cases/{caseId}/characters:
+    get:
+      tags:
+        - SearchCharacters
+      operationId: searchCharacters
+      summary: List the characters of a case of the signed-in user.
+      description: >
+        Returns every character of the case, in the order of the case. The caller is identified only by the
+        per-investigation seat cookie `part-{investigationId}`, with the investigation named in the `investigationId`
+        query parameter; the `Authorization` header is ignored and any role of the seat may read the characters. The
+        case must be the one of the seat's investigation. `imageUrl` is where the portrait can be downloaded from; for
+        now it is a placeholder.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Id of the case (a UUID, validated by the domain).
+        - $ref: '#/components/parameters/InvestigationIdQuery'
+      responses:
+        '200':
+          description: The characters of the case.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CaseCharacterResponse'
+        '400':
+          description: The case id is not a UUID (`INVALID_CASE_ID`, `CaseErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseErrorResponse'
+        '401':
+          description: >
+            The seat cookie is missing, does not belong to the investigation in `investigationId`, or the investigation
+            is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The case does not exist, is not the case of the seat's investigation, or its owner no longer has it (`CASE_NOT_FOUND`, `CaseErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseErrorResponse'
         '500':
           description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
           content:
@@ -1237,8 +1298,9 @@ components:
       name: part-{investigationId}
       description: >
         Credential of the seat registered for the investigation in the path, held in the HttpOnly cookie
-        `part-<investigationId>` (the id is the one in the path; OpenAPI cannot template a cookie name). It is set by
-        the register operations and sent back by the browser on that investigation's paths.
+        `part-<investigationId>` (the id is the one in the path, or the `investigationId` query parameter on paths that
+        are not below an investigation; OpenAPI cannot template a cookie name). It is set by the register operations
+        with `Path=/v1/api` and sent back by the browser on every API path.
     bearerAuth:
       type: http
       scheme: bearer
@@ -1254,6 +1316,15 @@ components:
       in: path
       required: true
       description: Identifier (UUID) of the investigation. Validated by the domain.
+      schema:
+        type: string
+    InvestigationIdQuery:
+      name: investigationId
+      in: query
+      required: true
+      description: >
+        Identifier (UUID) of the investigation whose seat cookie authenticates the request, for the paths that are not
+        below `/v1/api/investigations/{investigationId}`. Validated by the domain.
       schema:
         type: string
     StageIdPath:
@@ -1354,6 +1425,7 @@ components:
         - INVALID_CASE_REFERENCE
         - INVALID_PURCHASED_AT
         - INVALID_CASE_CONTENT
+        - CASE_NOT_FOUND
         - PURCHASE_DATE_IN_THE_FUTURE
         - CASE_PURCHASE_CONFLICT
         - CASE_WITHOUT_STAGES
@@ -1411,6 +1483,20 @@ components:
         purchasedAt:
           type: string
           format: date-time
+    CaseCharacterResponse:
+      type: object
+      required:
+        - id
+        - name
+        - imageUrl
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        imageUrl:
+          type: string
+          description: Where the portrait can be downloaded from. Currently a placeholder.
     CreateCaseRequest:
       type: object
       required:

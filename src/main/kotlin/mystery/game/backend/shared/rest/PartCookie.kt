@@ -38,7 +38,7 @@ class PartCookieFilter(
             .httpOnly(true)
             .secure(secure)
             .sameSite("Lax")
-            .path("$API_PREFIX/investigations/${canonicalUuid(value.investigationId)}")
+            .path(API_PREFIX)
             .maxAge(Duration.ofDays(1))
             .build()
 }

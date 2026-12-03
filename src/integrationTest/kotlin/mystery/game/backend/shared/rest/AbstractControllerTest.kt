@@ -51,7 +51,7 @@ abstract class AbstractControllerTest {
         assertEquals(
             setOf(
                 "part-$investigationId=$token",
-                "Path=/v1/api/investigations/$investigationId",
+                "Path=/v1/api",
                 "Max-Age=86400",
                 "Secure",
                 "HttpOnly",
