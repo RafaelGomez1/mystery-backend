@@ -623,7 +623,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /v1/api/investigations/{investigationId}/completion:
+  /v1/api/investigations/{investigationId}/finish:
     post:
       tags:
         - FinishInvestigation
@@ -847,7 +847,7 @@ paths:
         canceled or finished investigation answers `409`, a missing case `404` `CASE_NOT_FOUND`). For the current
         stage, its solution must have been revealed first, otherwise the answer is
         `409` `SOLUTION_NOT_REVEALED`. On the last stage of the case there is nothing to unlock (`409`
-        `NO_NEXT_STAGE`); finishing the investigation stays on `/completion`. On success the investigation moves to
+        `NO_NEXT_STAGE`); finishing the investigation stays on `/finish`. On success the investigation moves to
         the next stage and the `stage.unlocked` event is recorded, both in one transaction. Only the user who owns
         the investigation (the lead) can unlock a stage.
       x-required-scopes:

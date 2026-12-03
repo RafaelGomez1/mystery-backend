@@ -90,7 +90,7 @@ class FinishInvestigationControllerTest : AbstractControllerTest() {
 
     companion object {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/completion"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/finish"
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private val COMMAND = FinishInvestigationCommand(INVESTIGATION_ID, USER_ID)
 

@@ -93,7 +93,7 @@ fun finishInvestigation(
     owner: WebTestClient,
     investigationId: String,
 ) {
-    owner.post().uri("/v1/api/investigations/$investigationId/completion")
+    owner.post().uri("/v1/api/investigations/$investigationId/finish")
         .exchange()
         .expectStatus().isNoContent
 }

@@ -107,7 +107,7 @@
       });
       enable("reveal", async () => postJson(`${stagePath()}/reveal`, null, await bearer()));
       enable("unlock", async () => postJson(`${stagePath()}/unlock`, null, await bearer()));
-      enable("finish", async () => postJson(`${investigationPath()}/completion`, null, await bearer()));
+      enable("finish", async () => postJson(`${investigationPath()}/finish`, null, await bearer()));
     },
   });
 </script>
