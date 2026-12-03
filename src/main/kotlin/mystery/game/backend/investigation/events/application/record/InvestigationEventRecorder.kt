@@ -31,7 +31,7 @@ class InvestigationEventRecorder(
     private val idGenerator: IdGenerator,
     private val clock: Clock,
     private val transactions: TransactionRunner,
-    private val phone: ReceivePhoneEntryCommandHandler,
+    private val addPhoneEntryCommandHandler: ReceivePhoneEntryCommandHandler,
 ) {
     private val phoneCommands = PhoneEntryCommandMapper()
 
@@ -74,11 +74,11 @@ class InvestigationEventRecorder(
         when (val content = event.payload) {
             is EventContent.Notice -> content.payload
             is EventContent.PhoneMessage ->
-                phone.handle(phoneCommands.toCommand(event.investigationId, content)).announce { number ->
+                addPhoneEntryCommandHandler.handle(phoneCommands.toCommand(event.investigationId, content)).announce { number ->
                     PhoneMessageReceived(content.phoneEventId, number)
                 }
             is EventContent.PhoneCall ->
-                phone.handle(phoneCommands.toCommand(event.investigationId, content)).announce { number ->
+                addPhoneEntryCommandHandler.handle(phoneCommands.toCommand(event.investigationId, content)).announce { number ->
                     PhoneCallReceived(content.phoneEventId, number)
                 }
         }
