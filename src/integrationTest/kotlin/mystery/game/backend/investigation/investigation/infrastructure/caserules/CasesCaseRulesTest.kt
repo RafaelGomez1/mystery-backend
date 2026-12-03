@@ -29,12 +29,18 @@ import mystery.game.backend.investigation.investigation.mother.SenderLabelMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.cases.cases.mother.CharacterMother
 import mystery.game.backend.cases.cases.mother.ChallengeMother
+import mystery.game.backend.cases.cases.mother.EvidenceIdMother as CasesEvidenceIdMother
+import mystery.game.backend.cases.cases.mother.EvidenceMother
 import mystery.game.backend.cases.cases.mother.HintMother
 import mystery.game.backend.cases.cases.mother.StageMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.EvidenceIdMother
+import mystery.game.backend.investigation.investigation.mother.EvidenceNameMother
+import mystery.game.backend.investigation.investigation.mother.EvidenceOutlineMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -54,9 +60,10 @@ class CasesCaseRulesTest {
             val lastHints = listOf(HintIdMother.named("accusation-1"))
             val stages =
                 listOf(
-                    StageMother.random(id = StageIdMother.of("arrival"), hints = firstHints.map { HintMother.random(id = it) }),
+                    StageMother.random(id = StageIdMother.of("arrival"), number = StageNumberMother.of(1), hints = firstHints.map { HintMother.random(id = it) }),
                     StageMother.random(
                         id = StageIdMother.of("accusation"),
+                        number = StageNumberMother.of(2),
                         challenge = ChallengeMother.culpritSelection(characters.first().id),
                         hints = lastHints.map { HintMother.random(id = it) },
                     ),
@@ -67,8 +74,8 @@ class CasesCaseRulesTest {
             assertEquals(
                 CaseOutlineMother.random(
                     listOf(
-                        StageOutlineMother.random(StageIdMother.of("arrival"), firstHints),
-                        StageOutlineMother.random(StageIdMother.of("accusation"), lastHints),
+                        StageOutlineMother.random(StageIdMother.of("arrival"), StageNumberMother.of(1), firstHints),
+                        StageOutlineMother.random(StageIdMother.of("accusation"), StageNumberMother.of(2), lastHints),
                     ),
                 ),
                 rules.outline(case.id, owner),
@@ -79,11 +86,50 @@ class CasesCaseRulesTest {
     fun `a stage without hints has an empty hint list`() =
         runTest {
             val characters = CharacterMother.distinct(1)
-            val stage = StageMother.random(id = StageIdMother.of("only"), challenge = ChallengeMother.culpritSelection(characters.first().id), hints = emptyList())
+            val stage = StageMother.random(id = StageIdMother.of("only"), number = StageNumberMother.of(1), challenge = ChallengeMother.culpritSelection(characters.first().id), hints = emptyList())
             val case = CaseMother.random(ownerId = owner, characters = characters, stages = listOf(stage), phoneEvents = emptyList())
             repository.save(case)
 
             assertEquals(emptyList(), rules.outline(case.id, owner)!!.stage(StageIdMother.of("only"))!!.hints)
+        }
+
+    @Test
+    fun `the evidences up to a stage number are translated to the investigation language in stage order`() =
+        runTest {
+            val characters = CharacterMother.distinct(3)
+            val stages =
+                StageMother.distinct(3, characters.first().id)
+                    .map { it.copy(evidences = listOf(EvidenceMother.random(id = CasesEvidenceIdMother.named("evidence-${it.number.value}")))) }
+            val case = CaseMother.random(ownerId = owner, characters = characters, stages = stages, phoneEvents = emptyList())
+            repository.save(case)
+
+            assertEquals(
+                stages.take(2).map {
+                    val evidence = it.evidences.single()
+                    EvidenceOutlineMother.random(
+                        stage = it.id,
+                        number = it.number,
+                        id = EvidenceIdMother.of(evidence.id.value.toString()),
+                        name = EvidenceNameMother.of(evidence.name.value),
+                    )
+                },
+                rules.evidences(case.id, owner, StageNumberMother.of(2)),
+            )
+        }
+
+    @Test
+    fun `a case of another user has no evidences to return`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertNull(rules.evidences(case.id, owner, StageNumberMother.of(1)))
+        }
+
+    @Test
+    fun `an unknown case has no evidences to return`() =
+        runTest {
+            assertNull(rules.evidences(CaseIdMother.random(), owner, StageNumberMother.of(1)))
         }
 
     @Test
@@ -105,8 +151,8 @@ class CasesCaseRulesTest {
             val bob = CharacterMother.random(id = CasesCharacterIdMother.of("bob"), name = CasesCharacterNameMother.of("Bob"))
             val stages =
                 listOf(
-                    StageMother.random(id = arrival, hints = listOf(HintMother.random(id = hint))),
-                    StageMother.random(id = accusation, challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList()),
+                    StageMother.random(id = arrival, number = StageNumberMother.of(1), hints = listOf(HintMother.random(id = hint))),
+                    StageMother.random(id = accusation, number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList()),
                 )
             val case =
                 CaseMother.random(
@@ -235,7 +281,7 @@ class CasesCaseRulesTest {
         runTest {
             val stage = StageIdMother.of("only")
             val ada = CharacterMother.random(id = CasesCharacterIdMother.of("ada"))
-            val valid = CaseMother.random(characters = listOf(ada), stages = listOf(StageMother.random(id = stage, challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList())), phoneEvents = emptyList())
+            val valid = CaseMother.random(characters = listOf(ada), stages = listOf(StageMother.random(id = stage, number = StageNumberMother.of(1), challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList())), phoneEvents = emptyList())
             val corrupt =
                 Case.restore(
                     valid.id,

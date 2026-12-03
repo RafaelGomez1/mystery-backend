@@ -61,6 +61,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Transit
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
@@ -71,6 +72,7 @@ import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -346,6 +348,49 @@ class UnlockNextStageTest {
             repository.assertContains(investigation)
             events.assertEmpty()
             allocator.assertNothingAllocated()
+        }
+
+    @Test
+    fun `unlocking follows the stage number and not the order of the outline list`() =
+        runTest {
+            val unordered =
+                CaseOutlineMother.random(
+                    listOf(
+                        StageOutlineMother.random(thirdStage, StageNumberMother.of(3)),
+                        StageOutlineMother.random(firstStage, StageNumberMother.of(1)),
+                        StageOutlineMother.random(secondStage, StageNumberMother.of(2)),
+                    ),
+                )
+            caseRules.ownedBy(owner, caseId, unordered)
+            val investigation = ongoing()
+            clock.willReturn(now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, emptySet(), setOf(firstStage))))
+            events.assertContains(event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage)))
+        }
+
+    @Test
+    fun `the stage with the highest number has no next stage even when the outline lists it first`() =
+        runTest {
+            val unordered =
+                CaseOutlineMother.random(
+                    listOf(
+                        StageOutlineMother.random(thirdStage, StageNumberMother.of(3)),
+                        StageOutlineMother.random(firstStage, StageNumberMother.of(1)),
+                        StageOutlineMother.random(secondStage, StageNumberMother.of(2)),
+                    ),
+                )
+            caseRules.ownedBy(owner, caseId, unordered)
+            val investigation = ongoing(progress(thirdStage, setOf(thirdStage)))
+            clock.willReturn(now)
+
+            assertFailsWith<NoNextStage> { handler.handle(unlockCommand(investigation, stage = thirdStage.value)) }
+
+            repository.assertContains(investigation)
+            events.assertEmpty()
         }
 
     @Test

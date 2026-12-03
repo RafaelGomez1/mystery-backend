@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.caserule
 
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQuery
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
+import mystery.game.backend.cases.cases.application.outline.EvidenceView
 import mystery.game.backend.cases.cases.application.outline.MessageContentView
 import mystery.game.backend.cases.cases.application.outline.PhoneActionView
 import mystery.game.backend.cases.cases.application.outline.PhoneEventView
@@ -12,6 +13,9 @@ import mystery.game.backend.investigation.investigation.domain.CaseOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.CharacterName
+import mystery.game.backend.investigation.investigation.domain.EvidenceId
+import mystery.game.backend.investigation.investigation.domain.EvidenceName
+import mystery.game.backend.investigation.investigation.domain.EvidenceOutline
 import mystery.game.backend.investigation.investigation.domain.MediaKey
 import mystery.game.backend.investigation.investigation.domain.MessageText
 import mystery.game.backend.investigation.investigation.domain.PhoneActionOutline
@@ -29,6 +33,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
 
 class CasesCaseRules(
@@ -41,6 +46,16 @@ class CasesCaseRules(
         findOutline.handle(FindCaseOutlineQuery.Stages(caseId.value.toString(), userId.value.toString()))?.let { view ->
             CaseOutline.createOrElse(view.stages.map { it.toOutline() }) { CaseWithoutStages(caseId) }
         }
+
+    override suspend fun evidences(
+        caseId: CaseId,
+        userId: UserId,
+        upTo: StageNumber,
+    ): List<EvidenceOutline>? =
+        findOutline
+            .handle(FindCaseOutlineQuery.EvidencesUpToStage(caseId.value.toString(), userId.value.toString(), upTo.value))
+            ?.evidences
+            ?.map { it.toOutline() }
 
     override suspend fun phoneEvents(
         caseId: CaseId,
@@ -55,7 +70,16 @@ class CasesCaseRules(
     private fun StageOutlineView.toOutline(): StageOutline =
         StageOutline(
             id = StageId.createOrElse(id) { InvalidStageId(id) },
+            number = StageNumber.createOrElse(number) { corrupt("stage number") },
             hints = hints.map { hint -> HintId.createOrElse(hint) { InvalidHintId(hint) } },
+        )
+
+    private fun EvidenceView.toOutline(): EvidenceOutline =
+        EvidenceOutline(
+            stage = StageId.createOrElse(stageId) { corrupt("evidence stage id") },
+            number = StageNumber.createOrElse(stageNumber) { corrupt("evidence stage number") },
+            id = EvidenceId.createOrElse(id) { corrupt("evidence id") },
+            name = EvidenceName.createOrElse(name) { corrupt("evidence name") },
         )
 
     private fun PhoneTrigger.toQuery(): TriggerQuery =
@@ -95,5 +119,5 @@ class CasesCaseRules(
 
     private fun mediaKey(raw: String): MediaKey = MediaKey.createOrElse(raw) { corrupt("mediaKey") }
 
-    private fun corrupt(field: String): Throwable = IllegalStateException("The case has a phone event with an invalid $field")
+    private fun corrupt(field: String): Throwable = IllegalStateException("The case has an invalid $field")
 }

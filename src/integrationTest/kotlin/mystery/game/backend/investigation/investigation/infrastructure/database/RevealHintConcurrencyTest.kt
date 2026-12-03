@@ -162,7 +162,7 @@ class RevealHintConcurrencyTest(
             )
         investigations.save(investigation)
         phones.save(PhoneMother.open(investigation.id))
-        caseRules.ownedBy(investigation.userId, investigation.caseId, CaseOutlineMother.random(listOf(StageOutlineMother.random(stage, hints))))
+        caseRules.ownedBy(investigation.userId, investigation.caseId, CaseOutlineMother.random(listOf(StageOutlineMother.random(stage, hints = hints))))
         return investigation
     }
 

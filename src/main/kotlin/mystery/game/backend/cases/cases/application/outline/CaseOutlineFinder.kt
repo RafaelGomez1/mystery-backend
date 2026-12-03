@@ -21,12 +21,25 @@ class CaseOutlineFinder(
         repository.find(ByIdAndOwner(caseId, ownerId))?.let { case ->
             when (toFind) {
                 is OutlineToFind.Stages -> stages(case)
+                is OutlineToFind.EvidencesUpTo -> evidences(case, toFind)
                 is OutlineToFind.TriggeredPhoneEvents -> phoneEvents(case, toFind)
             }
         }
 
     private fun stages(case: Case): CaseOutlineView.Stages =
-        CaseOutlineView.Stages(case.stages.map { StageOutlineView(it.id.value, it.hints.map { hint -> hint.id.value.toString() }) })
+        CaseOutlineView.Stages(
+            case.stages.map { StageOutlineView(it.id.value, it.number.value, it.hints.map { hint -> hint.id.value.toString() }) },
+        )
+
+    private fun evidences(
+        case: Case,
+        toFind: OutlineToFind.EvidencesUpTo,
+    ): CaseOutlineView.Evidences =
+        CaseOutlineView.Evidences(
+            case.evidencesUpTo(toFind.number).map {
+                EvidenceView(it.stage.value, it.number.value, it.evidence.id.value.toString(), it.evidence.name.value)
+            },
+        )
 
     private fun phoneEvents(
         case: Case,

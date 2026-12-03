@@ -13,6 +13,7 @@ data class CreateCaseCommand(
 
 data class StageDefinition(
     val id: String,
+    val number: Int,
     val title: String,
     val challenge: ChallengeDefinition,
     val hints: List<HintDefinition>,

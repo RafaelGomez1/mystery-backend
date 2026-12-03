@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
 
 interface CaseRules {
@@ -8,6 +9,12 @@ interface CaseRules {
         caseId: CaseId,
         userId: UserId,
     ): CaseOutline?
+
+    suspend fun evidences(
+        caseId: CaseId,
+        userId: UserId,
+        upTo: StageNumber,
+    ): List<EvidenceOutline>?
 
     suspend fun phoneEvents(
         caseId: CaseId,

@@ -7,6 +7,7 @@ import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.PhoneEventId
 import mystery.game.backend.cases.cases.domain.PurchaseId
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 
 sealed class CaseException(message: String) : RuntimeException(message)
 
@@ -31,6 +32,10 @@ class CaseWithoutStages : CaseException("A case needs at least one stage")
 class CaseWithoutCharacters : CaseException("A case needs at least one character")
 
 class DuplicateStageId(stage: StageId) : CaseException("Duplicate stage id: ${stage.value}")
+
+class DuplicateStageNumber(number: StageNumber) : CaseException("Duplicate stage number: ${number.value}")
+
+class StageNumbersNotConsecutive : CaseException("The stage numbers of a case must be consecutive, starting at 1")
 
 class DuplicateCharacterId(character: CharacterId) : CaseException("Duplicate character id: ${character.value}")
 

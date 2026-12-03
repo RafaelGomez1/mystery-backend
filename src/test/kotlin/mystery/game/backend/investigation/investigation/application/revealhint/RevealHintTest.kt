@@ -70,6 +70,7 @@ import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -126,8 +127,8 @@ class RevealHintTest {
             caseId,
             CaseOutlineMother.random(
                 listOf(
-                    StageOutlineMother.random(currentStage, listOf(hint, secondHint)),
-                    StageOutlineMother.random(otherStage, listOf(otherStageHint)),
+                    StageOutlineMother.random(currentStage, StageNumberMother.of(1), listOf(hint, secondHint)),
+                    StageOutlineMother.random(otherStage, StageNumberMother.of(2), listOf(otherStageHint)),
                 ),
             ),
         )

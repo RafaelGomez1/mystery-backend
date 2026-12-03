@@ -15,6 +15,7 @@ import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseReference
@@ -25,6 +26,7 @@ import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnk
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownHint
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownStage
 import mystery.game.backend.cases.cases.domain.exception.PurchaseDateInTheFuture
+import mystery.game.backend.cases.cases.domain.exception.StageNumbersNotConsecutive
 import mystery.game.backend.shared.clock.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
@@ -77,6 +79,14 @@ class CaseExceptionHandler(
                 )
             is DuplicateStageId ->
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_STAGE_ID, "Duplicate stage id")
+            is DuplicateStageNumber ->
+                respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_STAGE_NUMBER, "Duplicate stage number")
+            is StageNumbersNotConsecutive ->
+                respond(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    CaseErrorCode.STAGE_NUMBERS_NOT_CONSECUTIVE,
+                    "Stage numbers must start at 1 and be consecutive",
+                )
             is DuplicateCharacterId ->
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_CHARACTER_ID, "Duplicate character id")
             is DuplicateHintId ->

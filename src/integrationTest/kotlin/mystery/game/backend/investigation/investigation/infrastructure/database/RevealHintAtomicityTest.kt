@@ -182,7 +182,7 @@ class RevealHintAtomicityTest(
         caseRules.ownedBy(
             investigation.userId,
             investigation.caseId,
-            CaseOutlineMother.random(listOf(StageOutlineMother.random(stage, listOf(hint)))),
+            CaseOutlineMother.random(listOf(StageOutlineMother.random(stage, hints = listOf(hint)))),
         )
         return investigation
     }

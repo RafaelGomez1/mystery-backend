@@ -4,10 +4,20 @@ sealed interface CaseOutlineView {
     data class Stages(val stages: List<StageOutlineView>) : CaseOutlineView
 
     data class PhoneEvents(val events: List<PhoneEventView>) : CaseOutlineView
+
+    data class Evidences(val evidences: List<EvidenceView>) : CaseOutlineView
 }
+
+data class EvidenceView(
+    val stageId: String,
+    val stageNumber: Int,
+    val id: String,
+    val name: String,
+)
 
 data class StageOutlineView(
     val id: String,
+    val number: Int,
     val hints: List<String>,
 )
 

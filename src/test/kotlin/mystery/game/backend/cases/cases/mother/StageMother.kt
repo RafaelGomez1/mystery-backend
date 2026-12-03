@@ -8,16 +8,19 @@ import mystery.game.backend.cases.cases.domain.Hint
 import mystery.game.backend.cases.cases.domain.Stage
 import mystery.game.backend.cases.cases.domain.StageTitle
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 
 object StageMother {
     fun random(
         id: StageId = StageIdMother.random(),
+        number: StageNumber = StageNumberMother.of(1),
         title: StageTitle = StageTitleMother.random(),
         challenge: Challenge = ChallengeMother.question(),
         hints: List<Hint> = listOf(HintMother.random(), HintMother.random()),
         evidences: List<Evidence> = listOf(EvidenceMother.random(), EvidenceMother.random()),
-    ): Stage = Stage(id, title, challenge, hints, evidences)
+    ): Stage = Stage(id, number, title, challenge, hints, evidences)
 
     fun distinct(
         count: Int,
@@ -26,6 +29,7 @@ object StageMother {
         (1..count).map { index ->
             random(
                 id = StageIdMother.of("stage-$index"),
+                number = StageNumberMother.of(index),
                 challenge = if (index == count) ChallengeMother.culpritSelection(culprit) else ChallengeMother.question(),
                 hints = listOf(HintMother.random(id = HintIdMother.named("hint-$index-1")), HintMother.random(id = HintIdMother.named("hint-$index-2"))),
                 evidences =

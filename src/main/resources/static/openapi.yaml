@@ -60,6 +60,9 @@ tags:
   - name: SearchPhoneEntries
     x-displayName: List phone entries
     description: List the messages and calls the in-game phone of an investigation has received.
+  - name: SearchEvidences
+    x-displayName: List evidences
+    description: List the evidences of the current stage of an investigation and of every stage before it.
 x-tagGroups:
   - name: Users
     tags:
@@ -77,6 +80,7 @@ x-tagGroups:
       - RevealSolution
       - UnlockNextStage
       - IssueInviteCode
+      - SearchEvidences
   - name: Members
     tags:
       - RegisterLead
@@ -213,7 +217,7 @@ paths:
           description: >
             The case breaks a rule (`CaseErrorResponse`): `PURCHASE_DATE_IN_THE_FUTURE`, `CASE_WITHOUT_STAGES`,
             `CASE_WITHOUT_CHARACTERS`, `CASE_WITHOUT_CULPRIT_SELECTION`, `DUPLICATE_STAGE_ID`,
-            `DUPLICATE_CHARACTER_ID`, `DUPLICATE_HINT_ID`, `DUPLICATE_EVIDENCE_ID`, `DUPLICATE_PHONE_EVENT_ID`,
+            `DUPLICATE_STAGE_NUMBER`, `STAGE_NUMBERS_NOT_CONSECUTIVE`, `DUPLICATE_CHARACTER_ID`, `DUPLICATE_HINT_ID`, `DUPLICATE_EVIDENCE_ID`, `DUPLICATE_PHONE_EVENT_ID`,
             `CULPRIT_SELECTION_NOT_ON_LAST_STAGE`, `CULPRIT_NOT_A_CHARACTER`, `PHONE_EVENT_REFERENCES_UNKNOWN_STAGE`,
             `PHONE_EVENT_REFERENCES_UNKNOWN_HINT` or `PHONE_EVENT_REFERENCES_UNKNOWN_CHARACTER`.
           content:
@@ -615,6 +619,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PhoneErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/evidences:
+    get:
+      tags:
+        - SearchEvidences
+      operationId: searchEvidences
+      summary: List the evidences of the current stage and of every stage before it.
+      description: >
+        Returns the evidences of every stage from the first up to and including the investigation's current stage,
+        ordered by stage number and then in the order of the stage. Unlocking the next stage adds its evidences to the
+        answer. `documentUrl` is where the document can be downloaded from; for now it is a placeholder. The caller is
+        identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the event stream;
+        the `Authorization` header is ignored and any role of the seat may read the evidences. A seat exists only for
+        an active investigation, so a finished or unknown investigation is answered `401`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '200':
+          description: The evidences up to the current stage, in stage order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvestigationEvidenceResponse'
+        '400':
+          description: The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: >
+            The seat cookie for this investigation is missing, unknown, belongs to another investigation or the
+            investigation is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation (`INVESTIGATION_NOT_FOUND`), its case (`CASE_NOT_FOUND`) or its current stage
+            (`STAGE_NOT_FOUND`) does not exist (`InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '422':
+          description: The case of the investigation has no stages (`CASE_WITHOUT_STAGES`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
         '500':
           description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
           content:
@@ -1432,6 +1496,8 @@ components:
         - CASE_WITHOUT_CHARACTERS
         - CASE_WITHOUT_CULPRIT_SELECTION
         - DUPLICATE_STAGE_ID
+        - DUPLICATE_STAGE_NUMBER
+        - STAGE_NUMBERS_NOT_CONSECUTIVE
         - DUPLICATE_CHARACTER_ID
         - DUPLICATE_HINT_ID
         - DUPLICATE_EVIDENCE_ID
@@ -1540,12 +1606,20 @@ components:
       type: object
       required:
         - id
+        - number
         - title
         - challenge
         - hints
       properties:
         id:
           type: string
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+          description: >
+            Position of the stage in the case, starting at 1. The numbers of a case must be unique and consecutive
+            (1..N); stages are stored and played in number order, and the culprit selection must be the highest.
         title:
           type: string
         challenge:
@@ -2013,6 +2087,28 @@ components:
         error:
           type: string
           description: Short, stable, client-safe message.
+    InvestigationEvidenceResponse:
+      type: object
+      required:
+        - id
+        - name
+        - stageId
+        - stageNumber
+        - documentUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        stageId:
+          type: string
+        stageNumber:
+          type: integer
+          format: int32
+        documentUrl:
+          type: string
+          description: Where the document can be downloaded from. Currently a placeholder.
     PhoneEntriesResponse:
       type: object
       required:

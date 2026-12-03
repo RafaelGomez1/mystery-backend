@@ -3,6 +3,7 @@ package mystery.game.backend.cases.cases.infrastructure.database
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByPurchaseId
@@ -24,6 +25,7 @@ import mystery.game.backend.cases.cases.mother.PurchaseIdMother
 import mystery.game.backend.cases.cases.mother.SenderMother
 import mystery.game.backend.cases.cases.mother.TriggerMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
 import org.junit.jupiter.api.Test
@@ -180,10 +182,12 @@ class MongoCaseRepositoryTest(
             val characters = CharacterMother.distinct(2)
             val first = StageMother.random(
                 id = StageIdMother.of("s1"),
+                number = StageNumberMother.of(1),
                 evidences = listOf("b", "a", "c").map { EvidenceMother.random(id = EvidenceIdMother.named(it)) },
             )
             val last = StageMother.random(
                 id = StageIdMother.of("s2"),
+                number = StageNumberMother.of(2),
                 challenge = ChallengeMother.culpritSelection(characters.first().id),
                 evidences = emptyList(),
             )
@@ -195,6 +199,32 @@ class MongoCaseRepositoryTest(
             assertEquals(first.evidences, found.stages[0].evidences)
             assertEquals(emptyList(), found.stages[1].evidences)
             assertEquals(case, found)
+        }
+
+    @Test
+    fun `the stage numbers survive the round trip and the stages come back ordered by number even when saved out of order`() =
+        runTest {
+            val characters = CharacterMother.distinct(3)
+            val stages = StageMother.distinct(3, characters.first().id)
+            val case = CaseMother.random(characters = characters, stages = listOf(stages[2], stages[0], stages[1]))
+
+            repository.save(case)
+
+            val found = repository.find(ByPurchaseId(case.purchaseId))!!
+            assertEquals(listOf(1, 2, 3), found.stages.map { it.number.value })
+            assertEquals(stages.map { it.id }, found.stages.map { it.id })
+            assertEquals(listOf(1, 2, 3), storedStageNumbers(case))
+            assertEquals(case, found)
+        }
+
+    @Test
+    fun `a stored document with an invalid stage number fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            jpaRepository.save(document.copy(stages = document.stages.map { it.copy(number = 0) }))
+
+            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
         }
 
     @Test
@@ -249,4 +279,7 @@ class MongoCaseRepositoryTest(
         runTest {
             assertEquals(emptyList(), repository.search(ByOwner(UserIdMother.random())))
         }
+
+    private suspend fun storedStageNumbers(case: Case): List<Int> =
+        jpaRepository.findById(case.id.value.toString())!!.stages.map { it.number }
 }

@@ -31,6 +31,7 @@ import mystery.game.backend.cases.cases.domain.Trigger
 import mystery.game.backend.cases.cases.domain.WalkthroughText
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.index.Indexed
@@ -53,6 +54,7 @@ data class JpaCase(
 
 data class JpaStage(
     val id: String,
+    val number: Int,
     val title: String,
     val challenge: JpaChallenge,
     val hints: List<JpaHint>,
@@ -144,6 +146,7 @@ fun Case.toDocument(): JpaCase =
 private fun Stage.toDocument(): JpaStage =
     JpaStage(
         id = id.value,
+        number = number.value,
         title = title.value,
         challenge =
             when (val current = challenge) {
@@ -260,6 +263,7 @@ fun JpaCase.toDomain(): Case {
                 val path = "stages[$index]"
                 Stage(
                     id = stageId(stage.id, "$path.id"),
+                    number = StageNumber.createOrElse(stage.number, invalid("$path.number")),
                     title = StageTitle.createOrElse(stage.title, invalid("$path.title")),
                     challenge = challenge(stage.challenge, "$path.challenge"),
                     hints =

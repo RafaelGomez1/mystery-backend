@@ -17,6 +17,8 @@ import mystery.game.backend.investigation.investigation.fakes.FakeCodeGenerator
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.shared.fakes.FakeClock
@@ -98,6 +100,19 @@ class CreateInvestigationTest {
             assertEquals(Ongoing(now), result.investigation.status)
             assertEquals(Progress(outline.firstStage(), HintCount.zero()), result.investigation.progress)
             repository.assertContains(expected)
+        }
+
+    @Test
+    fun `creating an investigation starts at the stage with the lowest number even when the outline lists it later`() =
+        runTest {
+            val lowest = StageOutlineMother.random(number = StageNumberMother.of(1))
+            val unordered = CaseOutlineMother.random(listOf(StageOutlineMother.random(number = StageNumberMother.of(2)), lowest))
+            caseRules.ownedBy(userId, caseId, unordered)
+            declareNewInvestigation("12345678")
+
+            val result = handler.handle(command)
+
+            assertEquals(lowest.id, result.investigation.progress.currentStage)
         }
 
     @Test

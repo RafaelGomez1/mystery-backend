@@ -53,6 +53,7 @@ class CreateCaseApiMapper {
     private fun CaseStageRequest.toDefinition() =
         StageDefinition(
             id,
+            number,
             title,
             challenge.toDefinition(),
             hints.map { HintDefinition(it.id, it.text) },

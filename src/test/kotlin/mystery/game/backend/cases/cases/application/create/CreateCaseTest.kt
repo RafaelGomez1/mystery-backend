@@ -3,6 +3,7 @@ package mystery.game.backend.cases.cases.application.create
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.application.create.CreateCaseResult.AlreadyCreated
 import mystery.game.backend.cases.cases.application.create.CreateCaseResult.Created
+import mystery.game.backend.cases.cases.domain.FindCaseCriteria
 import mystery.game.backend.cases.cases.domain.exception.CaseWithoutCharacters
 import mystery.game.backend.cases.cases.domain.exception.CaseWithoutCulpritSelection
 import mystery.game.backend.cases.cases.domain.exception.CaseWithoutStages
@@ -14,6 +15,8 @@ import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
+import mystery.game.backend.cases.cases.domain.exception.StageNumbersNotConsecutive
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseReference
 import mystery.game.backend.cases.cases.domain.exception.InvalidPurchaseId
@@ -57,6 +60,7 @@ import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -64,6 +68,7 @@ import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class CreateCaseTest {
@@ -95,12 +100,14 @@ class CreateCaseTest {
         challenge: ChallengeDefinition = ChallengeDefinition.Question("Who?", "Nobody"),
         hints: List<HintDefinition> = emptyList(),
         evidences: List<EvidenceDefinition> = emptyList(),
-    ) = StageDefinition(id, "Stage $id", challenge, hints, evidences)
+        number: Int = id.removePrefix("s").toIntOrNull() ?: 1,
+    ) = StageDefinition(id, number, "Stage $id", challenge, hints, evidences)
 
     private fun culpritStage(
         id: String,
         hints: List<HintDefinition> = emptyList(),
-    ) = stage(id, ChallengeDefinition.CulpritSelection("c1", "It was Ada"), hints)
+        number: Int = id.removePrefix("s").toIntOrNull() ?: 1,
+    ) = stage(id, ChallengeDefinition.CulpritSelection("c1", "It was Ada"), hints, number = number)
 
     private fun character(id: String) = CharacterDefinition(id, "Name $id", "characters/$id.png")
 
@@ -206,6 +213,7 @@ class CreateCaseTest {
                         listOf(
                             StageMother.random(
                                 StageIdMother.of("s1"),
+                                StageNumberMother.of(1),
                                 StageTitleMother.of("Stage s1"),
                                 ChallengeMother.question(QuestionTextMother.of("Who?"), SolutionTextMother.of("Nobody")),
                                 listOf(HintMother.random(HintIdMother.named("h1"), HintTextMother.of("Look closer"))),
@@ -213,6 +221,7 @@ class CreateCaseTest {
                             ),
                             StageMother.random(
                                 StageIdMother.of("s2"),
+                                StageNumberMother.of(2),
                                 StageTitleMother.of("Stage s2"),
                                 ChallengeMother.culpritSelection(
                                     CharacterIdMother.of("c1"),
@@ -548,6 +557,87 @@ class CreateCaseTest {
 
             assertFailsWith<CulpritSelectionNotOnLastStage> {
                 handler.handle(command(stages = listOf(stage("s1", culprit), stage("s2"))))
+            }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `two stages with the same number are rejected`() =
+        runTest {
+            declareNewCase()
+
+            assertFailsWith<DuplicateStageNumber> {
+                handler.handle(command(stages = listOf(stage("s1", number = 1), culpritStage("s2", number = 1))))
+            }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `stage numbers with a gap are rejected`() =
+        runTest {
+            declareNewCase()
+
+            assertFailsWith<StageNumbersNotConsecutive> {
+                handler.handle(command(stages = listOf(stage("s1", number = 1), culpritStage("s2", number = 3))))
+            }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `stage numbers not starting at one are rejected`() =
+        runTest {
+            declareNewCase()
+
+            assertFailsWith<StageNumbersNotConsecutive> {
+                handler.handle(command(stages = listOf(stage("s1", number = 2), culpritStage("s2", number = 3))))
+            }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `a stage number below one is rejected as invalid case content`() =
+        runTest {
+            declareNewCase()
+
+            assertFailsWith<InvalidCaseContent> {
+                handler.handle(command(stages = listOf(stage("s1", number = 0), culpritStage("s2"))))
+            }
+            assertFailsWith<InvalidCaseContent> {
+                handler.handle(command(stages = listOf(stage("s1", number = -1), culpritStage("s2"))))
+            }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `stages sent out of order are stored sorted by number`() =
+        runTest {
+            declareNewCase()
+
+            val created = assertIs<Created>(handler.handle(command(stages = listOf(culpritStage("s3"), stage("s1"), stage("s2")))))
+
+            val stored = repository.find(FindCaseCriteria.ByIdAndOwner(created.id, owner))
+            assertEquals(listOf("s1", "s2", "s3"), stored?.stages?.map { it.id.value })
+            assertEquals(listOf(1, 2, 3), stored?.stages?.map { it.number.value })
+        }
+
+    @Test
+    fun `the culprit selection sent first is accepted when it has the highest number`() =
+        runTest {
+            declareNewCase()
+
+            assertEquals(
+                Created(CaseId.from(newId)),
+                handler.handle(command(stages = listOf(culpritStage("s2"), stage("s1")))),
+            )
+        }
+
+    @Test
+    fun `a culprit selection sent last but not on the highest number is rejected`() =
+        runTest {
+            declareNewCase()
+
+            assertFailsWith<CulpritSelectionNotOnLastStage> {
+                handler.handle(command(stages = listOf(stage("s2"), culpritStage("s1"))))
             }
             repository.assertEmpty()
         }

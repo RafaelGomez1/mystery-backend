@@ -6,15 +6,17 @@ import mystery.game.backend.investigation.investigation.domain.exception.StageNo
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 
 data class StageOutline(
     val id: StageId,
+    val number: StageNumber,
     val hints: List<HintId>,
 )
 
 @JvmInline
 value class CaseOutline private constructor(val stages: List<StageOutline>) {
-    fun firstStage(): StageId = stages.first().id
+    fun firstStage(): StageId = stages.minBy { it.number }.id
 
     fun stage(id: StageId): StageOutline? = stages.firstOrNull { it.id == id }
 
@@ -31,9 +33,8 @@ value class CaseOutline private constructor(val stages: List<StageOutline>) {
         caseId: CaseId,
         stage: StageId,
     ): StageId {
-        val index = stages.indexOfFirst { it.id == stage }
-        if (index < 0) throw StageNotFound(caseId, stage)
-        return stages.getOrNull(index + 1)?.id ?: throw NoNextStage(stage)
+        val current = stage(stage) ?: throw StageNotFound(caseId, stage)
+        return stages.firstOrNull { it.number == current.number.next() }?.id ?: throw NoNextStage(stage)
     }
 
     companion object {

@@ -17,6 +17,9 @@ import mystery.game.backend.cases.cases.mother.CharacterMother
 import mystery.game.backend.cases.cases.mother.CharacterNameMother
 import mystery.game.backend.cases.cases.mother.ChallengeMother
 import mystery.game.backend.cases.cases.mother.DelayMother
+import mystery.game.backend.cases.cases.mother.EvidenceIdMother
+import mystery.game.backend.cases.cases.mother.EvidenceMother
+import mystery.game.backend.cases.cases.mother.EvidenceNameMother
 import mystery.game.backend.cases.cases.mother.HintMother
 import mystery.game.backend.cases.cases.mother.MessageContentMother
 import mystery.game.backend.cases.cases.mother.MessageTextMother
@@ -30,6 +33,7 @@ import mystery.game.backend.cases.cases.mother.StageMother
 import mystery.game.backend.cases.cases.mother.TriggerMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -58,13 +62,16 @@ class FindCaseOutlineTest {
 
     private fun stages(): List<Stage> =
         listOf(
-            StageMother.random(id = arrival, hints = listOf(HintMother.random(id = hintA), HintMother.random(id = hintB))),
-            StageMother.random(id = dinner, hints = emptyList()),
-            StageMother.random(id = accusation, hints = listOf(HintMother.random(id = hintC)), challenge = ChallengeMother.culpritSelection(ada.id)),
+            StageMother.random(id = arrival, number = StageNumberMother.of(1), evidences = listOf(EvidenceMother.random(id = EvidenceIdMother.named("map"), name = EvidenceNameMother.of("Map")), EvidenceMother.random(id = EvidenceIdMother.named("ticket"), name = EvidenceNameMother.of("Ticket"))), hints = listOf(HintMother.random(id = hintA), HintMother.random(id = hintB))),
+            StageMother.random(id = dinner, number = StageNumberMother.of(2), evidences = emptyList(), hints = emptyList()),
+            StageMother.random(id = accusation, number = StageNumberMother.of(3), evidences = listOf(EvidenceMother.random(id = EvidenceIdMother.named("letter"), name = EvidenceNameMother.of("Letter"))), hints = listOf(HintMother.random(id = hintC)), challenge = ChallengeMother.culpritSelection(ada.id)),
         )
 
-    private fun storedCase(phoneEvents: List<PhoneEvent>): Case {
-        val case = CaseMother.random(ownerId = owner, characters = listOf<Character>(ada, bob), stages = stages(), phoneEvents = phoneEvents)
+    private fun storedCase(
+        phoneEvents: List<PhoneEvent>,
+        stages: List<Stage> = stages(),
+    ): Case {
+        val case = CaseMother.random(ownerId = owner, characters = listOf<Character>(ada, bob), stages = stages, phoneEvents = phoneEvents)
         repository.elements[case.id] = case
         return case
     }
@@ -147,15 +154,139 @@ class FindCaseOutlineTest {
             assertEquals(
                 CaseOutlineView.Stages(
                     listOf(
-                        StageOutlineView("arrival", listOf(hintA.value.toString(), hintB.value.toString())),
-                        StageOutlineView("dinner", emptyList()),
-                        StageOutlineView("accusation", listOf(hintC.value.toString())),
+                        StageOutlineView("arrival", 1, listOf(hintA.value.toString(), hintB.value.toString())),
+                        StageOutlineView("dinner", 2, emptyList()),
+                        StageOutlineView("accusation", 3, listOf(hintC.value.toString())),
                     ),
                 ),
                 outline,
             )
         }
 
+
+    private suspend fun evidencesUpTo(
+        case: Case,
+        stageNumber: Int,
+    ): List<EvidenceView>? =
+        handler.handle(FindCaseOutlineQuery.EvidencesUpToStage(case.id.value.toString(), owner.value.toString(), stageNumber))?.evidences
+
+    private fun evidenceView(
+        stage: String,
+        number: Int,
+        label: String,
+        name: String,
+    ) = EvidenceView(stage, number, EvidenceIdMother.raw(label), name)
+
+    private val mapView get() = evidenceView("arrival", 1, "map", "Map")
+    private val ticketView get() = evidenceView("arrival", 1, "ticket", "Ticket")
+    private val letterView get() = evidenceView("accusation", 3, "letter", "Letter")
+
+    @Test
+    fun `the stage outline carries the stage numbers`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            val outline = handler.handle(FindCaseOutlineQuery.Stages(case.id.value.toString(), owner.value.toString()))
+
+            assertEquals(listOf(1, 2, 3), outline?.stages?.map { it.number })
+        }
+
+    @Test
+    fun `the stage outline is sorted by number when the stages were created out of order`() =
+        runTest {
+            val case = storedCase(emptyList(), stages = stages().reversed())
+
+            val outline = handler.handle(FindCaseOutlineQuery.Stages(case.id.value.toString(), owner.value.toString()))
+
+            assertEquals(listOf("arrival", "dinner", "accusation"), outline?.stages?.map { it.id })
+        }
+
+    @Test
+    fun `the evidences up to the first stage are those of the first stage only`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertEquals(listOf(mapView, ticketView), evidencesUpTo(case, 1))
+        }
+
+    @Test
+    fun `the evidences up to a middle stage without evidences are those of the earlier stages`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertEquals(listOf(mapView, ticketView), evidencesUpTo(case, 2))
+        }
+
+    @Test
+    fun `the evidences up to the last stage are those of every stage in stage number order`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertEquals(listOf(mapView, ticketView, letterView), evidencesUpTo(case, 3))
+        }
+
+    @Test
+    fun `the evidences up to a number beyond the last stage are those of every stage`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertEquals(listOf(mapView, ticketView, letterView), evidencesUpTo(case, 99))
+        }
+
+    @Test
+    fun `the evidences follow the stage numbers when the stages were created out of order`() =
+        runTest {
+            val case = storedCase(emptyList(), stages = stages().reversed())
+
+            assertEquals(listOf(mapView, ticketView, letterView), evidencesUpTo(case, 3))
+        }
+
+    @Test
+    fun `a case without evidences gives an empty list`() =
+        runTest {
+            val case = storedCase(emptyList(), stages = stages().map { it.copy(evidences = emptyList()) })
+
+            assertEquals(emptyList(), evidencesUpTo(case, 3))
+        }
+
+    @Test
+    fun `a case of another user has no evidences`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.elements[case.id] = case
+
+            assertNull(evidencesUpTo(case, 1))
+        }
+
+    @Test
+    fun `an unknown case has no evidences`() =
+        runTest {
+            assertNull(evidencesUpTo(CaseMother.random(), 1))
+        }
+
+    @Test
+    fun `a stage number below one is rejected as invalid case content for the evidences`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertFailsWith<InvalidCaseContent> { evidencesUpTo(case, 0) }
+            assertFailsWith<InvalidCaseContent> { evidencesUpTo(case, -1) }
+        }
+
+    @Test
+    fun `invalid ids are rejected for the evidences`() =
+        runTest {
+            assertFailsWith<InvalidCaseId> { handler.handle(FindCaseOutlineQuery.EvidencesUpToStage("nope", owner.value.toString(), 1)) }
+            assertFailsWith<InvalidUserId> { handler.handle(FindCaseOutlineQuery.EvidencesUpToStage(CaseMother.random().id.value.toString(), "nope", 1)) }
+        }
+
+    @Test
+    fun `a repository failure propagates for the evidences`() =
+        runTest {
+            repository.shouldFailWith(IllegalStateException("database down"))
+
+            assertFailsWith<IllegalStateException> { evidencesUpTo(CaseMother.random(), 1) }
+        }
     @Test
     fun `a case of another user has no stage outline`() =
         runTest {

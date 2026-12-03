@@ -2,9 +2,11 @@ package mystery.game.backend.cases.cases.domain
 
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 
 data class Stage(
     val id: StageId,
+    val number: StageNumber,
     val title: StageTitle,
     val challenge: Challenge,
     val hints: List<Hint>,
@@ -19,6 +21,12 @@ data class Hint(
 data class Evidence(
     val id: EvidenceId,
     val name: EvidenceName,
+)
+
+data class StageEvidence(
+    val stage: StageId,
+    val number: StageNumber,
+    val evidence: Evidence,
 )
 
 sealed interface Challenge {

@@ -7,6 +7,7 @@
   "stages": [
     {
       "id": "s1",
+      "number": 1,
       "title": "The arrival",
       "challenge": {"type": "question", "text": "Who rang the bell?", "solution": "The butler"},
       "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "text": "Look at the guest list"}, {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0002", "text": "Count the umbrellas"}],
@@ -14,6 +15,7 @@
     },
     {
       "id": "s2",
+      "number": 2,
       "title": "The accusation",
       "challenge": {"type": "culpritSelection", "culprit": "c1", "walkthrough": "It was Ada, all along"},
       "hints": []

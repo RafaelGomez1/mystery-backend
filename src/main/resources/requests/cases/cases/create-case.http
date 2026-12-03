@@ -19,6 +19,7 @@ Content-Type: application/json
   "stages": [
     {
       "id": "6fdf0042-234d-4d64-980d-af25d2540bd9",
+      "number": 1,
       "title": "The arrival",
       "challenge": {"type": "question", "text": "Who rang the bell at midnight?", "solution": "The butler"},
       "hints": [
@@ -32,6 +33,7 @@ Content-Type: application/json
     },
     {
       "id": "e0105120-02e7-4df6-bc3a-552a28e208f9",
+      "number": 2,
       "title": "The locked study",
       "challenge": {"type": "question", "text": "Where was the key hidden?", "solution": "Inside the grandfather clock"},
       "hints": [
@@ -44,6 +46,7 @@ Content-Type: application/json
     },
     {
       "id": "1bb67944-aae7-4526-9f26-ad7d7197314d",
+      "number": 3,
       "title": "The accusation",
       "challenge": {"type": "culpritSelection", "culprit": "c1", "walkthrough": "Ada forged the will, locked the study and framed the butler"},
       "hints": [

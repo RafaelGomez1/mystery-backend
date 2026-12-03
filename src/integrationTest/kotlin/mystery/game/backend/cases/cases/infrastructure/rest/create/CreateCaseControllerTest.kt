@@ -27,6 +27,7 @@ import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseReference
 import mystery.game.backend.cases.cases.domain.exception.InvalidPurchaseId
@@ -38,6 +39,7 @@ import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnk
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownHint
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownStage
 import mystery.game.backend.cases.cases.domain.exception.PurchaseDateInTheFuture
+import mystery.game.backend.cases.cases.domain.exception.StageNumbersNotConsecutive
 import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.EvidenceIdMother
@@ -46,6 +48,7 @@ import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -181,13 +184,13 @@ class CreateCaseControllerTest : AbstractControllerTest() {
               "title": "The Manor",
               "stages": [
                 {
-                  "id": "s1", "title": "Stage s1",
+                  "id": "s1", "number": 1, "title": "Stage s1",
                   "challenge": {"type": "question", "text": "Who?", "solution": "Nobody"},
                   "hints": [{"id": "${HintIdMother.raw("h1")}", "text": "Look closer"}],
                   "evidences": [{"id": "$EVIDENCE_1", "name": "Torn letter"}, {"id": "$EVIDENCE_2", "name": "Muddy boots"}]
                 },
                 {
-                  "id": "s2", "title": "Stage s2",
+                  "id": "s2", "number": 2, "title": "Stage s2",
                   "challenge": {"type": "culpritSelection", "culprit": "c1", "walkthrough": "It was Ada"},
                   "hints": []
                 }
@@ -228,6 +231,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                     listOf(
                         StageDefinition(
                             "s1",
+                            1,
                             "Stage s1",
                             ChallengeDefinition.Question("Who?", "Nobody"),
                             listOf(HintDefinition(HintIdMother.raw("h1"), "Look closer")),
@@ -235,6 +239,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                         ),
                         StageDefinition(
                             "s2",
+                            2,
                             "Stage s2",
                             ChallengeDefinition.CulpritSelection("c1", "It was Ada"),
                             emptyList(),
@@ -293,6 +298,9 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 REQUEST.replace("\"title\": \"The Manor\",", ""),
                 REQUEST.replace("\"purchasedAt\": \"2026-03-01T09:00:00Z\"", "\"purchasedAt\": \"yesterday\""),
                 REQUEST.replace("\"title\": \"Stage s1\",", ""),
+                REQUEST.replace("\"number\": 1, ", ""),
+                REQUEST.replace("\"number\": 1,", "\"number\": 0,"),
+                REQUEST.replace("\"number\": 1,", "\"number\": \"one\","),
                 REQUEST.replace("\"type\": \"question\"", "\"type\": \"riddle\""),
                 REQUEST.replace("\"type\": \"stageUnlocked\", \"stage\": \"s1\"", "\"type\": \"stageUnlocked\""),
                 REQUEST.replace("\"delaySeconds\": 5", "\"delaySeconds\": \"soon\""),
@@ -301,13 +309,13 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 REQUEST.replace(", \"name\": \"Torn letter\"", ""),
                 REQUEST.replace("\"id\": \"$EVIDENCE_1\", ", ""),
                 REQUEST.replace("\"id\": \"$EVIDENCE_1\"", "\"id\": \"not-a-uuid\""),
-                REQUEST.replace("\"name\": \"Torn letter\"", "\"name\": 5"),
             )
 
         @JvmStatic
         fun scenarios(): List<Scenario> {
             val purchase = PurchaseId.createOrElse(PURCHASE_ID) { error("test") }
             val stage = StageIdMother.of("s1")
+            val number = StageNumberMother.of(1)
             val hint = HintIdMother.named("h1")
             val character = CharacterIdMother.of("c1")
             val event = PhoneEventIdMother.of("e1")
@@ -348,6 +356,13 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                     "The last stage must be the culprit selection",
                 ),
                 Scenario(DuplicateStageId(stage), unprocessable, "DUPLICATE_STAGE_ID", "Duplicate stage id"),
+                Scenario(DuplicateStageNumber(number), unprocessable, "DUPLICATE_STAGE_NUMBER", "Duplicate stage number"),
+                Scenario(
+                    StageNumbersNotConsecutive(),
+                    unprocessable,
+                    "STAGE_NUMBERS_NOT_CONSECUTIVE",
+                    "Stage numbers must start at 1 and be consecutive",
+                ),
                 Scenario(DuplicateCharacterId(character), unprocessable, "DUPLICATE_CHARACTER_ID", "Duplicate character id"),
                 Scenario(DuplicateHintId(stage, hint), unprocessable, "DUPLICATE_HINT_ID", "Duplicate hint id"),
                 Scenario(DuplicateEvidenceId(evidence, stage), unprocessable, "DUPLICATE_EVIDENCE_ID", "Duplicate evidence id"),

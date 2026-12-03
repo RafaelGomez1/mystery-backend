@@ -1,0 +1,52 @@
+package mystery.game.backend.investigation.investigation
+
+import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.events.registerLead
+import mystery.game.backend.investigation.events.startInvestigation
+import mystery.game.backend.shared.AbstractE2ETest
+import mystery.game.backend.shared.loader.FileLoaderForTest
+import org.junit.jupiter.api.Test
+import org.skyscreamer.jsonassert.JSONAssert
+import org.skyscreamer.jsonassert.JSONCompareMode
+import java.util.UUID
+import kotlin.test.assertEquals
+
+class SearchEvidencesE2ETest : AbstractE2ETest() {
+    @Test
+    fun `the lead reads the evidences of the current stage and gets those of the next stage once it is unlocked`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId, "cases/requests/create-case-with-evidences-on-two-stages.json")
+        val investigationId = JsonPath.read<String>(investigation, "$.id")
+        val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
+        assertEquals("s1", firstStage)
+        val leadCookie = registerLead(owner, investigationId)
+
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("investigation/responses/evidences-first-stage.json"),
+            readEvidences(investigationId, leadCookie),
+            JSONCompareMode.STRICT,
+        )
+
+        owner.post().uri("/v1/api/investigations/$investigationId/stages/$firstStage/reveal").exchange().expectStatus().isNoContent
+        owner.post().uri("/v1/api/investigations/$investigationId/stages/$firstStage/unlock").exchange().expectStatus().isNoContent
+
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("investigation/responses/evidences-both-stages.json"),
+            readEvidences(investigationId, leadCookie),
+            JSONCompareMode.STRICT,
+        )
+    }
+
+    private fun readEvidences(
+        investigationId: String,
+        cookieValue: String,
+    ): String =
+        client.get().uri("/v1/api/investigations/$investigationId/evidences")
+            .cookie("part-$investigationId", cookieValue)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
+}

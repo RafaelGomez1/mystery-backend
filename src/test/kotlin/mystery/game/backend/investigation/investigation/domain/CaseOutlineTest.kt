@@ -7,6 +7,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.StageNo
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,9 +22,12 @@ class CaseOutlineTest {
     }
 
     @Test
-    fun `the first stage is the first of the list`() {
-        val first = StageOutlineMother.random()
-        val outline = CaseOutlineMother.random(listOf(first, StageOutlineMother.random()))
+    fun `the first stage is the one with the lowest number whatever the list order`() {
+        val first = StageOutlineMother.random(number = StageNumberMother.of(1))
+        val outline =
+            CaseOutlineMother.random(
+                listOf(StageOutlineMother.random(number = StageNumberMother.of(3)), first, StageOutlineMother.random(number = StageNumberMother.of(2))),
+            )
 
         assertEquals(first.id, outline.firstStage())
     }
@@ -31,8 +35,8 @@ class CaseOutlineTest {
     @Test
     fun `a stage is found by id with its hints and an unknown stage is not`() {
         val hints = listOf(HintIdMother.random(), HintIdMother.random())
-        val stage = StageOutlineMother.random(hints = hints)
-        val outline = CaseOutlineMother.random(listOf(StageOutlineMother.random(), stage))
+        val stage = StageOutlineMother.random(number = StageNumberMother.of(2), hints = hints)
+        val outline = CaseOutlineMother.random(listOf(StageOutlineMother.random(number = StageNumberMother.of(1)), stage))
 
         assertEquals(stage, outline.stage(stage.id))
         assertEquals(hints, outline.stage(stage.id)?.hints)
@@ -40,7 +44,7 @@ class CaseOutlineTest {
     }
 
     @Test
-    fun `the stage after a middle stage is the next one of the list`() {
+    fun `the stage after a middle stage is the next numbered one`() {
         val first = StageIdMother.of("stage-1")
         val second = StageIdMother.of("stage-2")
         val third = StageIdMother.of("stage-3")
@@ -48,6 +52,26 @@ class CaseOutlineTest {
 
         assertEquals(second, outline.requireStageAfter(CaseIdMother.random(), first))
         assertEquals(third, outline.requireStageAfter(CaseIdMother.random(), second))
+    }
+
+    @Test
+    fun `the stage after a stage is the one numbered next even when the list order differs`() {
+        val first = StageOutlineMother.random(number = StageNumberMother.of(1))
+        val second = StageOutlineMother.random(number = StageNumberMother.of(2))
+        val third = StageOutlineMother.random(number = StageNumberMother.of(3))
+        val outline = CaseOutlineMother.random(listOf(third, first, second))
+
+        assertEquals(second.id, outline.requireStageAfter(CaseIdMother.random(), first.id))
+        assertEquals(third.id, outline.requireStageAfter(CaseIdMother.random(), second.id))
+    }
+
+    @Test
+    fun `the stage with the highest number has no next stage even when it is not last in the list`() {
+        val first = StageOutlineMother.random(number = StageNumberMother.of(1))
+        val last = StageOutlineMother.random(number = StageNumberMother.of(2))
+        val outline = CaseOutlineMother.random(listOf(last, first))
+
+        assertFailsWith<NoNextStage> { outline.requireStageAfter(CaseIdMother.random(), last.id) }
     }
 
     @Test

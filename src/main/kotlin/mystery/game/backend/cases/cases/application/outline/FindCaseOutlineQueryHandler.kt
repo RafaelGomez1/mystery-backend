@@ -8,6 +8,7 @@ import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
 
 class FindCaseOutlineQueryHandler(
@@ -21,6 +22,10 @@ class FindCaseOutlineQueryHandler(
         val toFind =
             when (query) {
                 is FindCaseOutlineQuery.Stages -> OutlineToFind.Stages
+                is FindCaseOutlineQuery.EvidencesUpToStage ->
+                    OutlineToFind.EvidencesUpTo(
+                        StageNumber.createOrElse(query.stageNumber) { InvalidCaseContent("stageNumber") },
+                    )
                 is FindCaseOutlineQuery.TriggeredPhoneEvents -> OutlineToFind.TriggeredPhoneEvents(trigger(query.trigger))
             }
         @Suppress("UNCHECKED_CAST")

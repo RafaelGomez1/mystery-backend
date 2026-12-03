@@ -7,14 +7,17 @@ import mystery.game.backend.investigation.investigation.application.finish.Finis
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommandHandler
+import mystery.game.backend.investigation.investigation.application.searchevidences.SearchEvidencesQueryHandler
 import mystery.game.backend.investigation.investigation.application.unlocknextstage.UnlockNextStageCommandHandler
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
+import mystery.game.backend.investigation.investigation.domain.EvidenceUrls
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.phone.application.open.OpenPhoneCommandHandler
 import mystery.game.backend.investigation.investigation.domain.InviteCodeSigner
 import mystery.game.backend.investigation.investigation.infrastructure.caserules.CasesCaseRules
 import mystery.game.backend.investigation.investigation.infrastructure.generator.HmacInviteCodeSigner
+import mystery.game.backend.investigation.investigation.infrastructure.generator.PlaceholderEvidenceUrls
 import mystery.game.backend.investigation.investigation.infrastructure.generator.SecureRandomCodeGenerator
 import mystery.game.backend.investigation.investigation.infrastructure.database.JpaInvestigationRepository
 import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
@@ -33,6 +36,9 @@ class InvestigationDependencies {
 
     @Bean
     fun codeGenerator(): CodeGenerator = SecureRandomCodeGenerator()
+
+    @Bean
+    fun evidenceUrls(): EvidenceUrls = PlaceholderEvidenceUrls()
 
     @Bean
     fun caseRules(findOutline: FindCaseOutlineQueryHandler): CaseRules = CasesCaseRules(findOutline)
@@ -98,4 +104,11 @@ class InvestigationDependencies {
         transactions: TransactionRunner,
     ): UnlockNextStageCommandHandler =
         UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+
+    @Bean
+    fun searchEvidencesQueryHandler(
+        repository: InvestigationRepository,
+        caseRules: CaseRules,
+        evidenceUrls: EvidenceUrls,
+    ): SearchEvidencesQueryHandler = SearchEvidencesQueryHandler(repository, caseRules, evidenceUrls)
 }

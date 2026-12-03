@@ -27,6 +27,7 @@ import mystery.game.backend.cases.cases.domain.WalkthroughText
 import mystery.game.backend.cases.cases.domain.Character
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.shared.id.StageNumber
 
 class CaseParser {
     fun stages(raw: List<StageDefinition>): List<Stage> = raw.mapIndexed { index, stage -> stage(stage, "stages[$index]") }
@@ -58,6 +59,7 @@ class CaseParser {
     ): Stage =
         Stage(
             id = stageId(raw.id, "$path.id"),
+            number = StageNumber.createOrElse(raw.number) { InvalidCaseContent("$path.number") },
             title = StageTitle.createOrElse(raw.title) { InvalidCaseContent("$path.title") },
             challenge = challenge(raw.challenge, "$path.challenge"),
             hints =
