@@ -10,6 +10,7 @@ import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCrite
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ById
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
@@ -23,8 +24,10 @@ class DueDelayedEventsPromoter(
     idGenerator: IdGenerator,
     private val clock: Clock,
     private val transactions: TransactionRunner,
+    phone: ReceivePhoneEntryCommandHandler,
 ) {
-    private val eventRecorder = InvestigationEventRecorder(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val eventRecorder =
+        InvestigationEventRecorder(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions, phone)
 
     suspend operator fun invoke(
         investigationId: InvestigationId,

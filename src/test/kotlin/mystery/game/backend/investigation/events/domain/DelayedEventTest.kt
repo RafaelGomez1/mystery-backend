@@ -3,10 +3,12 @@ package mystery.game.backend.investigation.events.domain
 import mystery.game.backend.investigation.events.mother.CharacterIdMother
 import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
 import mystery.game.backend.investigation.events.mother.DelayedEventMother
+import mystery.game.backend.investigation.events.mother.EventContentMother
 import mystery.game.backend.investigation.events.mother.EventDelayMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.MediaKeyMother
 import mystery.game.backend.investigation.events.mother.MessageTextMother
+import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -76,7 +78,7 @@ class DelayedEventTest {
     @Test
     fun `scheduling sets the visibility date to the date plus the delay in UTC truncated to milliseconds`() {
         val at = OffsetDateTime.parse("2030-03-01T12:00:00.123456+02:00")
-        val payload = InvestigationEventPayloadMother.hintRevealed()
+        val payload = EventContentMother.notice(InvestigationEventPayloadMother.hintRevealed())
         val id = DelayedEventIdMother.random()
         val investigationId = InvestigationIdMother.random()
         val owner = UserIdMother.random()
@@ -86,6 +88,31 @@ class DelayedEventTest {
         assertEquals(OffsetDateTime.of(2030, 3, 1, 10, 1, 30, 123_000_000, ZoneOffset.UTC), event.visibleAt)
         assertEquals(ZoneOffset.UTC, event.visibleAt.offset)
         assertEquals(DelayedEvent.restore(id, investigationId, owner, payload, event.visibleAt), event)
+    }
+
+    @Test
+    fun `scheduling keeps a phone message or call content untouched until it is promoted`() {
+        listOf(EventContentMother.phoneMessage(), EventContentMother.phoneCall()).forEach { content ->
+            val event =
+                DelayedEvent.schedule(
+                    DelayedEventIdMother.random(),
+                    InvestigationIdMother.random(),
+                    UserIdMother.random(),
+                    content,
+                    EventDelayMother.of(30),
+                    OffsetDateTime.parse("2030-03-01T12:00:00Z"),
+                )
+
+            assertEquals(content, event.payload)
+        }
+    }
+
+    @Test
+    fun `a phone entry number accepts one and above and rejects zero and negatives`() {
+        assertEquals(1, PhoneEntryNumberMother.of(1).value)
+        listOf(0, -1).forEach { raw ->
+            assertFailsWith<IllegalArgumentException>("raw=[$raw]") { PhoneEntryNumber.createOrElse(raw) { invalid } }
+        }
     }
 
     @Test

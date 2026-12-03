@@ -54,6 +54,9 @@ tags:
   - name: StreamInvestigationEvents
     x-displayName: Stream events
     description: Subscribe to the events of an investigation (Server-Sent Events).
+  - name: SearchPhoneEntries
+    x-displayName: List phone entries
+    description: List the messages and calls the in-game phone of an investigation has received.
 x-tagGroups:
   - name: Users
     tags:
@@ -81,6 +84,9 @@ x-tagGroups:
     tags:
       - RecordInvestigationEvent
       - StreamInvestigationEvents
+  - name: Phone
+    tags:
+      - SearchPhoneEntries
 paths:
   /v1/api/users:
     post:
@@ -417,7 +423,7 @@ paths:
         of `StreamedInvestigationEvent`. A `: heartbeat` comment is sent every 20 seconds. Phone events
         (`phone.messageReceived`, `phone.callReceived`) appear on the stream once their delay has elapsed: the server
         promotes the due ones into the event log, with the next sequence number, while the stream is open and when it
-        opens.
+        opens. They carry only `phoneEventId` and `entryNumber`; the content is read from the phone entries operation.
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
         gets no body. A seat exists only for a real investigation, so an unknown investigation is answered `401`. A
         client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
@@ -473,6 +479,73 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/InvestigationEventErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/phone/entries:
+    get:
+      tags:
+        - SearchPhoneEntries
+      operationId: searchPhoneEntries
+      summary: List the messages and calls the in-game phone has received.
+      description: >
+        Returns the entries of the investigation's phone in the order they arrived, starting after the entry number
+        `after` (default 0, which means from the first) and holding at most `limit` entries (default 100, at most 100).
+        An investigation whose phone has received nothing yet answers an empty list. The next page starts after the
+        `number` of the last entry returned. Entries are the full record of what the phone received: the phone events
+        on the event stream only announce that a new entry exists, with its `phoneEventId` and `entryNumber`, so a
+        client reads the entry here. Media (`recording`, image and voice-note `key`) are object keys in the media
+        storage, never URLs. The caller is identified only by the per-investigation seat cookie
+        `part-{investigationId}`, exactly as on the event stream; the `Authorization` header is ignored and any role
+        of the seat may read the phone. A seat exists only for an active investigation, so a finished or unknown
+        investigation is answered `401`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+        - name: after
+          in: query
+          required: false
+          description: Number of the last entry already received. Defaults to 0, which starts from the first entry.
+          schema:
+            type: integer
+            format: int32
+        - name: limit
+          in: query
+          required: false
+          description: Most entries to return, from 1 to 100. Defaults to 100.
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: The entries after `after`, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneEntriesResponse'
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when `after` or `limit` is not a number;
+            `INVALID_INVESTIGATION_ID`, `INVALID_PHONE_ENTRY_NUMBER` or `INVALID_PAGE_SIZE` (`PhoneErrorResponse`) when a
+            value is rejected by the domain.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/PhoneErrorResponse'
+        '401':
+          description: >
+            The seat cookie for this investigation is missing, unknown, belongs to another investigation or the
+            investigation is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
           content:
@@ -1791,9 +1864,10 @@ components:
       type: object
       description: >
         Facts of the event. `stage` is set on stage and hint events and `hint` only on hint events; both are `null`
-        on events that carry no data, such as `investigation.ended`. `phone.messageReceived` events set
-        `phoneEventId`, `sender` and `content`; `phone.callReceived` events set `phoneEventId`, `caller` and
-        `recording`. A field that does not apply to the event type is absent or `null`.
+        on events that carry no data, such as `investigation.ended`. `phone.messageReceived` and
+        `phone.callReceived` events only announce a new phone entry: they set `phoneEventId` and `entryNumber`, and the
+        content of the entry is read from `GET /v1/api/investigations/{investigationId}/phone/entries`. A field that
+        does not apply to the event type is absent or `null`.
       properties:
         stage:
           type: string
@@ -1803,10 +1877,100 @@ components:
         phoneEventId:
           type: string
           description: Identifier of the phone event in the case, stable across investigations.
+        entryNumber:
+          type: integer
+          format: int32
+          description: Number of the phone entry the event announces, as returned by the phone entries operation.
+    PhoneErrorCode:
+      type: string
+      description: Stable codes for phone failures, one per business failure of the model.
+      enum:
+        - INVALID_INVESTIGATION_ID
+        - INVALID_PHONE_ENTRY_NUMBER
+        - INVALID_PAGE_SIZE
+    PhoneErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - code
+        - error
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/PhoneErrorCode'
+        error:
+          type: string
+          description: Short, stable, client-safe message.
+    PhoneEntriesResponse:
+      type: object
+      required:
+        - entries
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PhoneEntryResponse'
+    PhoneEntryResponse:
+      type: object
+      description: One message or call the phone received, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/PhoneMessageEntryResponse'
+        - $ref: '#/components/schemas/PhoneCallEntryResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          message: '#/components/schemas/PhoneMessageEntryResponse'
+          call: '#/components/schemas/PhoneCallEntryResponse'
+    PhoneMessageEntryResponse:
+      type: object
+      required:
+        - type
+        - number
+        - phoneEventId
+        - receivedAt
+        - sender
+        - content
+      properties:
+        type:
+          type: string
+        number:
+          type: integer
+          format: int32
+          description: Position of the entry in the phone, starting at 1 and without gaps.
+        phoneEventId:
+          type: string
+          description: Identifier of the phone event in the case, stable across investigations.
+        receivedAt:
+          type: string
+          format: date-time
         sender:
           $ref: '#/components/schemas/PhoneSenderPayload'
         content:
           $ref: '#/components/schemas/PhoneMessageContentPayload'
+    PhoneCallEntryResponse:
+      type: object
+      required:
+        - type
+        - number
+        - phoneEventId
+        - receivedAt
+        - caller
+        - recording
+      properties:
+        type:
+          type: string
+        number:
+          type: integer
+          format: int32
+          description: Position of the entry in the phone, starting at 1 and without gaps.
+        phoneEventId:
+          type: string
+          description: Identifier of the phone event in the case, stable across investigations.
+        receivedAt:
+          type: string
+          format: date-time
         caller:
           $ref: '#/components/schemas/PhoneSenderPayload'
         recording:

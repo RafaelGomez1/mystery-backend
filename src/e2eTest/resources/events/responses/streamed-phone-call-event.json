@@ -5,7 +5,6 @@
   "audience": "EVERYONE",
   "payload": {
     "phoneEventId": "{{phoneEventId}}",
-    "caller": {"type": "unknown", "label": "Unknown number"},
-    "recording": "calls/threat.mp3"
+    "entryNumber": {{entryNumber}}
   }
 }

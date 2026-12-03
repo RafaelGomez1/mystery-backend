@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.events.domain
 
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
+import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,6 +61,15 @@ class InvestigationEventPayloadTest {
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.hintRevealed()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.phoneMessageReceived()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.phoneCallReceived()).isTerminal())
+    }
+
+    @Test
+    fun `phone payloads are built from a phone event id and an entry number`() {
+        val id = PhoneEventIdMother.of("phone-1")
+        val number = PhoneEntryNumberMother.of(4)
+
+        assertEquals(PhoneMessageReceived(id, number), InvestigationEventPayloadMother.phoneMessageReceived(id, number))
+        assertEquals(PhoneCallReceived(id, number), InvestigationEventPayloadMother.phoneCallReceived(id, number))
     }
 
     @Test

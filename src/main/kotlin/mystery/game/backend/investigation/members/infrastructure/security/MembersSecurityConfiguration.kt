@@ -33,20 +33,24 @@ class MembersSecurityConfiguration {
         jsonMapper: JsonMapper,
     ): SecurityWebFilterChain {
         val unauthorized = UnauthorizedEntryPoint(clock, jsonMapper)
-        val eventsPath = PathPatternParserServerWebExchangeMatcher(EVENTS_PATH)
-        val streamRequests =
+        val seatPaths = SEAT_PATHS.map { PathPatternParserServerWebExchangeMatcher(it) }
+        val seatRequests =
             OrServerWebExchangeMatcher(
-                PathPatternParserServerWebExchangeMatcher(EVENTS_PATH, HttpMethod.GET),
-                PathPatternParserServerWebExchangeMatcher(EVENTS_PATH, HttpMethod.HEAD),
+                SEAT_PATHS.flatMap {
+                    listOf(
+                        PathPatternParserServerWebExchangeMatcher(it, HttpMethod.GET),
+                        PathPatternParserServerWebExchangeMatcher(it, HttpMethod.HEAD),
+                    )
+                },
             )
         val authentication =
             AuthenticationWebFilter(ParticipantAuthenticationManager(handler)).apply {
-                setServerAuthenticationConverter(ParticipantCookieAuthenticationConverter(eventsPath))
+                setServerAuthenticationConverter(ParticipantCookieAuthenticationConverter(seatPaths))
                 setAuthenticationFailureHandler(ParticipantAuthenticationFailureHandler(unauthorized, clock, jsonMapper))
                 setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance())
             }
         return http
-            .securityMatcher(streamRequests)
+            .securityMatcher(seatRequests)
             .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
             .csrf { it.disable() }
             .httpBasic { it.disable() }
@@ -59,6 +63,10 @@ class MembersSecurityConfiguration {
     }
 
     private companion object {
-        const val EVENTS_PATH = "$API_PREFIX/investigations/{investigationId}/events"
+        val SEAT_PATHS =
+            listOf(
+                "$API_PREFIX/investigations/{investigationId}/events",
+                "$API_PREFIX/investigations/{investigationId}/phone/entries",
+            )
     }
 }

@@ -1,5 +1,9 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.mother.PhoneMother
+import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
@@ -51,6 +55,7 @@ import kotlin.test.assertTrue
     MongoInvestigationEventRepository::class,
     MongoSequenceNumberAllocator::class,
     MongoDelayedEventRepository::class,
+    MongoPhoneRepository::class,
 )
 class FinishInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -59,9 +64,10 @@ class FinishInvestigationAtomicityTest(
     @Autowired private val delayedEvents: DelayedEventRepository,
     @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
+    @Autowired private val phones: PhoneRepository,
     @Autowired transactions: TransactionRunner,
 ) {
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val handler = FinishInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
 
     @Test
@@ -92,6 +98,7 @@ class FinishInvestigationAtomicityTest(
         val startedAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1).truncatedTo(ChronoUnit.MILLIS)
         val investigation = InvestigationMother.ongoing(startedAt = startedAt, since = startedAt)
         investigations.save(investigation)
+        phones.save(PhoneMother.open(investigation.id))
         return investigation
     }
 

@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.investigation.application.finish
 
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.SequenceNumber
@@ -35,7 +37,18 @@ class FinishInvestigationTest {
     private val allocator = FakeSequenceNumberAllocator()
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, repository, allocator, ids, clock, transactions)
+    private val phones = FakePhoneRepository()
+    private val recordEvents =
+        RecordInvestigationEventsCommandHandler(
+            events,
+            delayedEvents,
+            repository,
+            allocator,
+            ids,
+            clock,
+            transactions,
+            ReceivePhoneEntryCommandHandler(phones, clock),
+        )
     private val handler = FinishInvestigationCommandHandler(repository, recordEvents, clock, transactions)
 
     private val owner = UserIdMother.random()
@@ -49,6 +62,7 @@ class FinishInvestigationTest {
         ids.resetFake()
         allocator.resetFake()
         clock.resetFake()
+        phones.resetFake()
         transactions.resetFake()
     }
 

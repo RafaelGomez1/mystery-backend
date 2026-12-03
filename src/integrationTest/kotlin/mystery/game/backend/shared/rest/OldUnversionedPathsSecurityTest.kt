@@ -21,6 +21,9 @@ import mystery.game.backend.investigation.members.infrastructure.rest.registerde
 import mystery.game.backend.investigation.members.infrastructure.rest.registerdisplay.RegisterDisplayController
 import mystery.game.backend.investigation.members.infrastructure.rest.remove.RemoveMemberController
 import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
+import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQueryHandler
+import mystery.game.backend.investigation.phone.infrastructure.rest.PhoneExceptionHandler
+import mystery.game.backend.investigation.phone.infrastructure.rest.search.SearchPhoneEntriesController
 import org.junit.jupiter.api.Test
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
@@ -36,13 +39,19 @@ import kotlin.test.assertNotEquals
         IssueInviteCodeController::class,
         RecordInvestigationEventController::class,
         StreamInvestigationEventsController::class,
+        SearchPhoneEntriesController::class,
         RegisterDisplayController::class,
         RegisterDetectiveController::class,
         SearchMembersController::class,
         RemoveMemberController::class,
     ],
 )
-@Import(InvestigationExceptionHandler::class, InvestigationEventExceptionHandler::class, MemberExceptionHandler::class)
+@Import(
+    InvestigationExceptionHandler::class,
+    InvestigationEventExceptionHandler::class,
+    MemberExceptionHandler::class,
+    PhoneExceptionHandler::class,
+)
 class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var createHandler: CreateInvestigationCommandHandler
@@ -73,6 +82,9 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var removeMemberHandler: RemoveMemberCommandHandler
+
+    @MockitoBean
+    private lateinit var searchPhoneHandler: SearchPhoneEntriesQueryHandler
 
     @Test
     fun `every old unversioned path is unauthorized without a token`() {
@@ -130,6 +142,7 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
                 HttpMethod.POST to INVESTIGATIONS,
                 HttpMethod.POST to "$ID/events",
                 HttpMethod.GET to "$ID/events",
+                HttpMethod.GET to "$ID/phone/entries",
                 HttpMethod.POST to "$ID/invite-code",
                 HttpMethod.GET to "$ID/members",
                 HttpMethod.DELETE to "$ID/members/$MEMBER_ID",

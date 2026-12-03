@@ -1,5 +1,10 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import mystery.game.backend.investigation.events.domain.EventContent
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.mother.PhoneMother
+import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
@@ -62,6 +67,7 @@ import kotlin.test.assertTrue
     MongoInvestigationEventRepository::class,
     MongoSequenceNumberAllocator::class,
     MongoDelayedEventRepository::class,
+    MongoPhoneRepository::class,
 )
 class RevealSolutionAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -70,10 +76,11 @@ class RevealSolutionAtomicityTest(
     @Autowired private val delayedEvents: DelayedEventRepository,
     @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
+    @Autowired private val phones: PhoneRepository,
     @Autowired private val transactions: TransactionRunner,
 ) {
     private val caseRules = FakeCaseRules()
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val handler = RevealSolutionCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
     private val stage: StageId = StageIdMother.random()
 
@@ -125,7 +132,7 @@ class RevealSolutionAtomicityTest(
         assertEquals(StageSolutionRevealed(stage), recorded.first().payload)
         assertTrue(recorded.last().payload is PhoneMessageReceived)
         val pending = pendingDelayedEvents(investigation.id)
-        assertTrue(pending.single().payload is PhoneCallReceived)
+        assertTrue(pending.single().payload is EventContent.PhoneCall)
         assertEquals(investigation.userId, pending.single().ownerId)
     }
 
@@ -165,6 +172,7 @@ class RevealSolutionAtomicityTest(
                 progress = ProgressMother.random(currentStage = stage, revealedSolutions = emptySet()),
             )
         investigations.save(investigation)
+        phones.save(PhoneMother.open(investigation.id))
         caseRules.ownedBy(investigation.userId, investigation.caseId, CaseOutlineMother.ofStageIds(listOf(stage)))
         return investigation
     }
@@ -211,6 +219,7 @@ class RevealSolutionAtomicityTest(
             idGenerator,
             clock,
             transactions,
+            ReceivePhoneEntryCommandHandler(phones, clock),
         )
 
     private suspend fun storedEvents(investigationId: InvestigationId): List<InvestigationEvent> =

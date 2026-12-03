@@ -100,6 +100,7 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
                 "investigationId" to investigationId,
                 "sequence" to "2",
                 "phoneEventId" to "e2",
+                "entryNumber" to "1",
             ),
             events[1].data(),
             JSONCompareMode.LENIENT,

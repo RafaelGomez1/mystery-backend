@@ -11,7 +11,7 @@ data class DelayedEvent private constructor(
     val id: DelayedEventId,
     val investigationId: InvestigationId,
     val ownerId: UserId,
-    val payload: InvestigationEventPayload,
+    val payload: EventContent,
     val visibleAt: OffsetDateTime,
 ) {
     companion object {
@@ -19,7 +19,7 @@ data class DelayedEvent private constructor(
             id: DelayedEventId,
             investigationId: InvestigationId,
             ownerId: UserId,
-            payload: InvestigationEventPayload,
+            payload: EventContent,
             delay: EventDelay,
             at: OffsetDateTime,
         ): DelayedEvent = DelayedEvent(id, investigationId, ownerId, payload, at.utc().plus(delay.value))
@@ -28,7 +28,7 @@ data class DelayedEvent private constructor(
             id: DelayedEventId,
             investigationId: InvestigationId,
             ownerId: UserId,
-            payload: InvestigationEventPayload,
+            payload: EventContent,
             visibleAt: OffsetDateTime,
         ): DelayedEvent = DelayedEvent(id, investigationId, ownerId, payload, visibleAt.utc())
 

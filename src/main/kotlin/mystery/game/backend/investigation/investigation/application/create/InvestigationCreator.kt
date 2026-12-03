@@ -13,9 +13,12 @@ import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
+import mystery.game.backend.investigation.phone.application.open.OpenPhoneCommand
+import mystery.game.backend.investigation.phone.application.open.OpenPhoneCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.transaction.TransactionRunner
 
 class InvestigationCreator(
     private val repository: InvestigationRepository,
@@ -23,6 +26,8 @@ class InvestigationCreator(
     private val idGenerator: IdGenerator,
     private val caseRules: CaseRules,
     private val clock: Clock,
+    private val transactions: TransactionRunner,
+    private val openPhone: OpenPhoneCommandHandler,
 ) {
     suspend operator fun invoke(
         caseId: CaseId,
@@ -42,7 +47,10 @@ class InvestigationCreator(
                 firstStage = outline.firstStage(),
                 at = clock.now(),
             )
-        repository.save(investigation)
+        transactions.inTransaction {
+            repository.save(investigation)
+            openPhone.handle(OpenPhoneCommand(investigation.id.value.toString()))
+        }
         return CreateInvestigationResult.Created(investigation)
     }
 

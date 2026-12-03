@@ -1,5 +1,10 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import mystery.game.backend.investigation.events.domain.EventContent
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.mother.PhoneMother
+import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -64,6 +69,7 @@ import kotlin.test.assertTrue
     MongoInvestigationEventRepository::class,
     MongoSequenceNumberAllocator::class,
     MongoDelayedEventRepository::class,
+    MongoPhoneRepository::class,
 )
 class UnlockNextStageConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -72,10 +78,11 @@ class UnlockNextStageConcurrencyTest(
     @Autowired private val delayedEvents: DelayedEventRepository,
     @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
+    @Autowired private val phones: PhoneRepository,
     @Autowired transactions: TransactionRunner,
 ) {
     private val caseRules = FakeCaseRules()
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val revealSolution = RevealSolutionCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
     private val unlockNextStage = UnlockNextStageCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
     private val stages: List<StageId> = List(3) { StageIdMother.random() }
@@ -131,7 +138,7 @@ class UnlockNextStageConcurrencyTest(
         }
 
         assertEquals(listOf(1L, 2L), storedEvents(investigation.id).map { it.sequence.value })
-        assertTrue(pendingDelayedEvents(investigation.id).single().payload is PhoneCallReceived)
+        assertTrue(pendingDelayedEvents(investigation.id).single().payload is EventContent.PhoneCall)
     }
 
     private suspend fun ongoingInvestigation(): Investigation {
@@ -143,6 +150,7 @@ class UnlockNextStageConcurrencyTest(
                 progress = ProgressMother.random(currentStage = stages[0], revealedSolutions = emptySet()),
             )
         investigations.save(investigation)
+        phones.save(PhoneMother.open(investigation.id))
         caseRules.ownedBy(investigation.userId, investigation.caseId, CaseOutlineMother.ofStageIds(stages))
         return investigation
     }

@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "type": "call",
+      "number": 2,
+      "phoneEventId": "{{phoneEventId}}",
+      "caller": {"type": "unknown", "label": "Unknown number"},
+      "recording": "calls/threat.mp3"
+    }
+  ]
+}

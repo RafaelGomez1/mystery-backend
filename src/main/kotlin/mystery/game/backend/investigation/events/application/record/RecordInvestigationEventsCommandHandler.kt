@@ -3,17 +3,15 @@ package mystery.game.backend.investigation.events.application.record
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.CharacterName
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
+import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.EventDelay
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
-import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.MediaKey
 import mystery.game.backend.investigation.events.domain.MessageText
-import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageContent
-import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.PhoneSender
 import mystery.game.backend.investigation.events.domain.SenderLabel
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
@@ -24,6 +22,7 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidInvesti
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.IdGenerator
@@ -40,9 +39,10 @@ class RecordInvestigationEventsCommandHandler(
     idGenerator: IdGenerator,
     clock: Clock,
     transactions: TransactionRunner,
+    phone: ReceivePhoneEntryCommandHandler,
 ) {
     private val recorder =
-        InvestigationEventRecorder(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+        InvestigationEventRecorder(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions, phone)
 
     suspend fun handle(
         commands: List<RecordInvestigationEventCommand>,
@@ -55,18 +55,19 @@ class RecordInvestigationEventsCommandHandler(
     private fun RecordInvestigationEventCommand.toEventToRecord(): EventToRecord =
         EventToRecord(
             investigationId = InvestigationId.createOrElse(investigationId) { InvalidInvestigationId(investigationId) },
-            payload = toPayload(),
+            payload = toContent(),
             delay = EventDelay.createOrElse(delaySeconds) { corrupt("delaySeconds") },
         )
 
-    private fun RecordInvestigationEventCommand.toPayload(): InvestigationEventPayload =
+    private fun RecordInvestigationEventCommand.toContent(): EventContent =
         when (this) {
-            is RecordInvestigationEnded -> InvestigationEnded
-            is RecordStageUnlocked -> StageUnlocked(stageId(stage))
-            is RecordStageSolutionRevealed -> StageSolutionRevealed(stageId(stage))
-            is RecordHintRevealed -> HintRevealed(stageId(stage), hintId(hint))
-            is RecordPhoneMessageReceived -> PhoneMessageReceived(phoneEventId(phoneEventId), sender.toDomain(), content.toDomain())
-            is RecordPhoneCallReceived -> PhoneCallReceived(phoneEventId(phoneEventId), caller.toDomain(), mediaKey(recording))
+            is RecordInvestigationEnded -> EventContent.Notice(InvestigationEnded)
+            is RecordStageUnlocked -> EventContent.Notice(StageUnlocked(stageId(stage)))
+            is RecordStageSolutionRevealed -> EventContent.Notice(StageSolutionRevealed(stageId(stage)))
+            is RecordHintRevealed -> EventContent.Notice(HintRevealed(stageId(stage), hintId(hint)))
+            is RecordPhoneMessageReceived ->
+                EventContent.PhoneMessage(phoneEventId(phoneEventId), sender.toDomain(), content.toDomain())
+            is RecordPhoneCallReceived -> EventContent.PhoneCall(phoneEventId(phoneEventId), caller.toDomain(), mediaKey(recording))
         }
 
     private fun stageId(raw: String): StageId = StageId.createOrElse(raw) { InvalidStageId(raw) }

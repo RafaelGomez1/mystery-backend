@@ -7,6 +7,7 @@ import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
@@ -20,8 +21,10 @@ class PromoteDueDelayedEventsCommandHandler(
     idGenerator: IdGenerator,
     clock: Clock,
     transactions: TransactionRunner,
+    phone: ReceivePhoneEntryCommandHandler,
 ) {
-    private val promoter = DueDelayedEventsPromoter(delayedEvents, repository, investigations, allocator, idGenerator, clock, transactions)
+    private val promoter =
+        DueDelayedEventsPromoter(delayedEvents, repository, investigations, allocator, idGenerator, clock, transactions, phone)
 
     suspend fun handle(command: PromoteDueDelayedEventsCommand) {
         val investigationId =

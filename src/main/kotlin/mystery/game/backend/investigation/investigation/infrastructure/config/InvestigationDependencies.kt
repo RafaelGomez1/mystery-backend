@@ -11,6 +11,7 @@ import mystery.game.backend.investigation.investigation.application.unlocknextst
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.phone.application.open.OpenPhoneCommandHandler
 import mystery.game.backend.investigation.investigation.domain.InviteCodeSigner
 import mystery.game.backend.investigation.investigation.infrastructure.caserules.CasesCaseRules
 import mystery.game.backend.investigation.investigation.infrastructure.generator.HmacInviteCodeSigner
@@ -43,7 +44,10 @@ class InvestigationDependencies {
         idGenerator: IdGenerator,
         caseRules: CaseRules,
         clock: Clock,
-    ): CreateInvestigationCommandHandler = CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock)
+        transactions: TransactionRunner,
+        openPhone: OpenPhoneCommandHandler,
+    ): CreateInvestigationCommandHandler =
+        CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock, transactions, openPhone)
 
     @Bean
     fun inviteCodeSigner(

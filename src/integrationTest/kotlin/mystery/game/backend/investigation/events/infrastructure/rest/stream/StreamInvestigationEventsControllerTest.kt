@@ -13,15 +13,9 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidInvesti
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
-import mystery.game.backend.investigation.events.mother.CharacterIdMother
-import mystery.game.backend.investigation.events.mother.CharacterNameMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
-import mystery.game.backend.investigation.events.mother.MediaKeyMother
-import mystery.game.backend.investigation.events.mother.MessageTextMother
+import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
-import mystery.game.backend.investigation.events.mother.PhoneMessageContentMother
-import mystery.game.backend.investigation.events.mother.PhoneSenderMother
-import mystery.game.backend.investigation.events.mother.SenderLabelMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
@@ -82,7 +76,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T09:00:00Z",
-                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "sender": null, "content": null, "caller": null, "recording": null},
+                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "entryNumber": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -110,7 +104,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T10:30:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "sender": null, "content": null, "caller": null, "recording": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "entryNumber": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -177,7 +171,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
                   "createdAt": "2026-11-29T09:30:00Z",
-                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "sender": null, "content": null, "caller": null, "recording": null},
+                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "entryNumber": null},
                   "replayed": true
                 }
                 """.trimIndent(),
@@ -308,15 +302,11 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a phone text message from a known character is streamed with its sender and content`() =
+    fun `a phone message event is streamed with only its phone event id and entry number`() =
         runTest {
             val event =
                 phoneEvent(
-                    InvestigationEventPayloadMother.phoneMessageReceived(
-                        id = PhoneEventIdMother.of("message-1"),
-                        sender = PhoneSenderMother.known(CharacterIdMother.of("ada"), CharacterNameMother.of("Ada")),
-                        content = PhoneMessageContentMother.text(MessageTextMother.of("Meet me at the pier")),
-                    ),
+                    InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of("message-1"), PhoneEntryNumberMother.of(4)),
                 )
 
             assertStreamedPhoneEvent(
@@ -329,15 +319,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.messageReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {
-                    "stage": null,
-                    "hint": null,
-                    "phoneEventId": "message-1",
-                    "sender": {"type": "known", "characterId": "ada", "name": "Ada"},
-                    "content": {"type": "text", "text": "Meet me at the pier"},
-                    "caller": null,
-                    "recording": null
-                  },
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1", "entryNumber": 4},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -345,89 +327,11 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a phone image message from an unknown sender is streamed with its label and key`() =
+    fun `a phone call event is streamed with only its phone event id and entry number`() =
         runTest {
             val event =
                 phoneEvent(
-                    InvestigationEventPayloadMother.phoneMessageReceived(
-                        id = PhoneEventIdMother.of("message-2"),
-                        sender = PhoneSenderMother.unknown(SenderLabelMother.of("Unknown number")),
-                        content = PhoneMessageContentMother.image(MediaKeyMother.of("cases/a/photo.png")),
-                    ),
-                )
-
-            assertStreamedPhoneEvent(
-                event,
-                "phone.messageReceived",
-                """
-                {
-                  "investigationId": "$INVESTIGATION_ID",
-                  "sequence": 1,
-                  "type": "phone.messageReceived",
-                  "audience": "EVERYONE",
-                  "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {
-                    "stage": null,
-                    "hint": null,
-                    "phoneEventId": "message-2",
-                    "sender": {"type": "unknown", "label": "Unknown number"},
-                    "content": {"type": "image", "key": "cases/a/photo.png"},
-                    "caller": null,
-                    "recording": null
-                  },
-                  "replayed": false
-                }
-                """.trimIndent(),
-            )
-        }
-
-    @Test
-    fun `a phone voice note message is streamed with its key`() =
-        runTest {
-            val event =
-                phoneEvent(
-                    InvestigationEventPayloadMother.phoneMessageReceived(
-                        id = PhoneEventIdMother.of("message-3"),
-                        sender = PhoneSenderMother.known(CharacterIdMother.of("bob"), CharacterNameMother.of("Bob")),
-                        content = PhoneMessageContentMother.voiceNote(MediaKeyMother.of("cases/a/note.mp3")),
-                    ),
-                )
-
-            assertStreamedPhoneEvent(
-                event,
-                "phone.messageReceived",
-                """
-                {
-                  "investigationId": "$INVESTIGATION_ID",
-                  "sequence": 1,
-                  "type": "phone.messageReceived",
-                  "audience": "EVERYONE",
-                  "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {
-                    "stage": null,
-                    "hint": null,
-                    "phoneEventId": "message-3",
-                    "sender": {"type": "known", "characterId": "bob", "name": "Bob"},
-                    "content": {"type": "voiceNote", "key": "cases/a/note.mp3"},
-                    "caller": null,
-                    "recording": null
-                  },
-                  "replayed": false
-                }
-                """.trimIndent(),
-            )
-        }
-
-    @Test
-    fun `a phone call from a known character is streamed with its caller and recording`() =
-        runTest {
-            val event =
-                phoneEvent(
-                    InvestigationEventPayloadMother.phoneCallReceived(
-                        id = PhoneEventIdMother.of("call-1"),
-                        caller = PhoneSenderMother.known(CharacterIdMother.of("ada"), CharacterNameMother.of("Ada")),
-                        recording = MediaKeyMother.of("cases/a/call.mp3"),
-                    ),
+                    InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of("call-1"), PhoneEntryNumberMother.of(5)),
                 )
 
             assertStreamedPhoneEvent(
@@ -440,52 +344,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.callReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {
-                    "stage": null,
-                    "hint": null,
-                    "phoneEventId": "call-1",
-                    "sender": null,
-                    "content": null,
-                    "caller": {"type": "known", "characterId": "ada", "name": "Ada"},
-                    "recording": "cases/a/call.mp3"
-                  },
-                  "replayed": false
-                }
-                """.trimIndent(),
-            )
-        }
-
-    @Test
-    fun `a phone call from an unknown caller is streamed with its label`() =
-        runTest {
-            val event =
-                phoneEvent(
-                    InvestigationEventPayloadMother.phoneCallReceived(
-                        id = PhoneEventIdMother.of("call-2"),
-                        caller = PhoneSenderMother.unknown(SenderLabelMother.of("Blocked")),
-                        recording = MediaKeyMother.of("cases/a/call2.mp3"),
-                    ),
-                )
-
-            assertStreamedPhoneEvent(
-                event,
-                "phone.callReceived",
-                """
-                {
-                  "investigationId": "$INVESTIGATION_ID",
-                  "sequence": 1,
-                  "type": "phone.callReceived",
-                  "audience": "EVERYONE",
-                  "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {
-                    "stage": null,
-                    "hint": null,
-                    "phoneEventId": "call-2",
-                    "sender": null,
-                    "content": null,
-                    "caller": {"type": "unknown", "label": "Blocked"},
-                    "recording": "cases/a/call2.mp3"
-                  },
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1", "entryNumber": 5},
                   "replayed": false
                 }
                 """.trimIndent(),

@@ -21,6 +21,10 @@ import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
+import mystery.game.backend.shared.fakes.FakeTransactionRunner
+import mystery.game.backend.investigation.phone.application.open.OpenPhoneCommandHandler
+import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
+import mystery.game.backend.investigation.phone.mother.PhoneMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -36,7 +40,18 @@ class CreateInvestigationTest {
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
     private val caseRules = FakeCaseRules()
-    private val handler = CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock)
+    private val phoneRepository = FakePhoneRepository()
+    private val transactions = FakeTransactionRunner()
+    private val handler =
+        CreateInvestigationCommandHandler(
+            repository,
+            codeGenerator,
+            idGenerator,
+            caseRules,
+            clock,
+            transactions,
+            OpenPhoneCommandHandler(phoneRepository),
+        )
 
     private val caseId = CaseIdMother.random()
     private val userId = UserIdMother.random()
@@ -52,6 +67,8 @@ class CreateInvestigationTest {
         idGenerator.resetFake()
         clock.resetFake()
         caseRules.resetFake()
+        phoneRepository.resetFake()
+        transactions.resetFake()
         caseRules.ownedBy(userId, caseId, outline)
     }
 
@@ -279,5 +296,54 @@ class CreateInvestigationTest {
 
             assertEquals(failure, thrown)
             repository.assertEmpty()
+        }
+
+    @Test
+    fun `a created investigation also gets an empty phone, saved in one transaction`() =
+        runTest {
+            declareNewInvestigation("12345678")
+
+            val result = handler.handle(command)
+
+            phoneRepository.assertContains(PhoneMother.open(result.investigation.id))
+            phoneRepository.assertCount(1)
+            transactions.assertRanTimes(1)
+        }
+
+    @Test
+    fun `an existing investigation opens no new phone and runs no transaction`() =
+        runTest {
+            val active = InvestigationMother.ongoing(caseId = caseId, userId = userId)
+            repository.save(active)
+
+            assertEquals(Existing(active), handler.handle(command))
+
+            phoneRepository.assertEmpty()
+            transactions.assertRanTimes(0)
+        }
+
+    @Test
+    fun `a rejected case opens no phone and runs no transaction`() =
+        runTest {
+            val stranger = CreateInvestigationCommand(CaseIdMother.random().value.toString(), userId.value.toString())
+            declareNewInvestigation("12345678")
+
+            assertFailsWith<CaseNotOwned> { handler.handle(stranger) }
+
+            phoneRepository.assertEmpty()
+            transactions.assertRanTimes(0)
+        }
+
+    @Test
+    fun `a phone repository failure bubbles up and no phone is stored`() =
+        runTest {
+            declareNewInvestigation("12345678")
+            val failure = IllegalStateException("phone write failed")
+            phoneRepository.shouldFailWith(failure)
+
+            val thrown = assertFailsWith<IllegalStateException> { handler.handle(command) }
+
+            assertEquals(failure, thrown)
+            phoneRepository.assertEmpty()
         }
 }

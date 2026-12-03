@@ -7,12 +7,13 @@ import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.DelayedEventId
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.DeleteDelayedEventCriteria
-import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.PhoneMessageContent
 import mystery.game.backend.investigation.events.domain.PhoneSender
 import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
 import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
 import mystery.game.backend.investigation.events.mother.DelayedEventMother
+import mystery.game.backend.investigation.events.mother.EventContentMother
 import mystery.game.backend.investigation.events.mother.EventDelayMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
@@ -134,7 +135,7 @@ class MongoDelayedEventRepositoryTest(
                 id = id,
                 investigationId = investigationId,
                 ownerId = first.ownerId,
-                payload = InvestigationEventPayloadMother.phoneCallReceived(),
+                payload = EventContentMother.phoneCall(),
                 visibleAt = now.minusSeconds(5),
             )
         repository.save(first)
@@ -201,7 +202,7 @@ class MongoDelayedEventRepositoryTest(
                 DelayedEventIdMother.random(),
                 investigationId,
                 UserIdMother.random(),
-                InvestigationEventPayloadMother.phoneMessageReceived(),
+                EventContentMother.phoneMessage(),
                 EventDelayMother.of(10),
                 at,
             )
@@ -215,7 +216,7 @@ class MongoDelayedEventRepositoryTest(
 
     @Test
     fun `every payload type round-trips through the store`() = runTest {
-        InvestigationEventPayloadMother.all().forEach { payload ->
+        EventContentMother.all().forEach { payload ->
             val investigationId = InvestigationIdMother.random()
             val saved = delayed(investigationId, now.minusSeconds(1), payload = payload)
             repository.save(saved)
@@ -235,7 +236,7 @@ class MongoDelayedEventRepositoryTest(
                     delayed(
                         investigationId,
                         now.minusSeconds(1),
-                        payload = InvestigationEventPayloadMother.phoneMessageReceived(sender = sender, content = content),
+                        payload = EventContentMother.phoneMessage(sender = sender, content = content),
                     )
                 repository.save(saved)
 
@@ -252,7 +253,7 @@ class MongoDelayedEventRepositoryTest(
                 delayed(
                     investigationId,
                     now.minusSeconds(1),
-                    payload = InvestigationEventPayloadMother.phoneCallReceived(caller = caller),
+                    payload = EventContentMother.phoneCall(caller = caller),
                 )
             repository.save(saved)
 
@@ -267,7 +268,7 @@ class MongoDelayedEventRepositoryTest(
             delayed(
                 investigationId,
                 now.minusSeconds(1),
-                payload = InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), HintIdMother.random()),
+                payload = EventContentMother.notice(InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), HintIdMother.random())),
             )
         repository.save(saved)
 
@@ -278,7 +279,7 @@ class MongoDelayedEventRepositoryTest(
     fun `a stored delayed message has the expected shape`() = runTest {
         val investigationId = InvestigationIdMother.random()
         val payload =
-            InvestigationEventPayloadMother.phoneMessageReceived(
+            EventContentMother.phoneMessage(
                 sender = PhoneSenderMother.unknown(),
                 content = PhoneMessageContentMother.image(),
             )
@@ -347,7 +348,7 @@ class MongoDelayedEventRepositoryTest(
     private fun delayed(
         investigationId: InvestigationId,
         visibleAt: OffsetDateTime,
-        payload: InvestigationEventPayload = InvestigationEventPayloadMother.phoneMessageReceived(),
+        payload: EventContent = EventContentMother.phoneMessage(),
         id: DelayedEventId = DelayedEventIdMother.random(),
         idStartingWith: Char? = null,
     ): DelayedEvent =

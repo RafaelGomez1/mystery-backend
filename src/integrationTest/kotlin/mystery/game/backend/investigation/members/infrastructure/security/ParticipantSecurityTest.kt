@@ -19,6 +19,10 @@ import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
 import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
 import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQuery
+import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQueryHandler
+import mystery.game.backend.investigation.phone.infrastructure.rest.PhoneExceptionHandler
+import mystery.game.backend.investigation.phone.infrastructure.rest.search.SearchPhoneEntriesController
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
@@ -38,8 +42,15 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 
-@WebFluxTest(controllers = [StreamInvestigationEventsController::class, SearchMembersController::class])
-@Import(MembersSecurityConfiguration::class, InvestigationEventExceptionHandler::class, MemberExceptionHandler::class)
+@WebFluxTest(
+    controllers = [StreamInvestigationEventsController::class, SearchMembersController::class, SearchPhoneEntriesController::class],
+)
+@Import(
+    MembersSecurityConfiguration::class,
+    InvestigationEventExceptionHandler::class,
+    MemberExceptionHandler::class,
+    PhoneExceptionHandler::class,
+)
 class ParticipantSecurityTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var authenticateHandler: AuthenticateMemberQueryHandler
@@ -55,6 +66,9 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var searchMembersHandler: SearchMembersQueryHandler
+
+    @MockitoBean
+    private lateinit var searchPhoneHandler: SearchPhoneEntriesQueryHandler
 
     @Test
     fun `a valid seat cookie of the investigation reaches the stream as the lead and sees every audience`() =
@@ -178,6 +192,120 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     }
 
     @Test
+    fun `a valid seat cookie of the investigation reaches the phone as the lead, the display and a detective`() =
+        runTest {
+            Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100))).thenReturn(emptyList())
+            listOf(
+                MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+            ).forEach { member ->
+                stubAuthentication(member)
+
+                phone(cookie = COOKIE_NAME to TOKEN)
+                    .expectStatus().isOk
+                    .expectBody().json("""{"entries": []}""", JsonCompareMode.STRICT)
+            }
+        }
+
+    @Test
+    fun `a phone request without the seat cookie is unauthorized`() {
+        phone(cookie = null).expectStatus().isUnauthorized.expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchPhoneHandler)
+    }
+
+    @Test
+    fun `the seat cookie of another investigation does not open the phone`() {
+        phone(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchPhoneHandler)
+    }
+
+    @Test
+    fun `the cookie without the investigation in its name does not open the phone`() {
+        phone(cookie = "part" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchPhoneHandler)
+    }
+
+    @Test
+    fun `a token of a seat of another investigation does not open the phone`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(OTHER_INVESTIGATION_ID)))
+
+            phone(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(searchPhoneHandler)
+        }
+
+    @Test
+    fun `a head request to the phone without the seat cookie is unauthorized`() {
+        client.head().uri(PHONE_PATH).exchange()
+            .expectStatus().isUnauthorized
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchPhoneHandler)
+    }
+
+    @Test
+    fun `a bearer token alone does not open the phone`() {
+        client.get().uri(PHONE_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchPhoneHandler)
+    }
+
+    @Test
+    fun `the phone reads the cookie of the investigation in an uppercase path`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+            Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100))).thenReturn(emptyList())
+
+            client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/phone/entries")
+                .cookie(COOKIE_NAME, TOKEN)
+                .exchange()
+                .expectStatus().isOk
+        }
+
+    @Test
+    fun `a failure while checking the seat of the phone is answered with 500 and the shared error body`() =
+        runTest {
+            Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenThrow(IllegalStateException("database down"))
+
+            phone(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+                .expectBody().json(
+                    """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}""",
+                    JsonCompareMode.STRICT,
+                )
+
+            Mockito.verifyNoInteractions(searchPhoneHandler)
+        }
+
+    @Test
+    fun `the seat cookie does not open other paths below the phone or a write to it`() {
+        client.get().uri("$PHONE_PATH/extra").cookie(COOKIE_NAME, TOKEN).exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+        client.post().uri(PHONE_PATH).cookie(COOKIE_NAME, TOKEN).exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchPhoneHandler)
+    }
+
+    @Test
     fun `the seat cookie alone does not open the other paths of the investigation`() {
         client.get().uri("/v1/api/investigations/$INVESTIGATION_ID/members")
             .cookie(COOKIE_NAME, TOKEN)
@@ -198,6 +326,11 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             .thenReturn(listOf(revealed(1), unlocked(2)))
         Mockito.`when`(searchEventsHandler.handle(SearchInvestigationEventsQuery(requestedId, 2, 100))).thenReturn(emptyList())
     }
+
+    private fun phone(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
+        client.get().uri(PHONE_PATH)
+            .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
+            .exchange()
 
     private fun stream(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
         client.get().uri(EVENTS_PATH).accept(MediaType.TEXT_EVENT_STREAM)
@@ -232,6 +365,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         const val OTHER_INVESTIGATION_ID = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92"
         const val EVENTS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
+        const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone/entries"
         const val COOKIE_NAME = "part-$INVESTIGATION_ID"
         const val TOKEN = "seat-token-value"
         const val UNAUTHORIZED_JSON = """{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}"""

@@ -15,6 +15,9 @@ import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
+import mystery.game.backend.investigation.phone.mother.PhoneMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.shared.fakes.FakeClock
@@ -42,7 +45,18 @@ class RecordInvestigationEventsTest {
     private val allocator = FakeSequenceNumberAllocator()
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
-    private val handler = RecordInvestigationEventsCommandHandler(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val phones = FakePhoneRepository()
+    private val handler =
+        RecordInvestigationEventsCommandHandler(
+            repository,
+            delayedEvents,
+            investigations,
+            allocator,
+            idGenerator,
+            clock,
+            transactions,
+            ReceivePhoneEntryCommandHandler(phones, clock),
+        )
 
     private val investigationId = InvestigationIdMother.random()
     private val owner = UserIdMother.random()
@@ -75,6 +89,8 @@ class RecordInvestigationEventsTest {
         allocator.resetFake()
         clock.resetFake()
         transactions.resetFake()
+        phones.resetFake()
+        phones.elements[investigationId] = PhoneMother.open(investigationId)
         ownInvestigation(investigationId)
     }
 
@@ -216,8 +232,10 @@ class RecordInvestigationEventsTest {
             commandFactories.values.forEach { factory ->
                 repository.resetFake()
                 allocator.resetFake()
+                phones.resetFake()
+                phones.elements[investigationId] = PhoneMother.open(investigationId)
                 clock.resetFake()
-                clock.willReturn(now)
+                clock.willReturn(now, now)
 
                 handler.handle(listOf(factory(investigationId.value.toString())), ownerRaw)
 

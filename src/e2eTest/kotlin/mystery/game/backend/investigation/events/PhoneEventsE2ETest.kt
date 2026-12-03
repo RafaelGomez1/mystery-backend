@@ -46,10 +46,15 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
                 "investigationId" to investigationId,
                 "sequence" to "3",
                 "phoneEventId" to "p2",
+                "entryNumber" to "2",
             ),
             events[2].data(),
             JSONCompareMode.LENIENT,
         )
+        val entries = readPhone(investigationId, leadCookie)
+        JSONAssert.assertEquals(FileLoaderForTest.load("phone/responses/phone-entries-message-and-call.json"), entries, JSONCompareMode.LENIENT)
+        assertEquals(listOf(1, 2), JsonPath.read<List<Int>>(entries, "$.entries[*].number"))
+        JsonPath.read<List<String>>(entries, "$.entries[*].receivedAt").forEach { OffsetDateTime.parse(it) }
         val hintRevealedAt = createdAt(events[0].data()!!)
         val callReceivedAt = createdAt(events[2].data()!!)
         assertTrue(
@@ -78,6 +83,12 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
 
         assertEquals(listOf("stage.hintRevealed", "phone.messageReceived"), afterHint.map { it.event() })
         assertEquals("p1", JsonPath.read<String>(afterHint[1].data()!!, "$.payload.phoneEventId"))
+        assertEquals(1, JsonPath.read<Int>(afterHint[1].data()!!, "$.payload.entryNumber"))
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("phone/responses/phone-entries-message-only.json"),
+            readPhone(investigationId, leadCookie),
+            JSONCompareMode.LENIENT,
+        )
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$firstStage/reveal")
             .exchange()
@@ -107,11 +118,44 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
                 "investigationId" to investigationId,
                 "sequence" to "5",
                 "phoneEventId" to "p3",
+                "entryNumber" to "2",
             ),
             all[4].data(),
             JSONCompareMode.LENIENT,
         )
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("phone/responses/phone-entries-call-only.json", "phoneEventId" to "p3"),
+            readPhone(investigationId, leadCookie, "?after=1&limit=10"),
+            JSONCompareMode.LENIENT,
+        )
     }
+
+    @Test
+    fun `a freshly started investigation has an empty phone for its lead`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigationId = idOf(startInvestigation(owner, ownerId))
+        val leadCookie = registerLead(owner, investigationId)
+
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("phone/responses/phone-entries-empty.json"),
+            readPhone(investigationId, leadCookie),
+            JSONCompareMode.STRICT,
+        )
+    }
+
+    private fun readPhone(
+        investigationId: String,
+        cookieValue: String,
+        query: String = "",
+    ): String =
+        client.get().uri("/v1/api/investigations/$investigationId/phone/entries$query")
+            .cookie("part-$investigationId", cookieValue)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
 
     private fun createdAt(data: String): OffsetDateTime = OffsetDateTime.parse(JsonPath.read<String>(data, "$.createdAt"))
 

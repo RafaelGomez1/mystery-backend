@@ -23,7 +23,7 @@ data class JpaDelayedEvent(
 )
 
 fun DelayedEvent.toDocument(): JpaDelayedEvent {
-    val (type, fields) = InvestigationEventPayloadCodec.encode(payload)
+    val (type, fields) = EventContentCodec.encode(payload)
     return JpaDelayedEvent(
         id = id.value.toString(),
         investigationId = investigationId.value.toString(),
@@ -46,7 +46,7 @@ fun JpaDelayedEvent.toDomain(): DelayedEvent {
             UserId.createOrElse(ownerId) {
                 IllegalStateException("Stored delayed event $id has an invalid ownerId: $ownerId")
             },
-        payload = InvestigationEventPayloadCodec.decode(eventType, payload),
+        payload = EventContentCodec.decode(eventType, payload),
         visibleAt = visibleAt.atOffset(ZoneOffset.UTC),
     )
 }

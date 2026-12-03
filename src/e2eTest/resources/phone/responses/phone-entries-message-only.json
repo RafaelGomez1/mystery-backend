@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "type": "message",
+      "number": 1,
+      "phoneEventId": "p1",
+      "sender": {"type": "known", "characterId": "c2", "name": "Bob"},
+      "content": {"type": "text", "text": "Did you see that?"}
+    }
+  ]
+}

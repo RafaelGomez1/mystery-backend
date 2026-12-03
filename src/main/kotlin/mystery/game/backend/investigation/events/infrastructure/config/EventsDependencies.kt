@@ -13,6 +13,7 @@ import mystery.game.backend.investigation.events.infrastructure.database.MongoDe
 import mystery.game.backend.investigation.events.infrastructure.database.MongoInvestigationEventRepository
 import mystery.game.backend.investigation.events.infrastructure.database.MongoSequenceNumberAllocator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.transaction.TransactionRunner
@@ -43,6 +44,7 @@ class EventsDependencies {
         idGenerator: IdGenerator,
         clock: Clock,
         transactions: TransactionRunner,
+        phone: ReceivePhoneEntryCommandHandler,
     ): RecordInvestigationEventsCommandHandler =
         RecordInvestigationEventsCommandHandler(
             repository,
@@ -52,6 +54,7 @@ class EventsDependencies {
             idGenerator,
             clock,
             transactions,
+            phone,
         )
 
     @Bean
@@ -63,8 +66,18 @@ class EventsDependencies {
         idGenerator: IdGenerator,
         clock: Clock,
         transactions: TransactionRunner,
+        phone: ReceivePhoneEntryCommandHandler,
     ): PromoteDueDelayedEventsCommandHandler =
-        PromoteDueDelayedEventsCommandHandler(delayedEvents, repository, investigations, allocator, idGenerator, clock, transactions)
+        PromoteDueDelayedEventsCommandHandler(
+            delayedEvents,
+            repository,
+            investigations,
+            allocator,
+            idGenerator,
+            clock,
+            transactions,
+            phone,
+        )
 
     @Bean
     fun searchInvestigationEventsQueryHandler(

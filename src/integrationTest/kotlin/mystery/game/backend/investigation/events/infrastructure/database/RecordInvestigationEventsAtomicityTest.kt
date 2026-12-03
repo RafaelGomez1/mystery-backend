@@ -1,5 +1,9 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.mother.PhoneMother
+import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -15,6 +19,7 @@ import mystery.game.backend.investigation.events.application.record.RecordPhoneC
 import mystery.game.backend.investigation.events.application.record.RecordPhoneMessageReceived
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
+import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.DelayedEvent
@@ -67,6 +72,7 @@ import kotlin.test.assertTrue
     MongoSequenceNumberAllocator::class,
     MongoInvestigationRepository::class,
     MongoDelayedEventRepository::class,
+    MongoPhoneRepository::class,
 )
 class RecordInvestigationEventsAtomicityTest(
     @Autowired private val repository: InvestigationEventRepository,
@@ -76,12 +82,13 @@ class RecordInvestigationEventsAtomicityTest(
     @Autowired private val delayedEvents: DelayedEventRepository,
     @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
+    @Autowired private val phones: PhoneRepository,
     @Autowired private val manager: ReactiveMongoTransactionManager,
     @Autowired private val transactions: TransactionRunner,
 ) {
     private val owner = UserIdMother.random()
     private val ownerId = owner.value.toString()
-    private val handler = RecordInvestigationEventsCommandHandler(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val handler = RecordInvestigationEventsCommandHandler(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
 
     @Test
     fun `a failing batch leaves no event and no gap, and the same batch can then be recorded once`() = runTest {
@@ -123,6 +130,7 @@ class RecordInvestigationEventsAtomicityTest(
                 idGenerator,
                 clock,
                 MongoTransactionRunner(manager, 10),
+                ReceivePhoneEntryCommandHandler(phones, clock),
             )
         val throwawayId = ownedInvestigationId().value.toString()
         patientHandler.handle(listOf(RecordStageUnlocked(throwawayId, "warm-up")), ownerId)
@@ -150,7 +158,7 @@ class RecordInvestigationEventsAtomicityTest(
         assertTrue(recorded[0].payload is StageUnlocked)
         assertTrue(recorded[1].payload is PhoneMessageReceived)
         val pending = pendingDelayedEvents(investigationId)
-        assertTrue(pending.single().payload is PhoneCallReceived)
+        assertTrue(pending.single().payload is EventContent.PhoneCall)
         assertEquals(owner, pending.single().ownerId)
     }
 
@@ -164,7 +172,7 @@ class RecordInvestigationEventsAtomicityTest(
 
         assertEquals(
             listOf("first", "second"),
-            pendingDelayedEvents(investigationId).map { (it.payload as PhoneCallReceived).phoneEventId.value },
+            pendingDelayedEvents(investigationId).map { (it.payload as EventContent.PhoneCall).phoneEventId.value },
         )
     }
 
@@ -191,6 +199,7 @@ class RecordInvestigationEventsAtomicityTest(
                 idGenerator,
                 clock,
                 transactions,
+                ReceivePhoneEntryCommandHandler(phones, clock),
             )
 
         assertFailsWith<IllegalStateException> { failing.handle(phoneBatch(investigationId), ownerId) }
@@ -206,6 +215,7 @@ class RecordInvestigationEventsAtomicityTest(
     private suspend fun ownedInvestigationId(): InvestigationId {
         val investigation = InvestigationMother.ongoing(userId = owner)
         investigations.save(investigation)
+        phones.save(PhoneMother.open(investigation.id))
         return investigation.id
     }
 

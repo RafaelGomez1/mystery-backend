@@ -15,6 +15,13 @@ import mystery.game.backend.investigation.events.application.latest.FindLatestSe
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.investigation.events.domain.DelayedEvent
+import mystery.game.backend.investigation.events.domain.EventContent
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.mother.EventContentMother
+import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
+import mystery.game.backend.investigation.phone.mother.PhoneMother
 import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.DelayedEventMother
@@ -48,6 +55,7 @@ import kotlin.time.Duration.Companion.seconds
 class InvestigationEventFeedTest {
     private val repository = FakeInvestigationEventRepository()
     private val delayedEvents = FakeDelayedEventRepository()
+    private val phones = FakePhoneRepository()
     private val investigations = FakeInvestigationRepository()
     private val allocator = FakeSequenceNumberAllocator()
     private val transactions = FakeTransactionRunner()
@@ -59,10 +67,12 @@ class InvestigationEventFeedTest {
     fun setUp() {
         repository.resetFake()
         delayedEvents.resetFake()
+        phones.resetFake()
         investigations.resetFake()
         allocator.resetFake()
         transactions.resetFake()
         investigations.elements[investigationId] = InvestigationMother.ongoing(id = investigationId, userId = owner)
+        phones.elements[investigationId] = PhoneMother.open(investigationId)
     }
 
     @Test
@@ -77,7 +87,7 @@ class InvestigationEventFeedTest {
             delayedEvents.assertCount(0)
             subscription.sequences() shouldBe listOf(1L)
             subscription.replayed() shouldBe listOf(true)
-            subscription.payloads() shouldBe listOf(due.payload)
+            subscription.payloads() shouldBe listOf(announced(due))
         }
 
     @Test
@@ -110,7 +120,7 @@ class InvestigationEventFeedTest {
             delayedEvents.assertCount(0)
             subscription.sequences() shouldBe listOf(1L)
             subscription.replayed() shouldBe listOf(false)
-            subscription.payloads() shouldBe listOf(pending.payload)
+            subscription.payloads() shouldBe listOf(announced(pending))
         }
 
     @Test
@@ -124,7 +134,7 @@ class InvestigationEventFeedTest {
             passTime(5.seconds)
 
             subscription.sequences() shouldBe listOf(1L)
-            subscription.payloads() shouldBe listOf(pending.payload)
+            subscription.payloads() shouldBe listOf(announced(pending))
         }
 
     @Test
@@ -623,7 +633,7 @@ class InvestigationEventFeedTest {
         InvestigationEventFeed(
             SearchInvestigationEventsQueryHandler(repository),
             FindLatestSequenceQueryHandler(repository),
-            PromoteDueDelayedEventsCommandHandler(delayedEvents, repository, investigations, allocator, FakeIdGenerator(), virtualClock(), transactions),
+            PromoteDueDelayedEventsCommandHandler(delayedEvents, repository, investigations, allocator, FakeIdGenerator(), virtualClock(), transactions, ReceivePhoneEntryCommandHandler(phones, virtualClock())),
             backgroundScope,
         )
 
@@ -632,12 +642,15 @@ class InvestigationEventFeedTest {
             override fun now(): OffsetDateTime = start.plusNanos(testScheduler.currentTime * NANOS_PER_MILLI)
         }
 
+    private fun announced(event: DelayedEvent): InvestigationEventPayload =
+        PhoneMessageReceived((event.payload as EventContent.PhoneMessage).phoneEventId, PhoneEntryNumberMother.of(1))
+
     private fun delayed(visibleAt: OffsetDateTime): DelayedEvent =
         DelayedEventMother
             .random(
                 investigationId = investigationId,
                 ownerId = owner,
-                payload = InvestigationEventPayloadMother.phoneMessageReceived(),
+                payload = EventContentMother.phoneMessage(),
                 visibleAt = visibleAt,
             ).also { delayedEvents.elements[it.id] = it }
 

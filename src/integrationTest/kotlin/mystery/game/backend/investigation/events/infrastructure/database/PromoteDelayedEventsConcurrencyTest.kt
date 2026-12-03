@@ -1,5 +1,9 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.mother.PhoneMother
+import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -11,6 +15,12 @@ import mystery.game.backend.investigation.events.application.promotedelayed.Prom
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.DelayedEvent
+import mystery.game.backend.investigation.events.domain.EventContent
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.mother.EventContentMother
+import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
+import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
+import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
@@ -52,6 +62,7 @@ import kotlin.test.assertTrue
     MongoInvestigationEventRepository::class,
     MongoSequenceNumberAllocator::class,
     MongoDelayedEventRepository::class,
+    MongoPhoneRepository::class,
 )
 class PromoteDelayedEventsConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -60,10 +71,11 @@ class PromoteDelayedEventsConcurrencyTest(
     @Autowired private val delayedEvents: DelayedEventRepository,
     @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
+    @Autowired private val phones: PhoneRepository,
     @Autowired transactions: TransactionRunner,
 ) {
-    private val promote = PromoteDueDelayedEventsCommandHandler(delayedEvents, events, investigations, allocator, idGenerator, clock, transactions)
-    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions)
+    private val promote = PromoteDueDelayedEventsCommandHandler(delayedEvents, events, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
+    private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val finish = FinishInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
 
     @Test
@@ -73,7 +85,8 @@ class PromoteDelayedEventsConcurrencyTest(
 
         promote.handle(promoteCommand(investigation))
 
-        assertEquals(listOf(due.payload), storedEvents(investigation.id).map { it.payload })
+        assertEquals(listOf(announced(due, 1)), storedEvents(investigation.id).map { it.payload })
+        assertEquals(listOf(due.phoneEventId()), phoneEventIds(investigation.id))
         assertEquals(emptyList(), pending(investigation.id))
     }
 
@@ -88,7 +101,8 @@ class PromoteDelayedEventsConcurrencyTest(
 
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L), recorded.map { it.sequence.value })
-        assertEquals(listOf(due.payload), recorded.map { it.payload })
+        assertEquals(listOf(announced(due, 1)), recorded.map { it.payload })
+        assertEquals(listOf(due.phoneEventId()), phoneEventIds(investigation.id))
         assertEquals(emptyList(), pending(investigation.id))
     }
 
@@ -103,7 +117,8 @@ class PromoteDelayedEventsConcurrencyTest(
 
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L, 2L, 3L), recorded.map { it.sequence.value })
-        assertEquals(due.map { it.payload }, recorded.map { it.payload })
+        assertEquals(due.mapIndexed { index, event -> announced(event, index + 1) }, recorded.map { it.payload })
+        assertEquals(due.map { it.phoneEventId() }, phoneEventIds(investigation.id))
         assertEquals(emptyList(), pending(investigation.id))
     }
 
@@ -143,7 +158,10 @@ class PromoteDelayedEventsConcurrencyTest(
 
     private suspend fun ongoingInvestigation(): Investigation {
         val startedAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1).truncatedTo(ChronoUnit.MILLIS)
-        return InvestigationMother.ongoing(startedAt = startedAt, since = startedAt).also { investigations.save(it) }
+        return InvestigationMother.ongoing(startedAt = startedAt, since = startedAt).also {
+            investigations.save(it)
+            phones.save(PhoneMother.open(it.id))
+        }
     }
 
     private suspend fun dueEvent(
@@ -154,9 +172,19 @@ class PromoteDelayedEventsConcurrencyTest(
             .random(
                 investigationId = investigation.id,
                 ownerId = investigation.userId,
-                payload = InvestigationEventPayloadMother.phoneMessageReceived(),
+                payload = EventContentMother.phoneMessage(),
                 visibleAt = visibleAt,
             ).also { delayedEvents.save(it) }
+
+    private fun DelayedEvent.phoneEventId(): String = (payload as EventContent.PhoneMessage).phoneEventId.value
+
+    private fun announced(
+        event: DelayedEvent,
+        number: Int,
+    ) = PhoneMessageReceived(PhoneEventIdMother.of(event.phoneEventId()), PhoneEntryNumberMother.of(number))
+
+    private suspend fun phoneEventIds(investigationId: InvestigationId): List<String> =
+        phones.find(FindPhoneCriteria.ByInvestigation(investigationId))?.entries.orEmpty().map { it.phoneEventId.value }
 
     private fun promoteCommand(investigation: Investigation) = PromoteDueDelayedEventsCommand(investigation.id.value.toString())
 

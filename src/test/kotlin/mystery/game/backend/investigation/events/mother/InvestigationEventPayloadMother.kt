@@ -2,12 +2,10 @@ package mystery.game.backend.investigation.events.mother
 
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
-import mystery.game.backend.investigation.events.domain.MediaKey
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
-import mystery.game.backend.investigation.events.domain.PhoneMessageContent
+import mystery.game.backend.investigation.events.domain.PhoneEntryNumber
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
-import mystery.game.backend.investigation.events.domain.PhoneSender
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
@@ -53,13 +51,11 @@ object InvestigationEventPayloadMother {
 
     fun phoneMessageReceived(
         id: PhoneEventId = PhoneEventIdMother.random(),
-        sender: PhoneSender = PhoneSenderMother.random(),
-        content: PhoneMessageContent = PhoneMessageContentMother.random(),
-    ): PhoneMessageReceived = PhoneMessageReceived(id, sender, content)
+        entryNumber: PhoneEntryNumber = PhoneEntryNumberMother.random(),
+    ): PhoneMessageReceived = PhoneMessageReceived(id, entryNumber)
 
     fun phoneCallReceived(
         id: PhoneEventId = PhoneEventIdMother.random(),
-        caller: PhoneSender = PhoneSenderMother.random(),
-        recording: MediaKey = MediaKeyMother.random(),
-    ): PhoneCallReceived = PhoneCallReceived(id, caller, recording)
+        entryNumber: PhoneEntryNumber = PhoneEntryNumberMother.random(),
+    ): PhoneCallReceived = PhoneCallReceived(id, entryNumber)
 }
