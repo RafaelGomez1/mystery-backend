@@ -6,6 +6,7 @@ import mystery.game.backend.investigation.investigation.domain.CodeGenerator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
 import mystery.game.backend.investigation.phone.application.open.OpenPhoneCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
@@ -20,8 +21,9 @@ class CreateInvestigationCommandHandler(
     clock: Clock,
     transactions: TransactionRunner,
     openPhone: OpenPhoneCommandHandler,
+    openBoard: OpenBoardCommandHandler,
 ) {
-    private val creator = InvestigationCreator(repository, codeGenerator, idGenerator, caseRules, clock, transactions, openPhone)
+    private val creator = InvestigationCreator(repository, codeGenerator, idGenerator, caseRules, clock, transactions, openPhone, openBoard)
 
     suspend fun handle(command: CreateInvestigationCommand): CreateInvestigationResult {
         val caseId = CaseId.createOrElse(command.caseId) { InvalidCaseId(command.caseId) }

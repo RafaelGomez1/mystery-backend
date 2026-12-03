@@ -3,6 +3,11 @@ package mystery.game.backend.investigation.investigation.infrastructure.database
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
+import mystery.game.backend.investigation.board.domain.Board
+import mystery.game.backend.investigation.board.domain.BoardRepository
+import mystery.game.backend.investigation.board.domain.FindBoardCriteria
+import mystery.game.backend.investigation.board.infrastructure.database.MongoBoardRepository
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommand
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult
@@ -39,10 +44,12 @@ import kotlin.test.assertNull
     SharedDependencies::class,
     MongoInvestigationRepository::class,
     MongoPhoneRepository::class,
+    MongoBoardRepository::class,
 )
 class CreateInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val phones: PhoneRepository,
+    @Autowired private val boards: BoardRepository,
     @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
     @Autowired private val transactions: TransactionRunner,
@@ -53,14 +60,15 @@ class CreateInvestigationAtomicityTest(
     private val userId = UserIdMother.random()
 
     @Test
-    fun `creating stores the investigation and its empty phone together`() = runTest {
+    fun `creating stores the investigation and its empty phone and board together`() = runTest {
         givenOwnedCase()
 
-        val result = handlerOver(phones).handle(command())
+        val result = handlerOver(phones, boards).handle(command())
 
         val created = assertIs<CreateInvestigationResult.Created>(result).investigation
         assertEquals(created, investigations.find(FindInvestigationCriteria.ById(created.id)))
         assertEquals(Phone.open(created.id), phones.find(FindPhoneCriteria.ByInvestigation(created.id)))
+        assertEquals(Board.open(created.id), boards.find(FindBoardCriteria.ByInvestigation(created.id)))
     }
 
     @Test
@@ -69,12 +77,28 @@ class CreateInvestigationAtomicityTest(
 
         val failingPhones = SavesThenFailsPhoneRepository(phones)
 
-        assertFailsWith<IllegalStateException> { handlerOver(failingPhones).handle(command()) }
+        assertFailsWith<IllegalStateException> { handlerOver(failingPhones, boards).handle(command()) }
 
         val attempted = failingPhones.attemptedFor!!
         assertNull(investigations.find(FindInvestigationCriteria.ById(attempted)))
         assertNull(investigations.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
         assertNull(phones.find(FindPhoneCriteria.ByInvestigation(attempted)))
+        assertNull(boards.find(FindBoardCriteria.ByInvestigation(attempted)))
+    }
+
+    @Test
+    fun `a failing board opening rolls the investigation and the phone back with it`() = runTest {
+        givenOwnedCase()
+
+        val failingBoards = SavesThenFailsBoardRepository(boards)
+
+        assertFailsWith<IllegalStateException> { handlerOver(phones, failingBoards).handle(command()) }
+
+        val attempted = failingBoards.attemptedFor!!
+        assertNull(investigations.find(FindInvestigationCriteria.ById(attempted)))
+        assertNull(investigations.find(FindInvestigationCriteria.ActiveByUserAndCase(userId, caseId)))
+        assertNull(phones.find(FindPhoneCriteria.ByInvestigation(attempted)))
+        assertNull(boards.find(FindBoardCriteria.ByInvestigation(attempted)))
     }
 
     private fun givenOwnedCase() {
@@ -82,7 +106,10 @@ class CreateInvestigationAtomicityTest(
         codeGenerator.willReturn(DisplayCodeMother.random())
     }
 
-    private fun handlerOver(phoneRepository: PhoneRepository) =
+    private fun handlerOver(
+        phoneRepository: PhoneRepository,
+        boardRepository: BoardRepository,
+    ) =
         CreateInvestigationCommandHandler(
             investigations,
             codeGenerator,
@@ -91,6 +118,7 @@ class CreateInvestigationAtomicityTest(
             clock,
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
+            OpenBoardCommandHandler(boardRepository),
         )
 
     private fun command() = CreateInvestigationCommand(caseId.value.toString(), userId.value.toString())

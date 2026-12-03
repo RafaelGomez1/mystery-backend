@@ -24,6 +24,9 @@ import mystery.game.backend.investigation.investigation.mother.InvestigationMoth
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
+import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
+import mystery.game.backend.investigation.board.fakes.FakeBoardRepository
+import mystery.game.backend.investigation.board.mother.BoardMother
 import mystery.game.backend.investigation.phone.application.open.OpenPhoneCommandHandler
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.investigation.phone.mother.PhoneMother
@@ -43,6 +46,7 @@ class CreateInvestigationTest {
     private val clock = FakeClock()
     private val caseRules = FakeCaseRules()
     private val phoneRepository = FakePhoneRepository()
+    private val boardRepository = FakeBoardRepository()
     private val transactions = FakeTransactionRunner()
     private val handler =
         CreateInvestigationCommandHandler(
@@ -53,6 +57,7 @@ class CreateInvestigationTest {
             clock,
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
+            OpenBoardCommandHandler(boardRepository),
         )
 
     private val caseId = CaseIdMother.random()
@@ -70,6 +75,7 @@ class CreateInvestigationTest {
         clock.resetFake()
         caseRules.resetFake()
         phoneRepository.resetFake()
+        boardRepository.resetFake()
         transactions.resetFake()
         caseRules.ownedBy(userId, caseId, outline)
     }
@@ -360,5 +366,40 @@ class CreateInvestigationTest {
 
             assertEquals(failure, thrown)
             phoneRepository.assertEmpty()
+        }
+
+    @Test
+    fun `a created investigation also gets an empty board`() =
+        runTest {
+            declareNewInvestigation("12345678")
+
+            val result = handler.handle(command)
+
+            boardRepository.assertContains(BoardMother.open(result.investigation.id))
+            boardRepository.assertCount(1)
+        }
+
+    @Test
+    fun `an existing investigation opens no new board`() =
+        runTest {
+            val active = InvestigationMother.ongoing(caseId = caseId, userId = userId)
+            repository.save(active)
+
+            assertEquals(Existing(active), handler.handle(command))
+
+            boardRepository.assertEmpty()
+        }
+
+    @Test
+    fun `a board repository failure bubbles up and no board is stored`() =
+        runTest {
+            declareNewInvestigation("12345678")
+            val failure = IllegalStateException("board write failed")
+            boardRepository.shouldFailWith(failure)
+
+            val thrown = assertFailsWith<IllegalStateException> { handler.handle(command) }
+
+            assertEquals(failure, thrown)
+            boardRepository.assertEmpty()
         }
 }
