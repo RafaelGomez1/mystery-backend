@@ -1,0 +1,50 @@
+# Change the text of a note on the board of an investigation (the display receives board.updated).
+# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# The token needs the board:edit-note scope. {{noteId}} is the note added by add-board-note.http.
+
+### Edit a note (204)
+PATCH {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes/{{noteId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "text": "The butler looked very nervous"
+}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Note not on the board (404 NOTE_NOT_FOUND)
+PATCH {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes/00000000-0000-4000-8000-000000000000
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "text": "Nothing to edit"
+}
+
+> {%
+    client.test("404 NOTE_NOT_FOUND", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.code === "NOTE_NOT_FOUND", "Got " + response.body.code);
+    });
+%}
+
+### Invalid note id (400 INVALID_NOTE_ID)
+PATCH {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes/not-a-uuid
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "text": "A note"
+}
+
+> {%
+    client.test("400 INVALID_NOTE_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_NOTE_ID", "Got " + response.body.code);
+    });
+%}

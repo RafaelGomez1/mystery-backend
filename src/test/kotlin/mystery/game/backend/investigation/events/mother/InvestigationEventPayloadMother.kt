@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.mother
 
+import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
@@ -24,6 +25,7 @@ object InvestigationEventPayloadMother {
             InvestigationEnded::class to { investigationEnded() },
             PhoneMessageReceived::class to { phoneMessageReceived() },
             PhoneCallReceived::class to { phoneCallReceived() },
+            BoardUpdated::class to { boardUpdated() },
         )
 
     fun all(): List<InvestigationEventPayload> = factories.values.map { it() }
@@ -34,6 +36,8 @@ object InvestigationEventPayloadMother {
     }
 
     fun investigationEnded(): InvestigationEnded = InvestigationEnded
+
+    fun boardUpdated(): BoardUpdated = BoardUpdated
 
     fun stageUnlocked(
         stage: StageId = StageIdMother.random(),

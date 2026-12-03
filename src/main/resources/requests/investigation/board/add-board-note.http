@@ -1,0 +1,106 @@
+# Add a note to the board of an investigation (the display receives board.updated). Without characterId the note is general; with it the
+# note is about that character of the case and the server resolves the name from the case.
+# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# The token needs the board:add-note scope. noteId is chosen by the client; adding an id already on the board changes nothing and answers 204.
+# Set investigationId (create-investigation.http), noteId and characterId (a character id of the case) in http-client.env.json.
+
+### Add a general note (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "noteId": "{{noteId}}",
+  "text": "The butler looked nervous"
+}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Add a note about a character (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "noteId": "00000000-0000-4000-8000-000000000001",
+  "text": "Was not at dinner",
+  "characterId": "{{characterId}}"
+}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Character not in the case (404 CHARACTER_NOT_IN_CASE)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "noteId": "00000000-0000-4000-8000-000000000002",
+  "text": "Nobody",
+  "characterId": "not-a-character"
+}
+
+> {%
+    client.test("404 CHARACTER_NOT_IN_CASE", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.code === "CHARACTER_NOT_IN_CASE", "Got " + response.body.code);
+    });
+%}
+
+### Invalid note id (400 INVALID_NOTE_ID)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "noteId": "not-a-uuid",
+  "text": "A note"
+}
+
+> {%
+    client.test("400 INVALID_NOTE_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_NOTE_ID", "Got " + response.body.code);
+    });
+%}
+
+### Blank text (400 INVALID_NOTE_TEXT)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "noteId": "00000000-0000-4000-8000-000000000003",
+  "text": "   "
+}
+
+> {%
+    client.test("400 INVALID_NOTE_TEXT", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_NOTE_TEXT", "Got " + response.body.code);
+    });
+%}
+
+### Missing text (400 INVALID_REQUEST)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "noteId": "{{noteId}}"
+}
+
+> {%
+    client.test("400 INVALID_REQUEST", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_REQUEST", "Got " + response.body.code);
+    });
+%}

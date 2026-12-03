@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.members.infrastructure.security
 
 import mystery.game.backend.shared.rest.API_PREFIX
+import mystery.game.backend.shared.security.ParticipantRole
 
 const val INVESTIGATION_ID_PARAMETER = "investigationId"
 
@@ -13,6 +14,7 @@ sealed interface InvestigationSource {
 data class SeatRoute(
     val pattern: String,
     val investigationSource: InvestigationSource,
+    val roles: Set<ParticipantRole> = ParticipantRole.entries.toSet(),
 )
 
 val SEAT_ROUTES =
@@ -20,5 +22,6 @@ val SEAT_ROUTES =
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/events", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/phone", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/evidences", InvestigationSource.InPath),
+        SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/board/notes", InvestigationSource.InPath, setOf(ParticipantRole.DISPLAY)),
         SeatRoute("$API_PREFIX/cases/{caseId}/characters", InvestigationSource.InQuery),
     )

@@ -44,6 +44,15 @@ class InvestigationEventTest {
     }
 
     @Test
+    fun `a board updated event is visible only to the display`() {
+        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.boardUpdated())
+
+        assertEquals(true, event.isVisibleTo(ParticipantRole.DISPLAY))
+        assertEquals(false, event.isVisibleTo(ParticipantRole.LEAD))
+        assertEquals(false, event.isVisibleTo(ParticipantRole.DETECTIVE))
+    }
+
+    @Test
     fun `type and audience come from the payload`() {
         InvestigationEventPayloadMother.all().forEach { payload ->
             val event = InvestigationEventMother.of(payload, investigationId, sequence)

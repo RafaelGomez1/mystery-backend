@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
+import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
@@ -20,6 +21,7 @@ object InvestigationEventPayloadCodec {
     private val decoders: Map<EventType, (Map<*, *>) -> InvestigationEventPayload> =
         mapOf(
             EventType.InvestigationEnded to { _ -> InvestigationEnded },
+            EventType.BoardUpdated to { _ -> BoardUpdated },
             EventType.StageUnlocked to { fields -> StageUnlocked(stage(fields)) },
             EventType.StageSolutionRevealed to { fields -> StageSolutionRevealed(stage(fields)) },
             EventType.HintRevealed to { fields -> HintRevealed(stage(fields), hint(fields)) },
@@ -30,6 +32,7 @@ object InvestigationEventPayloadCodec {
     fun encode(payload: InvestigationEventPayload): Pair<EventType, Map<String, Any>> =
         when (payload) {
             is InvestigationEnded -> payload.type() to emptyMap()
+            is BoardUpdated -> payload.type() to emptyMap()
             is StageUnlocked -> payload.type() to mapOf(STAGE to payload.stage.value)
             is StageSolutionRevealed -> payload.type() to mapOf(STAGE to payload.stage.value)
             is HintRevealed ->

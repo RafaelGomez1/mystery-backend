@@ -1,0 +1,145 @@
+package mystery.game.backend.investigation.board
+
+import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.members.partCookieOf
+import mystery.game.backend.shared.AbstractE2ETest
+import mystery.game.backend.shared.createCase
+import mystery.game.backend.shared.loader.FileLoaderForTest
+import org.junit.jupiter.api.Test
+import org.skyscreamer.jsonassert.JSONAssert
+import org.skyscreamer.jsonassert.JSONCompareMode
+import org.springframework.http.MediaType
+import org.springframework.test.web.reactive.server.WebTestClient
+import java.util.UUID
+
+class BoardNotesE2ETest : AbstractE2ETest() {
+    @Test
+    fun `the lead writes, edits and removes notes and the display reads the board with its cookie`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
+        val investigationId = JsonPath.read<String>(investigation, "$.id")
+        val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
+        val notesPath = "/v1/api/investigations/$investigationId/board/notes"
+        val generalNoteId = UUID.randomUUID().toString()
+        val characterNoteId = UUID.randomUUID().toString()
+        val displayCookie = registerDisplay(investigationId, displayCode)
+        val leadCookie = registerLead(owner, investigationId)
+
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("investigation/responses/board-notes-empty.json"),
+            readBoard(notesPath, investigationId, displayCookie),
+            JSONCompareMode.STRICT,
+        )
+
+        owner.post().uri(notesPath)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(FileLoaderForTest.load("investigation/requests/add-general-board-note.json", "noteId" to generalNoteId))
+            .exchange()
+            .expectStatus().isNoContent
+            .expectBody().isEmpty
+
+        owner.post().uri(notesPath)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(FileLoaderForTest.load("investigation/requests/add-character-board-note.json", "noteId" to characterNoteId))
+            .exchange()
+            .expectStatus().isNoContent
+            .expectBody().isEmpty
+
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load(
+                "investigation/responses/board-notes-general-and-character.json",
+                "generalNoteId" to generalNoteId,
+                "characterNoteId" to characterNoteId,
+            ),
+            readBoard(notesPath, investigationId, displayCookie),
+            JSONCompareMode.STRICT,
+        )
+
+        owner.patch().uri("$notesPath/$generalNoteId")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(FileLoaderForTest.load("investigation/requests/edit-board-note.json"))
+            .exchange()
+            .expectStatus().isNoContent
+            .expectBody().isEmpty
+
+        owner.delete().uri("$notesPath/$characterNoteId")
+            .exchange()
+            .expectStatus().isNoContent
+            .expectBody().isEmpty
+
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("investigation/responses/board-notes-edited-and-removed.json", "generalNoteId" to generalNoteId),
+            readBoard(notesPath, investigationId, displayCookie),
+            JSONCompareMode.STRICT,
+        )
+
+        client.get().uri(notesPath)
+            .cookie("part-$investigationId", leadCookie)
+            .exchange()
+            .expectStatus().isForbidden
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
+            .also { JSONAssert.assertEquals(FileLoaderForTest.load("investigation/responses/board-notes-forbidden.json"), it, JSONCompareMode.LENIENT) }
+    }
+
+    private fun readBoard(
+        path: String,
+        investigationId: String,
+        cookie: String,
+    ): String =
+        client.get().uri(path)
+            .cookie("part-$investigationId", cookie)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
+
+    private fun registerDisplay(
+        investigationId: String,
+        displayCode: String,
+    ): String {
+        val result =
+            client.post().uri("/v1/api/investigations/$investigationId/members/display")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode))
+                .exchange()
+                .expectStatus().isCreated
+                .expectBody(String::class.java)
+                .returnResult()
+        return partCookieOf(result, investigationId).value
+    }
+
+    private fun registerLead(
+        owner: WebTestClient,
+        investigationId: String,
+    ): String {
+        val result =
+            owner.post().uri("/v1/api/investigations/$investigationId/members/lead")
+                .exchange()
+                .expectStatus().isCreated
+                .expectBody(String::class.java)
+                .returnResult()
+        return partCookieOf(result, investigationId).value
+    }
+
+    private fun startInvestigation(
+        owner: WebTestClient,
+        ownerId: String,
+    ): String =
+        owner.post().uri("/v1/api/investigations")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(
+                FileLoaderForTest.load(
+                    "investigation/requests/create-investigation.json",
+                    "caseId" to createCase(owner, ownerId),
+                ),
+            )
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
+}

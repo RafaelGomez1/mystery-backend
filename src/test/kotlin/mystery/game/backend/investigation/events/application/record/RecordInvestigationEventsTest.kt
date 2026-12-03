@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.application.record
 
+import mystery.game.backend.investigation.events.domain.Audience
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.exception.EventSequenceAlreadyRecorded
@@ -72,6 +73,7 @@ class RecordInvestigationEventsTest {
             RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString()) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
+            RecordBoardUpdated::class to { id -> RecordBoardUpdated(id) },
             RecordPhoneMessageReceived::class to { id ->
                 RecordPhoneMessageReceived(id, "phone-message", 0, PhoneSenderToRecord.Unknown("caller"), PhoneContentToRecord.Text("hello"))
             },
@@ -175,6 +177,19 @@ class RecordInvestigationEventsTest {
 
             repository.assertCount(1)
             repository.assertContains(event(InvestigationEventPayloadMother.investigationEnded(), 1))
+        }
+
+    @Test
+    fun `one board updated command saves the board updated payload for the display only`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordBoardUpdated(investigationId.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            val expected = event(InvestigationEventPayloadMother.boardUpdated(), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.DisplayOnly, expected.audience())
         }
 
     @Test

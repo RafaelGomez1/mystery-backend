@@ -20,6 +20,7 @@ import mystery.game.backend.investigation.events.application.record.RecordPhoneM
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
 import mystery.game.backend.investigation.events.domain.EventContent
+import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.DelayedEvent
@@ -282,5 +283,6 @@ class RecordInvestigationEventsAtomicityTest(
             is HintRevealed -> payload.stage.value
             is InvestigationEnded -> error("An ended event has no stage")
             is PhoneMessageReceived, is PhoneCallReceived -> error("A phone event has no stage")
+            is BoardUpdated -> error("A board event has no stage")
         }
 }

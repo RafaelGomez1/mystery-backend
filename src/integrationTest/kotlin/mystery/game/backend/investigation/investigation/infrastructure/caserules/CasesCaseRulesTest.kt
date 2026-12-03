@@ -1,7 +1,9 @@
 package mystery.game.backend.investigation.investigation.infrastructure.caserules
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
+import mystery.game.backend.cases.cases.fakes.FakePortraitUrls
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.Trigger
@@ -34,6 +36,7 @@ import mystery.game.backend.cases.cases.mother.EvidenceMother
 import mystery.game.backend.cases.cases.mother.HintMother
 import mystery.game.backend.cases.cases.mother.StageMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.CharacterOutlineMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceIdMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceNameMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceOutlineMother
@@ -49,7 +52,7 @@ import kotlin.test.assertNull
 
 class CasesCaseRulesTest {
     private val repository = FakeCaseRepository()
-    private val rules = CasesCaseRules(FindCaseOutlineQueryHandler(repository))
+    private val rules = CasesCaseRules(FindCaseOutlineQueryHandler(repository), SearchCharactersQueryHandler(repository, FakePortraitUrls()))
     private val owner = UserIdMother.random()
 
     @Test
@@ -115,6 +118,38 @@ class CasesCaseRulesTest {
                 },
                 rules.evidences(case.id, owner, StageNumberMother.of(2)),
             )
+        }
+
+    @Test
+    fun `the characters of an owned case are returned with their id and name`() =
+        runTest {
+            val ada = CharacterMother.random(id = CasesCharacterIdMother.of("ada"), name = CasesCharacterNameMother.of("Ada"))
+            val bob = CharacterMother.random(id = CasesCharacterIdMother.of("bob"), name = CasesCharacterNameMother.of("Bob"))
+            val case = CaseMother.random(ownerId = owner, characters = listOf(ada, bob), stages = StageMother.distinct(1, ada.id), phoneEvents = emptyList())
+            repository.save(case)
+
+            assertEquals(
+                listOf(
+                    CharacterOutlineMother.random(CharacterIdMother.of("ada"), CharacterNameMother.of("Ada")),
+                    CharacterOutlineMother.random(CharacterIdMother.of("bob"), CharacterNameMother.of("Bob")),
+                ),
+                rules.characters(case.id, owner),
+            )
+        }
+
+    @Test
+    fun `a case of another user has no characters to return`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertNull(rules.characters(case.id, owner))
+        }
+
+    @Test
+    fun `an unknown case has no characters to return`() =
+        runTest {
+            assertNull(rules.characters(CaseIdMother.random(), owner))
         }
 
     @Test

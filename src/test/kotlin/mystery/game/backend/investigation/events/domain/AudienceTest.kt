@@ -11,6 +11,7 @@ class AudienceTest {
         mapOf(
             Audience.Everyone to setOf(DISPLAY, LEAD, DETECTIVE),
             Audience.DisplayAndLead to setOf(DISPLAY, LEAD),
+            Audience.DisplayOnly to setOf(DISPLAY),
             Audience.LeadOnly to setOf(LEAD),
         )
 

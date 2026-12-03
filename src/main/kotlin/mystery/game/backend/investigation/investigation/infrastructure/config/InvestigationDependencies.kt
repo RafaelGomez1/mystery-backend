@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.config
 
+import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
@@ -42,7 +43,10 @@ class InvestigationDependencies {
     fun evidenceUrls(): EvidenceUrls = PlaceholderEvidenceUrls()
 
     @Bean
-    fun caseRules(findOutline: FindCaseOutlineQueryHandler): CaseRules = CasesCaseRules(findOutline)
+    fun caseRules(
+        findOutline: FindCaseOutlineQueryHandler,
+        searchCharacters: SearchCharactersQueryHandler,
+    ): CaseRules = CasesCaseRules(findOutline, searchCharacters)
 
     @Bean
     fun createInvestigationCommandHandler(

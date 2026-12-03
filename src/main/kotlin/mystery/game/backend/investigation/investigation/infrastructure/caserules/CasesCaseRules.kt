@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.infrastructure.caserules
 
+import mystery.game.backend.cases.cases.application.characters.SearchCharactersQuery
+import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQuery
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.cases.cases.application.outline.EvidenceView
@@ -11,6 +13,7 @@ import mystery.game.backend.cases.cases.application.outline.StageOutlineView
 import mystery.game.backend.cases.cases.application.outline.TriggerQuery
 import mystery.game.backend.investigation.investigation.domain.CaseOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.CharacterOutline
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.CharacterName
 import mystery.game.backend.investigation.investigation.domain.EvidenceId
@@ -38,7 +41,23 @@ import mystery.game.backend.shared.id.UserId
 
 class CasesCaseRules(
     private val findOutline: FindCaseOutlineQueryHandler,
+    private val searchCharacters: SearchCharactersQueryHandler,
 ) : CaseRules {
+    override suspend fun characters(
+        caseId: CaseId,
+        userId: UserId,
+    ): List<CharacterOutline>? {
+        val case = caseId.value.toString()
+        val owner = userId.value.toString()
+        findOutline.handle(FindCaseOutlineQuery.Stages(case, owner)) ?: return null
+        return searchCharacters.handle(SearchCharactersQuery(case, case, owner)).map {
+            CharacterOutline(
+                CharacterId.createOrElse(it.id) { corrupt("characterId") },
+                CharacterName.createOrElse(it.name) { corrupt("characterName") },
+            )
+        }
+    }
+
     override suspend fun outline(
         caseId: CaseId,
         userId: UserId,

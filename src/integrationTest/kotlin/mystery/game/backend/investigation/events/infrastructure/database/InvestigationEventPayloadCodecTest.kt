@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
+import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
@@ -28,6 +29,20 @@ class InvestigationEventPayloadCodecTest {
 
         assertEquals(EventType.PhoneCallReceived, type)
         assertEquals(mapOf("phoneEventId" to "event-2"), fields)
+    }
+
+    @Test
+    fun `a board updated event is encoded with no fields`() {
+        val (type, fields) = InvestigationEventPayloadCodec.encode(InvestigationEventPayloadMother.boardUpdated())
+
+        assertEquals(EventType.BoardUpdated, type)
+        assertEquals(emptyMap(), fields)
+    }
+
+    @Test
+    fun `a board updated event decodes from an empty payload and ignores leftover fields`() {
+        assertEquals(BoardUpdated, InvestigationEventPayloadCodec.decode(EventType.BoardUpdated, emptyMap<String, Any>()))
+        assertEquals(BoardUpdated, InvestigationEventPayloadCodec.decode(EventType.BoardUpdated, mapOf("extra" to 1)))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.application.record
 
+import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.CharacterName
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
@@ -62,6 +63,7 @@ class RecordInvestigationEventsCommandHandler(
     private fun RecordInvestigationEventCommand.toContent(): EventContent =
         when (this) {
             is RecordInvestigationEnded -> EventContent.Notice(InvestigationEnded)
+            is RecordBoardUpdated -> EventContent.Notice(BoardUpdated)
             is RecordStageUnlocked -> EventContent.Notice(StageUnlocked(stageId(stage)))
             is RecordStageSolutionRevealed -> EventContent.Notice(StageSolutionRevealed(stageId(stage)))
             is RecordHintRevealed -> EventContent.Notice(HintRevealed(stageId(stage), hintId(hint)))

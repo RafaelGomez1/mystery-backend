@@ -9,6 +9,7 @@ value class EventType private constructor(val value: String) {
         val InvestigationEnded = EventType("investigation.ended")
         val PhoneMessageReceived = EventType("phone.messageReceived")
         val PhoneCallReceived = EventType("phone.callReceived")
+        val BoardUpdated = EventType("board.updated")
 
         fun createOrElse(
             raw: String,

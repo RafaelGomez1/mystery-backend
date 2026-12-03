@@ -5,6 +5,13 @@ import mystery.game.backend.cases.cases.application.characters.CharacterView
 import mystery.game.backend.cases.cases.application.characters.SearchCharactersQuery
 import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
 import mystery.game.backend.cases.cases.infrastructure.rest.searchcharacters.SearchCharactersController
+import mystery.game.backend.investigation.board.application.add.AddNoteCommandHandler
+import mystery.game.backend.investigation.board.application.search.SearchBoardNotesQuery
+import mystery.game.backend.investigation.board.application.search.SearchBoardNotesQueryHandler
+import mystery.game.backend.investigation.board.infrastructure.rest.BoardExceptionHandler
+import mystery.game.backend.investigation.board.infrastructure.rest.add.AddBoardNoteController
+import mystery.game.backend.investigation.board.infrastructure.rest.search.SearchBoardNotesController
+import mystery.game.backend.investigation.board.mother.BoardMother
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQuery
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
@@ -56,6 +63,8 @@ import kotlin.test.assertEquals
             SearchMembersController::class,
             SearchPhoneEntriesController::class,
             SearchCharactersController::class,
+            SearchBoardNotesController::class,
+            AddBoardNoteController::class,
         ],
 )
 @Import(
@@ -63,6 +72,7 @@ import kotlin.test.assertEquals
     InvestigationEventExceptionHandler::class,
     MemberExceptionHandler::class,
     PhoneExceptionHandler::class,
+    BoardExceptionHandler::class,
 )
 class ParticipantSecurityTest : AbstractControllerTest() {
     @MockitoBean
@@ -85,6 +95,12 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var searchCharactersHandler: SearchCharactersQueryHandler
+
+    @MockitoBean
+    private lateinit var searchBoardHandler: SearchBoardNotesQueryHandler
+
+    @MockitoBean
+    private lateinit var addNoteHandler: AddNoteCommandHandler
 
     @Test
     fun `a valid seat cookie of the investigation reaches the stream as the lead and sees every audience`() =
@@ -413,6 +429,106 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(authenticateHandler, searchCharactersHandler)
     }
 
+    @Test
+    fun `only the display seat reads the board`() =
+        runTest {
+            Mockito.`when`(searchBoardHandler.handle(SearchBoardNotesQuery(INVESTIGATION_ID)))
+                .thenReturn(BoardMother.open(InvestigationIdMother.of(INVESTIGATION_ID)))
+            stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            board(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isOk
+                .expectBody().json("""{"generalNotes": [], "characterNotes": []}""", JsonCompareMode.STRICT)
+        }
+
+    @Test
+    fun `the lead seat and a detective seat are forbidden to read the board with the shared error body`() =
+        runTest {
+            listOf(
+                MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+            ).forEach { member ->
+                stubAuthentication(member)
+
+                board(cookie = COOKIE_NAME to TOKEN)
+                    .expectStatus().isForbidden
+                    .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                    .expectBody().json(
+                        """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
+                        JsonCompareMode.STRICT,
+                    )
+            }
+
+            Mockito.verifyNoInteractions(searchBoardHandler)
+        }
+
+    @Test
+    fun `a board request without the seat cookie is unauthorized`() {
+        board(cookie = null).expectStatus().isUnauthorized.expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchBoardHandler)
+    }
+
+    @Test
+    fun `the seat cookie of another investigation does not open the board`() {
+        board(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchBoardHandler)
+    }
+
+    @Test
+    fun `a bearer token alone does not open the board`() {
+        client.get().uri(BOARD_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchBoardHandler)
+    }
+
+    @Test
+    fun `a failure while checking the seat of the board is answered with 500 and the shared error body`() =
+        runTest {
+            Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenThrow(IllegalStateException("database down"))
+
+            board(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+                .expectBody().json(
+                    """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}""",
+                    JsonCompareMode.STRICT,
+                )
+
+            Mockito.verifyNoInteractions(searchBoardHandler)
+        }
+
+    @Test
+    fun `the seat cookie without a bearer token does not write to the board`() {
+        client.post().uri(BOARD_PATH)
+            .cookie(COOKIE_NAME, TOKEN)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("""{"noteId": "5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68", "text": "A note"}""")
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+        client.patch().uri("$BOARD_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("""{"text": "A note"}""")
+            .exchange()
+            .expectStatus().isUnauthorized
+        client.delete().uri("$BOARD_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN).exchange()
+            .expectStatus().isUnauthorized
+
+        Mockito.verifyNoInteractions(authenticateHandler, addNoteHandler)
+    }
+
+    private fun board(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
+        client.get().uri(BOARD_PATH)
+            .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
+            .exchange()
+
     private fun characters(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
         client.get().uri(CHARACTERS_URI)
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
@@ -469,6 +585,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val OTHER_INVESTIGATION_ID = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92"
         const val EVENTS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
         const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
+        const val BOARD_PATH = "/v1/api/investigations/$INVESTIGATION_ID/board/notes"
         const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
         const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         const val CHARACTERS_PATH = "/v1/api/cases/$CASE_ID/characters"

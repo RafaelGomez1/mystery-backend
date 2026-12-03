@@ -11,6 +11,10 @@ sealed interface Audience {
         override fun roles(): Set<ParticipantRole> = setOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD)
     }
 
+    data object DisplayOnly : Audience {
+        override fun roles(): Set<ParticipantRole> = setOf(ParticipantRole.DISPLAY)
+    }
+
     data object LeadOnly : Audience {
         override fun roles(): Set<ParticipantRole> = setOf(ParticipantRole.LEAD)
     }

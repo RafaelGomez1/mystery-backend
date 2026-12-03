@@ -1,0 +1,14 @@
+{
+  "generalNotes": [
+    { "id": "{{generalNoteId}}", "text": "The butler looked nervous" }
+  ],
+  "characterNotes": [
+    {
+      "characterId": "c1",
+      "name": "Ada",
+      "notes": [
+        { "id": "{{characterNoteId}}", "text": "Ada was not at dinner" }
+      ]
+    }
+  ]
+}

@@ -32,11 +32,21 @@ class CorsTest : AbstractControllerTest() {
             .expectHeader().doesNotExist("Access-Control-Allow-Origin")
     }
 
-    private fun preflight(origin: String) =
+    @Test
+    fun `a preflight for a patch from an allowed origin is answered`() {
+        preflight(ALLOWED_ORIGIN, "PATCH")
+            .expectStatus().isOk
+            .expectHeader().value("Access-Control-Allow-Methods") { assertTrue(it.contains("PATCH")) }
+    }
+
+    private fun preflight(
+        origin: String,
+        method: String = "POST",
+    ) =
         client.mutate().baseUrl("http://api.example.test").build()
             .options().uri("/v1/api/users")
             .header("Origin", origin)
-            .header("Access-Control-Request-Method", "POST")
+            .header("Access-Control-Request-Method", method)
             .header("Access-Control-Request-Headers", "authorization, x-id-token")
             .exchange()
 

@@ -60,7 +60,7 @@ class SecurityConfiguration {
                 CorsConfiguration().apply {
                     allowedOrigins = origins
                     allowCredentials = true
-                    allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                    allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                     allowedHeaders = listOf("Authorization", "Content-Type", "Last-Event-ID", "X-Id-Token")
                     maxAge = PREFLIGHT_MAX_AGE_SECONDS
                 }

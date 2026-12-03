@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.events.infrastructure.database
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.FindInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
@@ -246,6 +247,30 @@ class MongoInvestigationEventRepositoryTest(
 
         assertEquals("investigation.ended", document.type)
         assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
+        assertEquals(emptyMap(), document.payload)
+    }
+
+    @Test
+    fun `a board updated event round-trips through the store`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val saved = event(investigationId, 1, InvestigationEventPayloadMother.boardUpdated())
+        repository.save(saved)
+
+        val found = searchAll(investigationId).single()
+
+        assertEquals(saved, found)
+        assertEquals(BoardUpdated, found.payload)
+    }
+
+    @Test
+    fun `a stored board updated event has an empty payload and only the display audience`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.boardUpdated()))
+
+        val document = stored(investigationId, 1)
+
+        assertEquals("board.updated", document.type)
+        assertEquals(setOf("DISPLAY"), document.audience.toSet())
         assertEquals(emptyMap(), document.payload)
     }
 

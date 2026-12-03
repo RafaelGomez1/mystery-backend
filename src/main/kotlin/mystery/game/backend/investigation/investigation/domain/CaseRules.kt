@@ -21,4 +21,9 @@ interface CaseRules {
         userId: UserId,
         trigger: PhoneTrigger,
     ): List<PhoneEventOutline>?
+
+    suspend fun characters(
+        caseId: CaseId,
+        userId: UserId,
+    ): List<CharacterOutline>?
 }

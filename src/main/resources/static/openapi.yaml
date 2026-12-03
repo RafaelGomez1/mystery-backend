@@ -63,6 +63,18 @@ tags:
   - name: SearchEvidences
     x-displayName: List evidences
     description: List the evidences of the current stage of an investigation and of every stage before it.
+  - name: AddBoardNote
+    x-displayName: Add a board note
+    description: Add a general note, or a note about a character, to the board of an investigation.
+  - name: EditBoardNote
+    x-displayName: Edit a board note
+    description: Change the text of a note on the board of an investigation.
+  - name: RemoveBoardNote
+    x-displayName: Remove a board note
+    description: Remove a note from the board of an investigation.
+  - name: SearchBoardNotes
+    x-displayName: List board notes
+    description: List the notes of the board of an investigation, for the display screen.
 x-tagGroups:
   - name: Users
     tags:
@@ -95,6 +107,12 @@ x-tagGroups:
   - name: Phone
     tags:
       - SearchPhoneEntries
+  - name: Board
+    tags:
+      - AddBoardNote
+      - EditBoardNote
+      - RemoveBoardNote
+      - SearchBoardNotes
 paths:
   /v1/api/users:
     post:
@@ -1342,6 +1360,281 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/board/notes:
+    get:
+      tags:
+        - SearchBoardNotes
+      operationId: searchBoardNotes
+      summary: List the notes of the board.
+      description: >
+        Returns the notes of the board: the general notes, and the notes about characters grouped by character. Notes
+        keep the order they were added in, and the character groups follow the order of their first note. The
+        `board.updated` event on the event stream tells the display that the board changed, so it reads the board again.
+        The caller is identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the
+        event stream; the `Authorization` header is ignored. Only the display seat can read the board: a seat of any
+        other role is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
+        unknown investigation is answered `401`.
+      x-seat-roles:
+        - DISPLAY
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '200':
+          description: The notes of the board.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardNotesResponse'
+        '400':
+          description: >
+            The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `BoardErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '401':
+          description: >
+            The seat cookie for this investigation is missing, unknown, belongs to another investigation or the
+            investigation is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >
+            The seat is not the display's (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation has no board (`BOARD_NOT_FOUND`). Every investigation opens its board when it is created, so
+            this reports a server-side inconsistency, not something the client can fix.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '500':
+          description: >
+            Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - AddBoardNote
+      operationId: addBoardNote
+      summary: Add a note to the board.
+      description: >
+        Adds a note to the board of the investigation and records the `board.updated` event for the display, both in one
+        transaction. Without `characterId` the note is a general note; with it the note is about that character of the
+        case, and the server resolves the character's name from the case: the client never sends it. The client chooses
+        the `noteId`, so the call is idempotent: adding a `noteId` that is already on the board changes nothing, records
+        no event and answers `204` too. A board holds at most 50 notes and a note text at most 500 characters. Only the
+        user who owns the investigation (the lead) can add notes, and only while the investigation is ongoing.
+      x-required-scopes:
+        - board:add-note
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddBoardNoteRequest'
+      responses:
+        '204':
+          description: The note is on the board.
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or `noteId` or `text` is missing;
+            `INVALID_INVESTIGATION_ID`, `INVALID_USER_ID`, `INVALID_NOTE_ID`, `INVALID_NOTE_TEXT` or `INVALID_CHARACTER_ID`
+            (`BoardErrorResponse`) when a value is rejected by the domain.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/BoardErrorResponse'
+        '401':
+          description: >
+            The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >
+            The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`), the
+            investigation has no board (`BOARD_NOT_FOUND`), the case is not found for the user (`CASE_NOT_FOUND`) or the
+            character is not in the case (`CHARACTER_NOT_IN_CASE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '409':
+          description: >
+            The investigation is no longer ongoing (`INVESTIGATION_NOT_ACTIVE`) or the board already holds 50 notes
+            (`BOARD_FULL`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '500':
+          description: >
+            Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/board/notes/{noteId}:
+    patch:
+      tags:
+        - EditBoardNote
+      operationId: editBoardNote
+      summary: Change the text of a note on the board.
+      description: >
+        Replaces the text of the note and records the `board.updated` event for the display, both in one transaction.
+        Sending the text the note already has changes nothing and records no event. Only the user who owns the
+        investigation (the lead) can edit notes, and only while the investigation is ongoing.
+      x-required-scopes:
+        - board:edit-note
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+        - $ref: '#/components/parameters/NoteIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditBoardNoteRequest'
+      responses:
+        '204':
+          description: The note has the new text.
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or `text` is missing;
+            `INVALID_INVESTIGATION_ID`, `INVALID_USER_ID`, `INVALID_NOTE_ID` or `INVALID_NOTE_TEXT` (`BoardErrorResponse`) when a
+            value is rejected by the domain.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/BoardErrorResponse'
+        '401':
+          description: >
+            The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >
+            The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`), the
+            investigation has no board (`BOARD_NOT_FOUND`) or the note is not on the board (`NOTE_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '409':
+          description: >
+            The investigation is no longer ongoing (`INVESTIGATION_NOT_ACTIVE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '500':
+          description: >
+            Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - RemoveBoardNote
+      operationId: removeBoardNote
+      summary: Remove a note from the board.
+      description: >
+        Removes the note and records the `board.updated` event for the display, both in one transaction. Removing a note
+        that is not on the board changes nothing, records no event and answers `204` too. Only the user who owns the
+        investigation (the lead) can remove notes, and only while the investigation is ongoing.
+      x-required-scopes:
+        - board:remove-note
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+        - $ref: '#/components/parameters/NoteIdPath'
+      responses:
+        '204':
+          description: The note is not on the board.
+        '400':
+          description: >
+            `INVALID_INVESTIGATION_ID`, `INVALID_USER_ID` or `INVALID_NOTE_ID` (`BoardErrorResponse`) when a value is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '401':
+          description: >
+            The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >
+            The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`) or the
+            investigation has no board (`BOARD_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '409':
+          description: >
+            The investigation is no longer ongoing (`INVESTIGATION_NOT_ACTIVE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardErrorResponse'
+        '500':
+          description: >
+            Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   headers:
     PartSetCookie:
@@ -1403,6 +1696,13 @@ components:
       in: path
       required: true
       description: Identifier (UUID) of the hint of the stage. Validated by the domain.
+      schema:
+        type: string
+    NoteIdPath:
+      name: noteId
+      in: path
+      required: true
+      description: Identifier (UUID) of the note on the board. Validated by the domain.
       schema:
         type: string
     MemberIdPath:
@@ -2045,6 +2345,7 @@ components:
       enum:
         - EVERYONE
         - DISPLAY_AND_LEAD
+        - DISPLAY_ONLY
         - LEAD_ONLY
     InvestigationEventPayload:
       type: object
@@ -2289,7 +2590,7 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `phone.messageReceived` or `phone.callReceived`.
+            `phone.messageReceived`, `phone.callReceived` or `board.updated`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:
@@ -2321,7 +2622,7 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `phone.messageReceived` or `phone.callReceived`.
+            `phone.messageReceived`, `phone.callReceived` or `board.updated`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:
@@ -2341,6 +2642,101 @@ components:
         expiresAt:
           type: string
           format: date-time
+    BoardErrorCode:
+      type: string
+      description: Stable codes for board failures, one per business failure of the model.
+      enum:
+        - INVALID_INVESTIGATION_ID
+        - INVALID_USER_ID
+        - INVALID_NOTE_ID
+        - INVALID_NOTE_TEXT
+        - INVALID_CHARACTER_ID
+        - INVESTIGATION_NOT_FOUND
+        - INVESTIGATION_NOT_ACTIVE
+        - BOARD_NOT_FOUND
+        - NOTE_NOT_FOUND
+        - BOARD_FULL
+        - CASE_NOT_FOUND
+        - CHARACTER_NOT_IN_CASE
+    BoardErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - code
+        - error
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/BoardErrorCode'
+        error:
+          type: string
+          description: Short, stable, client-safe message.
+    AddBoardNoteRequest:
+      type: object
+      required:
+        - noteId
+        - text
+      properties:
+        noteId:
+          type: string
+          description: Identifier (UUID) the client chooses for the note. Adding an id already on the board changes nothing. Validated by the domain.
+        text:
+          type: string
+          description: Text of the note, 1 to 500 characters and not blank. Validated by the domain.
+        characterId:
+          type: string
+          description: Identifier of a character of the case. Absent for a general note. The server resolves the character's name.
+    EditBoardNoteRequest:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          description: New text of the note, 1 to 500 characters and not blank. Validated by the domain.
+    BoardNoteResponse:
+      type: object
+      required:
+        - id
+        - text
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+    CharacterBoardNotesResponse:
+      type: object
+      required:
+        - characterId
+        - name
+        - notes
+      properties:
+        characterId:
+          type: string
+        name:
+          type: string
+          description: Name of the character in the case, as it was when the first note about it was added.
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardNoteResponse'
+    BoardNotesResponse:
+      type: object
+      required:
+        - generalNotes
+        - characterNotes
+      properties:
+        generalNotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardNoteResponse'
+        characterNotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CharacterBoardNotesResponse'
     MemberErrorCode:
       type: string
       description: Stable codes for member failures, one per business failure of the model.

@@ -109,6 +109,9 @@ abstract class AbstractE2ETest {
     companion object {
         private val PLAYER_PERMISSIONS =
             listOf(
+                "board:add-note",
+                "board:edit-note",
+                "board:remove-note",
                 "cases:search",
                 "investigations:create",
                 "investigations:finish",

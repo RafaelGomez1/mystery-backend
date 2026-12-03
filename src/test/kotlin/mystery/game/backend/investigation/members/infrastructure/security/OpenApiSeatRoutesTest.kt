@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.members.infrastructure.security
 
+import mystery.game.backend.shared.security.ParticipantRole
 import org.junit.jupiter.api.Test
 import org.yaml.snakeyaml.Yaml
 import kotlin.test.assertEquals
@@ -24,6 +25,20 @@ class OpenApiSeatRoutesTest {
             val parameters = (operation["parameters"] as List<*>).map { (it as Map<*, *>)["\$ref"] }
             assertEquals(true, "#/components/parameters/InvestigationIdQuery" in parameters, "${route.pattern} does not declare the investigation query parameter")
         }
+    }
+
+    @Test
+    fun `the seat roles declared in the contract are exactly the roles of the seat routes`() {
+        val paths = document()["paths"] as Map<*, *>
+        val declared =
+            SEAT_ROUTES.associate { route ->
+                val operation = (paths[route.pattern] as Map<*, *>)["get"] as Map<*, *>
+                val roles = (operation["x-seat-roles"] as List<*>?)?.map { ParticipantRole.valueOf(it.toString()) }?.toSet()
+                route.pattern to (roles ?: ParticipantRole.entries.toSet())
+            }
+        val enforced = SEAT_ROUTES.associate { it.pattern to it.roles }
+
+        assertEquals(enforced, declared)
     }
 
     private fun cookieOperationPaths(): Set<String> =
