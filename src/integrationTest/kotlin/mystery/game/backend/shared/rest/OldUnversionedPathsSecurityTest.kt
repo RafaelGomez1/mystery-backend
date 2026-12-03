@@ -142,7 +142,7 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
                 HttpMethod.POST to INVESTIGATIONS,
                 HttpMethod.POST to "$ID/events",
                 HttpMethod.GET to "$ID/events",
-                HttpMethod.GET to "$ID/phone/entries",
+                HttpMethod.GET to "$ID/phone",
                 HttpMethod.POST to "$ID/invite-code",
                 HttpMethod.GET to "$ID/members",
                 HttpMethod.DELETE to "$ID/members/$MEMBER_ID",

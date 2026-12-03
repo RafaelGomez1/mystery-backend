@@ -15,14 +15,12 @@ class PhoneEntryReceiver(
         investigationId: InvestigationId,
         phoneEventId: PhoneEventId,
         content: PhoneEntryContent,
-    ): ReceivePhoneEntryResult {
+    ) {
         val phone =
             checkNotNull(repository.find(FindPhoneCriteria.ByInvestigation(investigationId))) {
                 "Investigation ${investigationId.value} has no phone"
             }
         val updated = phone.receive(phoneEventId, content, clock.now())
-        if (updated === phone) return ReceivePhoneEntryResult.AlreadyReceived
-        repository.save(updated)
-        return ReceivePhoneEntryResult.Received(updated.entries.last().number.value)
+        if (updated !== phone) repository.save(updated)
     }
 }

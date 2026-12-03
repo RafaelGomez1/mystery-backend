@@ -9,6 +9,7 @@ import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.InvestigationNotice
 import mystery.game.backend.investigation.events.domain.SequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
@@ -19,7 +20,6 @@ import mystery.game.backend.investigation.events.mother.CharacterNameMother
 import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
 import mystery.game.backend.investigation.events.mother.EventContentMother
 import mystery.game.backend.investigation.events.mother.MediaKeyMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.DelayedEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.MessageTextMother
@@ -114,7 +114,7 @@ class PromoteDueDelayedEventsTest {
 
     private fun pending(
         visibleAt: OffsetDateTime,
-        payload: InvestigationEventPayload = InvestigationEventPayloadMother.hintRevealed(),
+        payload: InvestigationNotice = InvestigationEventPayloadMother.hintRevealed(),
         investigation: InvestigationId = investigationId,
         ownerId: UserId = owner,
         id: UUID = UUID.randomUUID(),
@@ -146,15 +146,11 @@ class PromoteDueDelayedEventsTest {
 
     private fun messageAnnouncement(
         id: String,
-        entryNumber: Int,
-    ): InvestigationEventPayload =
-        InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of(id), PhoneEntryNumberMother.of(entryNumber))
+    ): InvestigationEventPayload = InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of(id))
 
     private fun callAnnouncement(
         id: String,
-        entryNumber: Int,
-    ): InvestigationEventPayload =
-        InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of(id), PhoneEntryNumberMother.of(entryNumber))
+    ): InvestigationEventPayload = InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of(id))
 
     private fun storedMessage(
         id: String,
@@ -260,7 +256,7 @@ class PromoteDueDelayedEventsTest {
 
             phones.assertContains(phoneWith(storedMessage("m1", 1, text = "hello")))
             repository.assertCount(1)
-            repository.assertContains(recorded(messageAnnouncement("m1", 1), 1))
+            repository.assertContains(recorded(messageAnnouncement("m1"), 1))
             delayedEvents.assertEmpty()
             transactions.assertRanTimes(2)
         }
@@ -275,7 +271,7 @@ class PromoteDueDelayedEventsTest {
 
             phones.assertContains(phoneWith(storedCall("c1", 1)))
             repository.assertCount(1)
-            repository.assertContains(recorded(callAnnouncement("c1", 1), 1))
+            repository.assertContains(recorded(callAnnouncement("c1"), 1))
             delayedEvents.assertEmpty()
         }
 
@@ -289,7 +285,7 @@ class PromoteDueDelayedEventsTest {
             handler.handle(command())
 
             phones.assertContains(phoneWith(storedMessage("old", 1, now.minusDays(1)), storedCall("older", 2, now.minusDays(1)), storedMessage("m1", 3)))
-            repository.assertContains(recorded(messageAnnouncement("m1", 3), 1))
+            repository.assertContains(recorded(messageAnnouncement("m1"), 1))
         }
 
     @Test
@@ -303,12 +299,12 @@ class PromoteDueDelayedEventsTest {
 
             phones.assertContains(phoneWith(storedMessage("m1", 1)))
             repository.assertCount(1)
-            repository.assertContains(recorded(messageAnnouncement("m1", 1), 1))
+            repository.assertContains(recorded(messageAnnouncement("m1"), 1))
             delayedEvents.assertEmpty()
         }
 
     @Test
-    fun `two pending rows of the same phone event yield one entry and one event`() =
+    fun `two pending rows of the same phone event yield one entry and two lean events`() =
         runTest {
             pendingContent(now.minusSeconds(10), messageContent("m1", "first"))
             pendingContent(now.minusSeconds(5), messageContent("m1", "second"))
@@ -317,13 +313,14 @@ class PromoteDueDelayedEventsTest {
             handler.handle(command())
 
             phones.assertContains(phoneWith(storedMessage("m1", 1, text = "first")))
-            repository.assertCount(1)
-            repository.assertContains(recorded(messageAnnouncement("m1", 1), 1))
+            repository.assertCount(2)
+            repository.assertContains(recorded(messageAnnouncement("m1"), 1))
+            repository.assertContains(recorded(messageAnnouncement("m1"), 2))
             delayedEvents.assertEmpty()
         }
 
     @Test
-    fun `a phone event already stored is not announced again when its delayed row is promoted`() =
+    fun `a phone event already stored keeps its entry and is announced when its delayed row is promoted`() =
         runTest {
             phones.elements[investigationId] = phoneWith(storedMessage("m1", 1, now.minusDays(1)))
             pendingContent(now.minusSeconds(5), messageContent("m1"))
@@ -331,9 +328,9 @@ class PromoteDueDelayedEventsTest {
 
             handler.handle(command())
 
-            repository.assertEmpty()
-            allocator.assertNothingAllocated()
             phones.assertContains(phoneWith(storedMessage("m1", 1, now.minusDays(1))))
+            repository.assertCount(1)
+            repository.assertContains(recorded(messageAnnouncement("m1"), 1))
             delayedEvents.assertEmpty()
         }
 
@@ -521,7 +518,7 @@ class PromoteDueDelayedEventsTest {
             repository.assertCount(2)
             repository.assertContains(
                 recorded(
-                    messageAnnouncement("now", 1),
+                    messageAnnouncement("now"),
                     1,
                 ),
             )
@@ -540,7 +537,7 @@ class PromoteDueDelayedEventsTest {
             fun message(id: String) =
                 RecordPhoneMessageReceived(investigationId.value.toString(), id, 30, PhoneSenderToRecord.Unknown("caller"), PhoneContentToRecord.Text("text of $id"))
 
-            fun payload(id: String, number: Int) = messageAnnouncement(id, number)
+            fun payload(id: String) = messageAnnouncement(id)
 
             val later = now.plusSeconds(31)
             clock.willReturn(now)
@@ -550,9 +547,9 @@ class PromoteDueDelayedEventsTest {
             handler.handle(command())
 
             repository.assertCount(3)
-            repository.assertContains(recorded(payload("a", 1), 1, later))
-            repository.assertContains(recorded(payload("b", 2), 2, later))
-            repository.assertContains(recorded(payload("c", 3), 3, later))
+            repository.assertContains(recorded(payload("a"), 1, later))
+            repository.assertContains(recorded(payload("b"), 2, later))
+            repository.assertContains(recorded(payload("c"), 3, later))
             delayedEvents.assertEmpty()
         }
 

@@ -8,7 +8,6 @@ import mystery.game.backend.investigation.events.mother.EventDelayMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.MediaKeyMother
 import mystery.game.backend.investigation.events.mother.MessageTextMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -104,14 +103,6 @@ class DelayedEventTest {
                 )
 
             assertEquals(content, event.payload)
-        }
-    }
-
-    @Test
-    fun `a phone entry number accepts one and above and rejects zero and negatives`() {
-        assertEquals(1, PhoneEntryNumberMother.of(1).value)
-        listOf(0, -1).forEach { raw ->
-            assertFailsWith<IllegalArgumentException>("raw=[$raw]") { PhoneEntryNumber.createOrElse(raw) { invalid } }
         }
     }
 

@@ -2,9 +2,9 @@ package mystery.game.backend.investigation.events.domain
 
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import org.junit.jupiter.api.Test
+import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -20,10 +20,13 @@ class InvestigationEventPayloadTest {
             Triple(PhoneCallReceived::class, "phone.callReceived", Audience.Everyone),
         )
 
+    private fun payloadTypes(type: KClass<*> = InvestigationEventPayload::class): Set<KClass<*>> =
+        type.sealedSubclasses.flatMap { if (it.isSealed) payloadTypes(it) else listOf(it) }.toSet()
+
     @Test
     fun `every payload type has a mother factory`() {
         assertEquals(
-            InvestigationEventPayload::class.sealedSubclasses.toSet(),
+            payloadTypes(),
             InvestigationEventPayloadMother.factories.keys,
         )
     }
@@ -31,7 +34,7 @@ class InvestigationEventPayloadTest {
     @Test
     fun `every payload type has an expected audience entry`() {
         assertEquals(
-            InvestigationEventPayload::class.sealedSubclasses.toSet(),
+            payloadTypes(),
             expectedAudiences.map { it.first }.toSet(),
         )
     }
@@ -64,12 +67,11 @@ class InvestigationEventPayloadTest {
     }
 
     @Test
-    fun `phone payloads are built from a phone event id and an entry number`() {
+    fun `phone payloads are built from the phone event id only`() {
         val id = PhoneEventIdMother.of("phone-1")
-        val number = PhoneEntryNumberMother.of(4)
 
-        assertEquals(PhoneMessageReceived(id, number), InvestigationEventPayloadMother.phoneMessageReceived(id, number))
-        assertEquals(PhoneCallReceived(id, number), InvestigationEventPayloadMother.phoneCallReceived(id, number))
+        assertEquals(PhoneMessageReceived(id), InvestigationEventPayloadMother.phoneMessageReceived(id))
+        assertEquals(PhoneCallReceived(id), InvestigationEventPayloadMother.phoneCallReceived(id))
     }
 
     @Test

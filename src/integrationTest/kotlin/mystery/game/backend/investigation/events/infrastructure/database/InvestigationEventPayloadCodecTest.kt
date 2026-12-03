@@ -3,7 +3,6 @@ package mystery.game.backend.investigation.events.infrastructure.database
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -11,24 +10,24 @@ import kotlin.test.assertFailsWith
 
 class InvestigationEventPayloadCodecTest {
     private val message =
-        InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of("event-1"), PhoneEntryNumberMother.of(3))
+        InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of("event-1"))
     private val call =
-        InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of("event-2"), PhoneEntryNumberMother.of(4))
+        InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of("event-2"))
 
     @Test
-    fun `a phone message event is encoded with only its phone event id and entry number`() {
+    fun `a phone message event is encoded with only its phone event id`() {
         val (type, fields) = InvestigationEventPayloadCodec.encode(message)
 
         assertEquals(EventType.PhoneMessageReceived, type)
-        assertEquals(mapOf("phoneEventId" to "event-1", "entryNumber" to 3), fields)
+        assertEquals(mapOf("phoneEventId" to "event-1"), fields)
     }
 
     @Test
-    fun `a phone call event is encoded with only its phone event id and entry number`() {
+    fun `a phone call event is encoded with only its phone event id`() {
         val (type, fields) = InvestigationEventPayloadCodec.encode(call)
 
         assertEquals(EventType.PhoneCallReceived, type)
-        assertEquals(mapOf("phoneEventId" to "event-2", "entryNumber" to 4), fields)
+        assertEquals(mapOf("phoneEventId" to "event-2"), fields)
     }
 
     @Test
@@ -47,19 +46,19 @@ class InvestigationEventPayloadCodecTest {
     fun `a phone event with a blank phone event id is corrupt`() = assertCorrupt(call, replace("phoneEventId", " "))
 
     @Test
-    fun `a phone event without an entry number is corrupt`() {
-        assertCorrupt(message, without("entryNumber"))
-        assertCorrupt(call, without("entryNumber"))
+    fun `a phone event stored with leftover fields still decodes from its phone event id`() {
+        assertEquals(
+            message,
+            InvestigationEventPayloadCodec.decode(EventType.PhoneMessageReceived, mapOf("phoneEventId" to "event-1", "entryNumber" to 3)),
+        )
+        assertEquals(
+            call,
+            InvestigationEventPayloadCodec.decode(EventType.PhoneCallReceived, mapOf("phoneEventId" to "event-2", "entryNumber" to "x", "extra" to true)),
+        )
     }
 
     @Test
-    fun `a phone event whose entry number is not a number is corrupt`() = assertCorrupt(message, replace("entryNumber", "3"))
-
-    @Test
-    fun `a phone event whose entry number is below one is corrupt`() = assertCorrupt(call, replace("entryNumber", 0))
-
-    @Test
-    fun `a phone event stored with the old sender and content shape is corrupt`() {
+    fun `a phone event stored with the old sender and content shape decodes from its phone event id`() {
         val old =
             mapOf(
                 "phoneEventId" to "event-1",
@@ -67,7 +66,7 @@ class InvestigationEventPayloadCodecTest {
                 "content" to mapOf("kind" to "text", "text" to "hi"),
             )
 
-        assertFailsWith<IllegalStateException> { InvestigationEventPayloadCodec.decode(EventType.PhoneMessageReceived, old) }
+        assertEquals(message, InvestigationEventPayloadCodec.decode(EventType.PhoneMessageReceived, old))
     }
 
     @Test

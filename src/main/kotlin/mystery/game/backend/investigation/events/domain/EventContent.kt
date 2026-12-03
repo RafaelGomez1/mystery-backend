@@ -1,7 +1,7 @@
 package mystery.game.backend.investigation.events.domain
 
 sealed interface EventContent {
-    data class Notice(val payload: InvestigationEventPayload) : EventContent
+    data class Notice(val payload: InvestigationNotice) : EventContent
 
     data class PhoneMessage(
         val phoneEventId: PhoneEventId,

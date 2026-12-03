@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPhoneEntryNumber
+import mystery.game.backend.investigation.phone.domain.exception.PhoneNotFound
 import mystery.game.backend.investigation.phone.domain.PageSize
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.investigation.phone.mother.PhoneMother
@@ -76,8 +77,16 @@ class SearchPhoneEntriesTest {
         }
 
     @Test
-    fun `an investigation without a phone has no entries`() =
+    fun `an investigation without a phone is rejected as phone not found`() =
         runTest {
+            assertFailsWith<PhoneNotFound> { handler.handle(query()) }
+        }
+
+    @Test
+    fun `an opened phone without entries returns an empty list`() =
+        runTest {
+            repository.elements[investigationId] = PhoneMother.open(investigationId)
+
             assertEquals(emptyList(), handler.handle(query()))
         }
 
@@ -85,6 +94,7 @@ class SearchPhoneEntriesTest {
     fun `the entries of another investigation are not returned`() =
         runTest {
             repository.elements[InvestigationIdMother.random()] = PhoneMother.withEntries(2)
+            repository.elements[investigationId] = PhoneMother.open(investigationId)
 
             assertEquals(emptyList(), handler.handle(query()))
         }

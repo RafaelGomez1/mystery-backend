@@ -272,7 +272,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100))).thenReturn(emptyList())
 
-            client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/phone/entries")
+            client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/phone")
                 .cookie(COOKIE_NAME, TOKEN)
                 .exchange()
                 .expectStatus().isOk
@@ -295,9 +295,11 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie does not open other paths below the phone or a write to it`() {
-        client.get().uri("$PHONE_PATH/extra").cookie(COOKIE_NAME, TOKEN).exchange()
-            .expectStatus().isUnauthorized
-            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+        listOf("$PHONE_PATH/extra", "$PHONE_PATH/entries").forEach { path ->
+            client.get().uri(path).cookie(COOKIE_NAME, TOKEN).exchange()
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+        }
         client.post().uri(PHONE_PATH).cookie(COOKIE_NAME, TOKEN).exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
@@ -365,7 +367,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         const val OTHER_INVESTIGATION_ID = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92"
         const val EVENTS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
-        const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone/entries"
+        const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
         const val COOKIE_NAME = "part-$INVESTIGATION_ID"
         const val TOKEN = "seat-token-value"
         const val UNAUTHORIZED_JSON = """{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}"""

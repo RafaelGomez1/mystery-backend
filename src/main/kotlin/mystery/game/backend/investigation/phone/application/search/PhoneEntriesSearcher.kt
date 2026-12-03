@@ -5,6 +5,7 @@ import mystery.game.backend.investigation.phone.domain.LastSeenEntry
 import mystery.game.backend.investigation.phone.domain.PageSize
 import mystery.game.backend.investigation.phone.domain.PhoneEntry
 import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.domain.exception.PhoneNotFound
 import mystery.game.backend.shared.id.InvestigationId
 
 class PhoneEntriesSearcher(private val repository: PhoneRepository) {
@@ -13,5 +14,6 @@ class PhoneEntriesSearcher(private val repository: PhoneRepository) {
         after: LastSeenEntry,
         limit: PageSize,
     ): List<PhoneEntry> =
-        repository.find(FindPhoneCriteria.ByInvestigation(investigationId))?.entriesAfter(after, limit) ?: emptyList()
+        (repository.find(FindPhoneCriteria.ByInvestigation(investigationId)) ?: throw PhoneNotFound(investigationId))
+            .entriesAfter(after, limit)
 }

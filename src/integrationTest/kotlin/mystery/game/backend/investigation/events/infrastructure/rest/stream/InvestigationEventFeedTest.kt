@@ -18,7 +18,6 @@ import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.mother.EventContentMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.investigation.phone.mother.PhoneMother
@@ -643,7 +642,7 @@ class InvestigationEventFeedTest {
         }
 
     private fun announced(event: DelayedEvent): InvestigationEventPayload =
-        PhoneMessageReceived((event.payload as EventContent.PhoneMessage).phoneEventId, PhoneEntryNumberMother.of(1))
+        PhoneMessageReceived((event.payload as EventContent.PhoneMessage).phoneEventId)
 
     private fun delayed(visibleAt: OffsetDateTime): DelayedEvent =
         DelayedEventMother

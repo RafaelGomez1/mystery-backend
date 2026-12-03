@@ -6,30 +6,30 @@
 # over http.
 #
 # The phone events on the event stream (phone.messageReceived, phone.callReceived) only announce an entry with its phoneEventId
-# and entryNumber; the content is read here. Entries come oldest first, numbered from 1 without gaps. `after` is the number of
+# (it can be announced more than once); the content is read here. Entries come oldest first, numbered from 1 without gaps. `after` is the number of
 # the last entry already received (default 0, from the first) and `limit` is at most 100 (default 100); the next page starts
 # after the `number` of the last entry returned. Media (`recording`, image and voice-note `key`) are object keys, never URLs.
 
 ### All entries
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone/entries
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone
 Accept: application/json
 
 ### The entries after number 2, at most 10
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone/entries?after=2&limit=10
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone?after=2&limit=10
 Accept: application/json
 
 ### Invalid cursor (400 INVALID_PHONE_ENTRY_NUMBER)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone/entries?after=-1
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone?after=-1
 Accept: application/json
 
 ### Invalid limit (400 INVALID_PAGE_SIZE)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone/entries?limit=0
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone?limit=0
 Accept: application/json
 
 ### Not a number (400 INVALID_REQUEST)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone/entries?after=abc
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/phone?after=abc
 Accept: application/json
 
 ### Without a seat cookie for this investigation (401 UNAUTHORIZED)
-GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/phone/entries
+GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/phone
 Accept: application/json

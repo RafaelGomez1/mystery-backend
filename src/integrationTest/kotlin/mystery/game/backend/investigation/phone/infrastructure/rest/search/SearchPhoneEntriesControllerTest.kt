@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.phone.domain.PhoneEntryContent
 import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPhoneEntryNumber
+import mystery.game.backend.investigation.phone.domain.exception.PhoneNotFound
 import mystery.game.backend.investigation.phone.domain.exception.PhoneException
 import mystery.game.backend.investigation.phone.infrastructure.rest.PhoneExceptionHandler
 import mystery.game.backend.investigation.phone.mother.CharacterIdMother
@@ -24,6 +25,7 @@ import mystery.game.backend.investigation.phone.mother.SenderLabelMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import mystery.game.backend.shared.security.ParticipantAuthentication
 import mystery.game.backend.shared.security.ParticipantRole
+import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
@@ -128,6 +130,16 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
         failure(InvalidInvestigationId("x"), SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100), "INVALID_INVESTIGATION_ID", "Invalid investigation id")
 
     @Test
+    fun `an investigation without a phone answers 404 PHONE_NOT_FOUND`() =
+        failure(
+            PhoneNotFound(InvestigationIdMother.of(INVESTIGATION_ID)),
+            SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100),
+            "PHONE_NOT_FOUND",
+            "Phone not found",
+            status = HttpStatus.NOT_FOUND,
+        )
+
+    @Test
     fun `an invalid cursor answers 400 INVALID_PHONE_ENTRY_NUMBER`() =
         failure(
             InvalidPhoneEntryNumber(-1),
@@ -190,7 +202,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
 
     @Test
     fun `every PhoneException subclass has a controller scenario`() {
-        val covered = setOf(InvalidInvestigationId::class, InvalidPhoneEntryNumber::class, InvalidPageSize::class)
+        val covered = setOf(InvalidInvestigationId::class, PhoneNotFound::class, InvalidPhoneEntryNumber::class, InvalidPageSize::class)
 
         assertEquals(PhoneException::class.sealedSubclasses.toSet(), covered)
     }
@@ -201,11 +213,12 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
         code: String,
         error: String,
         uri: String = PATH,
+        status: HttpStatus = HttpStatus.BAD_REQUEST,
     ) = runTest {
         Mockito.`when`(handler.handle(query)).thenThrow(exception)
 
         participant(ParticipantRole.DISPLAY).get().uri(uri).exchange()
-            .expectStatus().isBadRequest
+            .expectStatus().isEqualTo(status)
             .expectBody().json(errorJson(code, error), JsonCompareMode.STRICT)
     }
 
@@ -273,6 +286,6 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
     private companion object {
         const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone/entries"
+        const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
     }
 }

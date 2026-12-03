@@ -14,7 +14,6 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidSequenc
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
@@ -76,7 +75,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T09:00:00Z",
-                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "entryNumber": null},
+                  "payload": {"stage": "2", "hint": null, "phoneEventId": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -104,7 +103,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T10:30:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "entryNumber": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -171,7 +170,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
                   "createdAt": "2026-11-29T09:30:00Z",
-                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "entryNumber": null},
+                  "payload": {"stage": "3", "hint": null, "phoneEventId": null},
                   "replayed": true
                 }
                 """.trimIndent(),
@@ -306,7 +305,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         runTest {
             val event =
                 phoneEvent(
-                    InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of("message-1"), PhoneEntryNumberMother.of(4)),
+                    InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of("message-1")),
                 )
 
             assertStreamedPhoneEvent(
@@ -319,7 +318,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.messageReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1", "entryNumber": 4},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1"},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -331,7 +330,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         runTest {
             val event =
                 phoneEvent(
-                    InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of("call-1"), PhoneEntryNumberMother.of(5)),
+                    InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of("call-1")),
                 )
 
             assertStreamedPhoneEvent(
@@ -344,7 +343,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.callReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1", "entryNumber": 5},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1"},
                   "replayed": false
                 }
                 """.trimIndent(),

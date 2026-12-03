@@ -1,8 +1,13 @@
 package mystery.game.backend.investigation.phone.domain.exception
 
+import mystery.game.backend.shared.id.InvestigationId
+
 sealed class PhoneException(message: String) : RuntimeException(message)
 
 class InvalidInvestigationId(investigationId: String) : PhoneException("Invalid investigation id: $investigationId")
+
+class PhoneNotFound(investigationId: InvestigationId) :
+    PhoneException("Phone of investigation ${investigationId.value} not found")
 
 class InvalidPhoneEntryNumber(number: Int) : PhoneException("Invalid phone entry number: $number")
 

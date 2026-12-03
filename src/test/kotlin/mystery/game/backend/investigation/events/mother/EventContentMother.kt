@@ -1,7 +1,7 @@
 package mystery.game.backend.investigation.events.mother
 
 import mystery.game.backend.investigation.events.domain.EventContent
-import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.InvestigationNotice
 import mystery.game.backend.investigation.events.domain.MediaKey
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageContent
@@ -9,7 +9,7 @@ import mystery.game.backend.investigation.events.domain.PhoneSender
 import mystery.game.backend.shared.mother.TestFaker
 
 object EventContentMother {
-    fun notice(payload: InvestigationEventPayload = InvestigationEventPayloadMother.stageUnlocked()): EventContent.Notice =
+    fun notice(payload: InvestigationNotice = InvestigationEventPayloadMother.stageUnlocked()): EventContent.Notice =
         EventContent.Notice(payload)
 
     fun phoneMessage(

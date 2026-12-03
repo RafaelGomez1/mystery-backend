@@ -4,7 +4,6 @@
   "type": "phone.messageReceived",
   "audience": "EVERYONE",
   "payload": {
-    "phoneEventId": "p1",
-    "entryNumber": 1
+    "phoneEventId": "p1"
   }
 }

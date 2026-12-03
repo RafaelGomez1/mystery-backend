@@ -4,7 +4,6 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.phone.domain.MessageContent
 import mystery.game.backend.investigation.phone.domain.PhoneEntryContent
 import mystery.game.backend.investigation.phone.domain.PhoneSender
-import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.investigation.phone.mother.CharacterIdMother
 import mystery.game.backend.investigation.phone.mother.CharacterNameMother
@@ -80,9 +79,8 @@ class ReceivePhoneEntryTest {
         runTest {
             clock.willReturn(now)
 
-            val result = handler.handle(textCommand("m1", "hello"))
+            handler.handle(textCommand("m1", "hello"))
 
-            assertEquals(ReceivePhoneEntryResult.Received(1), result)
             repository.assertCount(1)
             repository.assertContains(PhoneMother.random(investigationId, listOf(entry("m1", 1, textContent("hello")))))
         }
@@ -92,9 +90,8 @@ class ReceivePhoneEntryTest {
         runTest {
             clock.willReturn(now, now, now)
 
-            val results = listOf("a", "b", "c").map { handler.handle(textCommand(it)) }
+            listOf("a", "b", "c").forEach { handler.handle(textCommand(it)) }
 
-            assertEquals(listOf(1, 2, 3).map(ReceivePhoneEntryResult::Received), results)
             repository.assertContains(
                 PhoneMother.random(
                     investigationId,
@@ -125,16 +122,14 @@ class ReceivePhoneEntryTest {
         }
 
     @Test
-    fun `receiving the same phone event again is already received and changes nothing`() =
+    fun `receiving the same phone event again does not fail and keeps exactly one entry`() =
         runTest {
             clock.willReturn(now, now.plusMinutes(1), now.plusMinutes(2))
             handler.handle(textCommand("a", "first version"))
 
-            val duplicate = handler.handle(textCommand("a", "second version"))
-            val next = handler.handle(textCommand("b"))
+            handler.handle(textCommand("a", "second version"))
+            handler.handle(textCommand("b"))
 
-            assertEquals(ReceivePhoneEntryResult.AlreadyReceived, duplicate)
-            assertEquals(ReceivePhoneEntryResult.Received(2), next)
             repository.assertContains(
                 PhoneMother.random(
                     investigationId,
@@ -164,15 +159,15 @@ class ReceivePhoneEntryTest {
             repository.elements[other] = PhoneMother.open(other)
             clock.willReturn(now, now, now)
 
-            val first = handler.handle(textCommand("a"))
-            val second = handler.handle(textCommand("a", investigation = other.value.toString()))
-            val third = handler.handle(textCommand("b", investigation = other.value.toString()))
+            handler.handle(textCommand("a"))
+            handler.handle(textCommand("a", investigation = other.value.toString()))
+            handler.handle(textCommand("b", investigation = other.value.toString()))
 
-            assertEquals(ReceivePhoneEntryResult.Received(1), first)
-            assertEquals(ReceivePhoneEntryResult.Received(1), second)
-            assertEquals(ReceivePhoneEntryResult.Received(2), third)
             repository.assertCount(2)
             repository.assertContains(PhoneMother.random(investigationId, listOf(entry("a", 1, textContent("text of a")))))
+            repository.assertContains(
+                PhoneMother.random(other, listOf(entry("a", 1, textContent("text of a")), entry("b", 2, textContent("text of b")))),
+            )
         }
 
     @Test
@@ -245,11 +240,11 @@ class ReceivePhoneEntryTest {
         }
 
     @Test
-    fun `an invalid investigation id is rejected and nothing is stored`() =
+    fun `an invalid investigation id fails loudly and nothing is stored`() =
         runTest {
             clock.willReturn(now)
 
-            assertFailsWith<InvalidInvestigationId> { handler.handle(textCommand("a", investigation = "not-a-uuid")) }
+            assertFailsWith<IllegalStateException> { handler.handle(textCommand("a", investigation = "not-a-uuid")) }
 
             repository.assertContains(PhoneMother.open(investigationId))
         }

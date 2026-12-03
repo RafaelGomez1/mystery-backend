@@ -4,7 +4,6 @@
   "type": "phone.callReceived",
   "audience": "EVERYONE",
   "payload": {
-    "phoneEventId": "{{phoneEventId}}",
-    "entryNumber": {{entryNumber}}
+    "phoneEventId": "{{phoneEventId}}"
   }
 }

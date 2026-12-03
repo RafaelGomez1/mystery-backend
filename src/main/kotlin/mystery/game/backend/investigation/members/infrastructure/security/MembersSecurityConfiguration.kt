@@ -66,7 +66,7 @@ class MembersSecurityConfiguration {
         val SEAT_PATHS =
             listOf(
                 "$API_PREFIX/investigations/{investigationId}/events",
-                "$API_PREFIX/investigations/{investigationId}/phone/entries",
+                "$API_PREFIX/investigations/{investigationId}/phone",
             )
     }
 }

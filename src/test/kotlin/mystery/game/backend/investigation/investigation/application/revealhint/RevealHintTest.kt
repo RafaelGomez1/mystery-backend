@@ -8,7 +8,6 @@ import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
 import mystery.game.backend.investigation.events.mother.EventDelayMother
 import mystery.game.backend.investigation.events.mother.PhoneSenderMother
 import mystery.game.backend.investigation.events.mother.EventContentMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother as EventsPhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother as EventsPhoneEventIdMother
 import mystery.game.backend.investigation.events.mother.MediaKeyMother as EventsMediaKeyMother
 import mystery.game.backend.investigation.events.mother.SenderLabelMother as EventsSenderLabelMother
@@ -467,8 +466,8 @@ class RevealHintTest {
 
     private fun hintTrigger(hintId: HintId = hint) = PhoneTrigger.HintRevealed(currentStage, hintId)
 
-    private fun expectedAnnouncement(entryNumber: Int = 1) =
-        PhoneMessageReceived(EventsPhoneEventIdMother.of(messageId), EventsPhoneEntryNumberMother.of(entryNumber))
+    private fun expectedAnnouncement() =
+        PhoneMessageReceived(EventsPhoneEventIdMother.of(messageId))
 
     private fun expectedCallContent() =
         EventContentMother.phoneCall(

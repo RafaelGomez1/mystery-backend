@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.events.infrastructure.database
 
 import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.EventType
+import mystery.game.backend.investigation.events.domain.InvestigationNotice
 import mystery.game.backend.investigation.events.mother.CharacterIdMother
 import mystery.game.backend.investigation.events.mother.CharacterNameMother
 import mystery.game.backend.investigation.events.mother.EventContentMother
@@ -71,19 +72,25 @@ class EventContentCodecTest {
 
     @Test
     fun `a notice is stored exactly as its event payload`() {
-        InvestigationEventPayloadMother.all().filter { it.type() != EventType.PhoneMessageReceived && it.type() != EventType.PhoneCallReceived }
+        InvestigationEventPayloadMother.all().filterIsInstance<InvestigationNotice>()
             .forEach { payload ->
                 assertEquals(InvestigationEventPayloadCodec.encode(payload), EventContentCodec.encode(EventContent.Notice(payload)), "$payload")
             }
     }
 
     @Test
-    fun `a notice that announces a phone entry cannot be stored as delayed`() {
+    fun `a stored type that decodes to a phone payload is not a notice`() {
         assertFailsWith<IllegalStateException> {
-            EventContentCodec.encode(EventContent.Notice(InvestigationEventPayloadMother.phoneMessageReceived()))
+            EventContentCodec.decode(EventType.PhoneMessageReceived, mapOf("phoneEventId" to "event-1"))
         }
-        assertFailsWith<IllegalStateException> {
-            EventContentCodec.encode(EventContent.Notice(InvestigationEventPayloadMother.phoneCallReceived()))
+    }
+
+    @Test
+    fun `a stored notice decodes to a notice`() {
+        InvestigationEventPayloadMother.all().filterIsInstance<InvestigationNotice>().forEach { payload ->
+            val (type, fields) = InvestigationEventPayloadCodec.encode(payload)
+
+            assertEquals(EventContent.Notice(payload), EventContentCodec.decode(type, fields), "$payload")
         }
     }
 

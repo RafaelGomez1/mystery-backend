@@ -46,7 +46,6 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
                 "investigationId" to investigationId,
                 "sequence" to "3",
                 "phoneEventId" to "p2",
-                "entryNumber" to "2",
             ),
             events[2].data(),
             JSONCompareMode.LENIENT,
@@ -83,7 +82,6 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
 
         assertEquals(listOf("stage.hintRevealed", "phone.messageReceived"), afterHint.map { it.event() })
         assertEquals("p1", JsonPath.read<String>(afterHint[1].data()!!, "$.payload.phoneEventId"))
-        assertEquals(1, JsonPath.read<Int>(afterHint[1].data()!!, "$.payload.entryNumber"))
         JSONAssert.assertEquals(
             FileLoaderForTest.load("phone/responses/phone-entries-message-only.json"),
             readPhone(investigationId, leadCookie),
@@ -118,7 +116,6 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
                 "investigationId" to investigationId,
                 "sequence" to "5",
                 "phoneEventId" to "p3",
-                "entryNumber" to "2",
             ),
             all[4].data(),
             JSONCompareMode.LENIENT,
@@ -149,7 +146,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
         cookieValue: String,
         query: String = "",
     ): String =
-        client.get().uri("/v1/api/investigations/$investigationId/phone/entries$query")
+        client.get().uri("/v1/api/investigations/$investigationId/phone$query")
             .cookie("part-$investigationId", cookieValue)
             .exchange()
             .expectStatus().isOk

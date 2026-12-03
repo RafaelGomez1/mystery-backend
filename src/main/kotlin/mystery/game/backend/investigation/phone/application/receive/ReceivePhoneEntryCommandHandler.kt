@@ -10,7 +10,6 @@ import mystery.game.backend.investigation.phone.domain.PhoneEventId
 import mystery.game.backend.investigation.phone.domain.PhoneRepository
 import mystery.game.backend.investigation.phone.domain.PhoneSender
 import mystery.game.backend.investigation.phone.domain.SenderLabel
-import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestigationId
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.InvestigationId
 
@@ -20,11 +19,10 @@ class ReceivePhoneEntryCommandHandler(
 ) {
     private val receiver = PhoneEntryReceiver(repository, clock)
 
-    suspend fun handle(command: ReceivePhoneEntryCommand): ReceivePhoneEntryResult {
-        val investigationId =
-            InvestigationId.createOrElse(command.investigationId) { InvalidInvestigationId(command.investigationId) }
+    suspend fun handle(command: ReceivePhoneEntryCommand) {
+        val investigationId = InvestigationId.createOrElse(command.investigationId) { corrupt("investigationId") }
         val phoneEventId = PhoneEventId.createOrElse(command.phoneEventId) { corrupt("phoneEventId") }
-        return receiver(investigationId, phoneEventId, command.entry.toDomain())
+        receiver(investigationId, phoneEventId, command.entry.toDomain())
     }
 
     private fun PhoneEntryToReceive.toDomain(): PhoneEntryContent =

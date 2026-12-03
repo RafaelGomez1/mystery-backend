@@ -9,7 +9,6 @@ import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
-import mystery.game.backend.investigation.events.domain.PhoneEntryNumber
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.events.domain.exception.EventSequenceAlreadyRecorded
@@ -17,7 +16,6 @@ import mystery.game.backend.investigation.events.domain.exception.InvestigationN
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
-import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryResult
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
@@ -60,7 +58,7 @@ class InvestigationEventRecorder(
                 )
             }
             immediate.forEach {
-                val payload = announcement(it) ?: return@forEach
+                val payload = announcement(it)
                 val sequence = allocator.next(it.investigationId)
                 if (repository.exists(ExistsInvestigationEventCriteria.BySequence(it.investigationId, sequence))) {
                     throw EventSequenceAlreadyRecorded(it.investigationId, sequence)
@@ -70,24 +68,17 @@ class InvestigationEventRecorder(
         }
     }
 
-    private suspend fun announcement(event: EventToRecord): InvestigationEventPayload? =
+    private suspend fun announcement(event: EventToRecord): InvestigationEventPayload =
         when (val content = event.payload) {
             is EventContent.Notice -> content.payload
-            is EventContent.PhoneMessage ->
-                addPhoneEntryCommandHandler.handle(phoneCommands.toCommand(event.investigationId, content)).announce { number ->
-                    PhoneMessageReceived(content.phoneEventId, number)
-                }
-            is EventContent.PhoneCall ->
-                addPhoneEntryCommandHandler.handle(phoneCommands.toCommand(event.investigationId, content)).announce { number ->
-                    PhoneCallReceived(content.phoneEventId, number)
-                }
-        }
-
-    private fun ReceivePhoneEntryResult.announce(payload: (PhoneEntryNumber) -> InvestigationEventPayload): InvestigationEventPayload? =
-        when (this) {
-            is ReceivePhoneEntryResult.Received ->
-                payload(PhoneEntryNumber.createOrElse(entryNumber) { IllegalStateException("The phone returned the entry number $entryNumber") })
-            is ReceivePhoneEntryResult.AlreadyReceived -> null
+            is EventContent.PhoneMessage -> {
+                addPhoneEntryCommandHandler.handle(phoneCommands.toCommand(event.investigationId, content))
+                PhoneMessageReceived(content.phoneEventId)
+            }
+            is EventContent.PhoneCall -> {
+                addPhoneEntryCommandHandler.handle(phoneCommands.toCommand(event.investigationId, content))
+                PhoneCallReceived(content.phoneEventId)
+            }
         }
 
     private companion object {

@@ -4,7 +4,7 @@ import mystery.game.backend.shared.id.StageId
 
 data class StageSolutionRevealed(
     val stage: StageId,
-) : InvestigationEventPayload {
+) : InvestigationNotice {
     override fun type(): EventType = EventType.StageSolutionRevealed
 
     override fun audience(): Audience = Audience.DisplayAndLead

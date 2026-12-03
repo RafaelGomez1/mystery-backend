@@ -4,12 +4,11 @@ import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.CharacterName
 import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.EventType
+import mystery.game.backend.investigation.events.domain.InvestigationNotice
 import mystery.game.backend.investigation.events.domain.MediaKey
 import mystery.game.backend.investigation.events.domain.MessageText
-import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageContent
-import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.PhoneSender
 import mystery.game.backend.investigation.events.domain.SenderLabel
 
@@ -32,12 +31,7 @@ object EventContentCodec {
 
     fun encode(content: EventContent): Pair<EventType, Map<String, Any>> =
         when (content) {
-            is EventContent.Notice -> {
-                check(content.payload !is PhoneMessageReceived && content.payload !is PhoneCallReceived) {
-                    "A delayed notice cannot announce a phone entry"
-                }
-                InvestigationEventPayloadCodec.encode(content.payload)
-            }
+            is EventContent.Notice -> InvestigationEventPayloadCodec.encode(content.payload)
             is EventContent.PhoneMessage ->
                 EventType.PhoneMessageReceived to
                     mapOf(
@@ -63,8 +57,15 @@ object EventContentCodec {
                 EventContent.PhoneMessage(phoneEventId(fields), sender(fields, SENDER), content(fields))
             EventType.PhoneCallReceived ->
                 EventContent.PhoneCall(phoneEventId(fields), sender(fields, CALLER), mediaKey(fields, RECORDING))
-            else -> EventContent.Notice(InvestigationEventPayloadCodec.decode(type, fields))
+            else -> EventContent.Notice(notice(type, fields))
         }
+
+    private fun notice(
+        type: EventType,
+        fields: Map<*, *>,
+    ): InvestigationNotice =
+        InvestigationEventPayloadCodec.decode(type, fields) as? InvestigationNotice
+            ?: throw IllegalStateException("Stored event type ${type.value} is not a notice")
 
     private fun encode(sender: PhoneSender): Map<String, Any> =
         when (sender) {

@@ -30,8 +30,8 @@ class InvestigationEventResponseMapper {
             is StageUnlocked -> ApiPayload(stage = stage.value)
             is StageSolutionRevealed -> ApiPayload(stage = stage.value)
             is HintRevealed -> ApiPayload(stage = stage.value, hint = hint.value)
-            is PhoneMessageReceived -> ApiPayload(phoneEventId = phoneEventId.value, entryNumber = entryNumber.value)
-            is PhoneCallReceived -> ApiPayload(phoneEventId = phoneEventId.value, entryNumber = entryNumber.value)
+            is PhoneMessageReceived -> ApiPayload(phoneEventId = phoneEventId.value)
+            is PhoneCallReceived -> ApiPayload(phoneEventId = phoneEventId.value)
         }
 
     private fun Audience.toApi(): InvestigationEventAudience =

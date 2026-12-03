@@ -25,9 +25,3 @@ sealed interface MessageContentToReceive {
 
     data class VoiceNote(val key: String) : MessageContentToReceive
 }
-
-sealed interface ReceivePhoneEntryResult {
-    data class Received(val entryNumber: Int) : ReceivePhoneEntryResult
-
-    data object AlreadyReceived : ReceivePhoneEntryResult
-}

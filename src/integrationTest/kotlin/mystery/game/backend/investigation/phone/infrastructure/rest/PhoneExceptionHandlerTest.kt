@@ -5,7 +5,9 @@ import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestig
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPhoneEntryNumber
 import mystery.game.backend.investigation.phone.domain.exception.PhoneException
+import mystery.game.backend.investigation.phone.domain.exception.PhoneNotFound
 import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -59,6 +61,7 @@ class PhoneExceptionHandlerTest {
         fun scenarios(): List<Scenario> =
             listOf(
                 Scenario(InvalidInvestigationId("x"), HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_INVESTIGATION_ID, "Invalid investigation id"),
+                Scenario(PhoneNotFound(InvestigationIdMother.random()), HttpStatus.NOT_FOUND, PhoneErrorCode.PHONE_NOT_FOUND, "Phone not found"),
                 Scenario(InvalidPhoneEntryNumber(-1), HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_PHONE_ENTRY_NUMBER, "Invalid phone entry number"),
                 Scenario(InvalidPageSize(0), HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_PAGE_SIZE, "Invalid page size"),
             )

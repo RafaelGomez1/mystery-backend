@@ -20,7 +20,6 @@ import mystery.game.backend.investigation.events.mother.EventDelayMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.MediaKeyMother
 import mystery.game.backend.investigation.events.mother.MessageTextMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.investigation.events.mother.PhoneMessageContentMother
 import mystery.game.backend.investigation.events.mother.PhoneSenderMother
@@ -131,13 +130,11 @@ class RecordPhoneEventsInvestigationTest {
 
     private fun textAnnouncement(
         id: String,
-        entryNumber: Int,
-    ): InvestigationEventPayload = InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of(id), PhoneEntryNumberMother.of(entryNumber))
+    ): InvestigationEventPayload = InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of(id))
 
     private fun callAnnouncement(
         id: String,
-        entryNumber: Int,
-    ): InvestigationEventPayload = InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of(id), PhoneEntryNumberMother.of(entryNumber))
+    ): InvestigationEventPayload = InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of(id))
 
     private fun storedEntry(
         id: String,
@@ -187,7 +184,7 @@ class RecordPhoneEventsInvestigationTest {
 
             repository.assertCount(2)
             repository.assertContains(recorded(InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("stage-a")), 1))
-            repository.assertContains(recorded(textAnnouncement("m1", 1), 2))
+            repository.assertContains(recorded(textAnnouncement("m1"), 2))
             delayedEvents.assertEmpty()
             transactions.assertRanTimes(1)
         }
@@ -202,7 +199,7 @@ class RecordPhoneEventsInvestigationTest {
             phones.assertCount(1)
             phones.assertContains(phoneWith(storedText("m1", 1, "hello")))
             repository.assertCount(1)
-            repository.assertContains(recorded(textAnnouncement("m1", 1), 1))
+            repository.assertContains(recorded(textAnnouncement("m1"), 1))
         }
 
     @Test
@@ -214,11 +211,11 @@ class RecordPhoneEventsInvestigationTest {
             handler.handle(listOf(text("m1")), ownerRaw)
 
             repository.assertCount(1)
-            repository.assertContains(recorded(textAnnouncement("m1", 1), 2))
+            repository.assertContains(recorded(textAnnouncement("m1"), 2))
         }
 
     @Test
-    fun `entry numbers count phone entries only while sequences count every event`() =
+    fun `entry numbers count phone entries only while event sequences count every event`() =
         runTest {
             clockForRecording(2)
 
@@ -228,8 +225,8 @@ class RecordPhoneEventsInvestigationTest {
             )
 
             repository.assertCount(4)
-            repository.assertContains(recorded(textAnnouncement("a", 1), 2))
-            repository.assertContains(recorded(callAnnouncement("b", 2), 4))
+            repository.assertContains(recorded(textAnnouncement("a"), 2))
+            repository.assertContains(recorded(callAnnouncement("b"), 4))
             phones.assertContains(phoneWith(storedText("a", 1), storedCall("b", 2)))
         }
 
@@ -286,7 +283,7 @@ class RecordPhoneEventsInvestigationTest {
             handler.handle(listOf(text("late", delay = 10), text("now"), text("later", delay = 20)), ownerRaw)
 
             repository.assertCount(1)
-            repository.assertContains(recorded(textAnnouncement("now", 1), 1))
+            repository.assertContains(recorded(textAnnouncement("now"), 1))
             phones.assertContains(phoneWith(storedText("now", 1)))
             delayedEvents.assertCount(2)
             delayedEvents.assertContains(scheduled(first, textContent("late"), 10, batchIndex = 0))
@@ -318,9 +315,9 @@ class RecordPhoneEventsInvestigationTest {
             handler.handle(listOf(text("a"), call("b"), text("c")), ownerRaw)
 
             repository.assertCount(3)
-            repository.assertContains(recorded(textAnnouncement("a", 1), 1))
-            repository.assertContains(recorded(callAnnouncement("b", 2), 2))
-            repository.assertContains(recorded(textAnnouncement("c", 3), 3))
+            repository.assertContains(recorded(textAnnouncement("a"), 1))
+            repository.assertContains(recorded(callAnnouncement("b"), 2))
+            repository.assertContains(recorded(textAnnouncement("c"), 3))
             phones.assertContains(phoneWith(storedText("a", 1), storedCall("b", 2), storedText("c", 3)))
             allocator.assertLastAllocated(investigationId, SequenceNumber.createOrElse(3) { error("bad sequence") })
         }
@@ -358,8 +355,8 @@ class RecordPhoneEventsInvestigationTest {
                 ),
             )
             repository.assertCount(3)
-            repository.assertContains(recorded(textAnnouncement("image", 2), 2))
-            repository.assertContains(recorded(textAnnouncement("voice", 3), 3))
+            repository.assertContains(recorded(textAnnouncement("image"), 2))
+            repository.assertContains(recorded(textAnnouncement("voice"), 3))
         }
 
     @Test
@@ -383,34 +380,34 @@ class RecordPhoneEventsInvestigationTest {
                 ),
             )
             repository.assertCount(2)
-            repository.assertContains(recorded(callAnnouncement("known", 1), 1))
-            repository.assertContains(recorded(callAnnouncement("unknown", 2), 2))
+            repository.assertContains(recorded(callAnnouncement("known"), 1))
+            repository.assertContains(recorded(callAnnouncement("unknown"), 2))
         }
 
     @Test
-    fun `the same phone event twice in one batch is stored and announced once`() =
+    fun `the same phone event twice in one batch is stored once but announced twice`() =
         runTest {
             clockForRecording(2)
 
             handler.handle(listOf(text("a"), text("a", text = "again")), ownerRaw)
 
-            repository.assertCount(1)
-            repository.assertContains(recorded(textAnnouncement("a", 1), 1))
             phones.assertContains(phoneWith(storedText("a", 1)))
-            allocator.assertLastAllocated(investigationId, SequenceNumber.first())
+            repository.assertCount(2)
+            repository.assertContains(recorded(textAnnouncement("a"), 1))
+            repository.assertContains(recorded(textAnnouncement("a"), 2))
         }
 
     @Test
-    fun `a phone event already stored in the phone is not announced again and takes no sequence`() =
+    fun `a phone event already stored in the phone keeps its single entry but is announced again`() =
         runTest {
             phones.elements[investigationId] = phoneWith(storedText("a", 1))
             clockForRecording(1)
 
-            handler.handle(listOf(text("a")), ownerRaw)
+            handler.handle(listOf(text("a", text = "again")), ownerRaw)
 
-            repository.assertEmpty()
-            allocator.assertNothingAllocated()
             phones.assertContains(phoneWith(storedText("a", 1)))
+            repository.assertCount(1)
+            repository.assertContains(recorded(textAnnouncement("a"), 1))
         }
 
     @Test

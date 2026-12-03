@@ -4,7 +4,6 @@ import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
-import mystery.game.backend.investigation.events.domain.PhoneEntryNumber
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
@@ -51,11 +50,9 @@ object InvestigationEventPayloadMother {
 
     fun phoneMessageReceived(
         id: PhoneEventId = PhoneEventIdMother.random(),
-        entryNumber: PhoneEntryNumber = PhoneEntryNumberMother.random(),
-    ): PhoneMessageReceived = PhoneMessageReceived(id, entryNumber)
+    ): PhoneMessageReceived = PhoneMessageReceived(id)
 
     fun phoneCallReceived(
         id: PhoneEventId = PhoneEventIdMother.random(),
-        entryNumber: PhoneEntryNumber = PhoneEntryNumberMother.random(),
-    ): PhoneCallReceived = PhoneCallReceived(id, entryNumber)
+    ): PhoneCallReceived = PhoneCallReceived(id)
 }

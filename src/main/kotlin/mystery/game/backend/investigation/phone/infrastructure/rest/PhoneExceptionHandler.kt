@@ -6,6 +6,7 @@ import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestig
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPhoneEntryNumber
 import mystery.game.backend.investigation.phone.domain.exception.PhoneException
+import mystery.game.backend.investigation.phone.domain.exception.PhoneNotFound
 import mystery.game.backend.shared.clock.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
@@ -29,6 +30,7 @@ class PhoneExceptionHandler(
         return when (e) {
             is InvalidInvestigationId ->
                 respond(HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_INVESTIGATION_ID, "Invalid investigation id")
+            is PhoneNotFound -> respond(HttpStatus.NOT_FOUND, PhoneErrorCode.PHONE_NOT_FOUND, "Phone not found")
             is InvalidPhoneEntryNumber ->
                 respond(HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_PHONE_ENTRY_NUMBER, "Invalid phone entry number")
             is InvalidPageSize -> respond(HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_PAGE_SIZE, "Invalid page size")

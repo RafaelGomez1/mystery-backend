@@ -18,7 +18,6 @@ import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.mother.EventContentMother
-import mystery.game.backend.investigation.events.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
@@ -85,7 +84,7 @@ class PromoteDelayedEventsConcurrencyTest(
 
         promote.handle(promoteCommand(investigation))
 
-        assertEquals(listOf(announced(due, 1)), storedEvents(investigation.id).map { it.payload })
+        assertEquals(listOf(announced(due)), storedEvents(investigation.id).map { it.payload })
         assertEquals(listOf(due.phoneEventId()), phoneEventIds(investigation.id))
         assertEquals(emptyList(), pending(investigation.id))
     }
@@ -101,7 +100,7 @@ class PromoteDelayedEventsConcurrencyTest(
 
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L), recorded.map { it.sequence.value })
-        assertEquals(listOf(announced(due, 1)), recorded.map { it.payload })
+        assertEquals(listOf(announced(due)), recorded.map { it.payload })
         assertEquals(listOf(due.phoneEventId()), phoneEventIds(investigation.id))
         assertEquals(emptyList(), pending(investigation.id))
     }
@@ -117,7 +116,7 @@ class PromoteDelayedEventsConcurrencyTest(
 
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L, 2L, 3L), recorded.map { it.sequence.value })
-        assertEquals(due.mapIndexed { index, event -> announced(event, index + 1) }, recorded.map { it.payload })
+        assertEquals(due.map { event -> announced(event) }, recorded.map { it.payload })
         assertEquals(due.map { it.phoneEventId() }, phoneEventIds(investigation.id))
         assertEquals(emptyList(), pending(investigation.id))
     }
@@ -178,10 +177,7 @@ class PromoteDelayedEventsConcurrencyTest(
 
     private fun DelayedEvent.phoneEventId(): String = (payload as EventContent.PhoneMessage).phoneEventId.value
 
-    private fun announced(
-        event: DelayedEvent,
-        number: Int,
-    ) = PhoneMessageReceived(PhoneEventIdMother.of(event.phoneEventId()), PhoneEntryNumberMother.of(number))
+    private fun announced(event: DelayedEvent) = PhoneMessageReceived(PhoneEventIdMother.of(event.phoneEventId()))
 
     private suspend fun phoneEventIds(investigationId: InvestigationId): List<String> =
         phones.find(FindPhoneCriteria.ByInvestigation(investigationId))?.entries.orEmpty().map { it.phoneEventId.value }

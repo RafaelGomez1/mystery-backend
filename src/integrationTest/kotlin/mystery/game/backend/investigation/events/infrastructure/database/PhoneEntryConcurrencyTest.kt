@@ -73,7 +73,7 @@ class PhoneEntryConcurrencyTest(
         )
 
     @Test
-    fun `parallel receives of the same phone event on an opened phone store one entry and announce it once`() =
+    fun `parallel receives of the same phone event on an opened phone store one entry and announce it once per committed call`() =
         runBlocking(Dispatchers.Default) {
             repeat(ROUNDS) {
                 val investigation = ongoingInvestigation()
@@ -84,7 +84,7 @@ class PhoneEntryConcurrencyTest(
                 }
 
                 assertEquals(listOf("same-event"), phoneEventIds(investigation.id))
-                assertEquals(listOf(1), announcedNumbers(investigation.id))
+                assertEquals(List(PARALLEL_REQUESTS) { "same-event" }, announcedPhoneEventIds(investigation.id))
             }
         }
 
@@ -102,11 +102,8 @@ class PhoneEntryConcurrencyTest(
                 val stored = phones.find(FindPhoneCriteria.ByInvestigation(investigation.id))!!.entries
                 assertEquals((1..PARALLEL_REQUESTS).toList(), stored.map { it.number.value })
                 assertEquals(ids.toSet(), stored.map { it.phoneEventId.value }.toSet())
-                assertEquals((1..PARALLEL_REQUESTS).toList(), announcedNumbers(investigation.id).sorted())
-                val announcedByEvent =
-                    storedEvents(investigation.id).map { it.payload as PhoneMessageReceived }
-                        .associate { it.phoneEventId.value to it.entryNumber.value }
-                assertEquals(stored.associate { it.phoneEventId.value to it.number.value }, announcedByEvent)
+                assertEquals(ids.toSet(), announcedPhoneEventIds(investigation.id).toSet())
+                assertEquals(PARALLEL_REQUESTS, announcedPhoneEventIds(investigation.id).size)
             }
         }
 
@@ -132,8 +129,8 @@ class PhoneEntryConcurrencyTest(
     private suspend fun phoneEventIds(investigationId: InvestigationId): List<String> =
         phones.find(FindPhoneCriteria.ByInvestigation(investigationId))?.entries.orEmpty().map { it.phoneEventId.value }
 
-    private suspend fun announcedNumbers(investigationId: InvestigationId): List<Int> =
-        storedEvents(investigationId).map { (it.payload as PhoneMessageReceived).entryNumber.value }
+    private suspend fun announcedPhoneEventIds(investigationId: InvestigationId): List<String> =
+        storedEvents(investigationId).map { (it.payload as PhoneMessageReceived).phoneEventId.value }
 
     private suspend fun storedEvents(investigationId: InvestigationId): List<InvestigationEvent> =
         events.search(SearchInvestigationEventsCriteria.AfterSequence(investigationId, LastSeenSequence.none(), PageSizeMother.of(50)))
