@@ -11,6 +11,7 @@ import mystery.game.backend.cases.cases.domain.exception.CaseWithoutStages
 import mystery.game.backend.cases.cases.domain.exception.CulpritNotACharacter
 import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLastStage
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
@@ -80,6 +81,8 @@ class CaseExceptionHandler(
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_CHARACTER_ID, "Duplicate character id")
             is DuplicateHintId ->
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_HINT_ID, "Duplicate hint id")
+            is DuplicateEvidenceId ->
+                respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_EVIDENCE_ID, "Duplicate evidence id")
             is DuplicatePhoneEventId ->
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_PHONE_EVENT_ID, "Duplicate phone event id")
             is CulpritSelectionNotOnLastStage ->

@@ -6,6 +6,7 @@ import mystery.game.backend.cases.cases.application.create.CharacterDefinition
 import mystery.game.backend.cases.cases.application.create.CreateCaseCommand
 import mystery.game.backend.cases.cases.application.create.CreateCaseCommandHandler
 import mystery.game.backend.cases.cases.application.create.CreateCaseResult
+import mystery.game.backend.cases.cases.application.create.EvidenceDefinition
 import mystery.game.backend.cases.cases.application.create.HintDefinition
 import mystery.game.backend.cases.cases.application.create.MessageContentDefinition
 import mystery.game.backend.cases.cases.application.create.PhoneActionDefinition
@@ -22,6 +23,7 @@ import mystery.game.backend.cases.cases.domain.exception.CaseWithoutStages
 import mystery.game.backend.cases.cases.domain.exception.CulpritNotACharacter
 import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLastStage
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
@@ -38,6 +40,7 @@ import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnk
 import mystery.game.backend.cases.cases.domain.exception.PurchaseDateInTheFuture
 import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
+import mystery.game.backend.cases.cases.mother.EvidenceIdMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
@@ -164,6 +167,8 @@ class CreateCaseControllerTest : AbstractControllerTest() {
         private val CASE_UUID = UUID.fromString(CASE_ID)
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val PURCHASE_ID = "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11"
+        private const val EVIDENCE_1 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01"
+        private const val EVIDENCE_2 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e02"
         private const val REFERENCE = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
 
         private val REQUEST =
@@ -178,7 +183,8 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 {
                   "id": "s1", "title": "Stage s1",
                   "challenge": {"type": "question", "text": "Who?", "solution": "Nobody"},
-                  "hints": [{"id": "${HintIdMother.raw("h1")}", "text": "Look closer"}]
+                  "hints": [{"id": "${HintIdMother.raw("h1")}", "text": "Look closer"}],
+                  "evidences": [{"id": "$EVIDENCE_1", "name": "Torn letter"}, {"id": "$EVIDENCE_2", "name": "Muddy boots"}]
                 },
                 {
                   "id": "s2", "title": "Stage s2",
@@ -225,11 +231,13 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                             "Stage s1",
                             ChallengeDefinition.Question("Who?", "Nobody"),
                             listOf(HintDefinition(HintIdMother.raw("h1"), "Look closer")),
+                            listOf(EvidenceDefinition(EVIDENCE_1, "Torn letter"), EvidenceDefinition(EVIDENCE_2, "Muddy boots")),
                         ),
                         StageDefinition(
                             "s2",
                             "Stage s2",
                             ChallengeDefinition.CulpritSelection("c1", "It was Ada"),
+                            emptyList(),
                             emptyList(),
                         ),
                     ),
@@ -290,6 +298,10 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 REQUEST.replace("\"delaySeconds\": 5", "\"delaySeconds\": \"soon\""),
                 REQUEST.replace("\"delaySeconds\": 5", "\"delaySeconds\": -1"),
                 REQUEST.replace("\"culprit\": \"c1\", ", ""),
+                REQUEST.replace(", \"name\": \"Torn letter\"", ""),
+                REQUEST.replace("\"id\": \"$EVIDENCE_1\", ", ""),
+                REQUEST.replace("\"id\": \"$EVIDENCE_1\"", "\"id\": \"not-a-uuid\""),
+                REQUEST.replace("\"name\": \"Torn letter\"", "\"name\": 5"),
             )
 
         @JvmStatic
@@ -299,6 +311,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
             val hint = HintIdMother.named("h1")
             val character = CharacterIdMother.of("c1")
             val event = PhoneEventIdMother.of("e1")
+            val evidence = EvidenceIdMother.of(EVIDENCE_1)
             val unprocessable = HttpStatus.UNPROCESSABLE_CONTENT
             return listOf(
                 Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
@@ -308,6 +321,12 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 Scenario(InvalidCaseReference("x"), HttpStatus.BAD_REQUEST, "INVALID_CASE_REFERENCE", "Invalid case reference"),
                 Scenario(InvalidPurchasedAt("x"), HttpStatus.BAD_REQUEST, "INVALID_PURCHASED_AT", "Invalid purchase date"),
                 Scenario(InvalidCaseContent("title"), HttpStatus.BAD_REQUEST, "INVALID_CASE_CONTENT", "Invalid case content"),
+                Scenario(
+                    InvalidCaseContent("stages[0].evidences[0].name"),
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_CASE_CONTENT",
+                    "Invalid case content",
+                ),
                 Scenario(
                     CasePurchaseConflict(purchase),
                     HttpStatus.CONFLICT,
@@ -331,6 +350,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 Scenario(DuplicateStageId(stage), unprocessable, "DUPLICATE_STAGE_ID", "Duplicate stage id"),
                 Scenario(DuplicateCharacterId(character), unprocessable, "DUPLICATE_CHARACTER_ID", "Duplicate character id"),
                 Scenario(DuplicateHintId(stage, hint), unprocessable, "DUPLICATE_HINT_ID", "Duplicate hint id"),
+                Scenario(DuplicateEvidenceId(evidence, stage), unprocessable, "DUPLICATE_EVIDENCE_ID", "Duplicate evidence id"),
                 Scenario(DuplicatePhoneEventId(event), unprocessable, "DUPLICATE_PHONE_EVENT_ID", "Duplicate phone event id"),
                 Scenario(
                     CulpritSelectionNotOnLastStage(stage),

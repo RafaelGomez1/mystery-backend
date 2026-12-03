@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.cases.domain.exception
 
 import mystery.game.backend.cases.cases.domain.CharacterId
+import mystery.game.backend.cases.cases.domain.EvidenceId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.PhoneEventId
@@ -35,6 +36,9 @@ class DuplicateCharacterId(character: CharacterId) : CaseException("Duplicate ch
 
 class DuplicateHintId(stage: StageId, hint: HintId) :
     CaseException("Duplicate hint id ${hint.value} in stage ${stage.value}")
+
+class DuplicateEvidenceId(evidence: EvidenceId, stage: StageId) :
+    CaseException("Duplicate evidence id ${evidence.value} in stage ${stage.value}")
 
 class DuplicatePhoneEventId(event: PhoneEventId) : CaseException("Duplicate phone event id: ${event.value}")
 

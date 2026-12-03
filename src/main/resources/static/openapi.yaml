@@ -213,7 +213,7 @@ paths:
           description: >
             The case breaks a rule (`CaseErrorResponse`): `PURCHASE_DATE_IN_THE_FUTURE`, `CASE_WITHOUT_STAGES`,
             `CASE_WITHOUT_CHARACTERS`, `CASE_WITHOUT_CULPRIT_SELECTION`, `DUPLICATE_STAGE_ID`,
-            `DUPLICATE_CHARACTER_ID`, `DUPLICATE_HINT_ID`, `DUPLICATE_PHONE_EVENT_ID`,
+            `DUPLICATE_CHARACTER_ID`, `DUPLICATE_HINT_ID`, `DUPLICATE_EVIDENCE_ID`, `DUPLICATE_PHONE_EVENT_ID`,
             `CULPRIT_SELECTION_NOT_ON_LAST_STAGE`, `CULPRIT_NOT_A_CHARACTER`, `PHONE_EVENT_REFERENCES_UNKNOWN_STAGE`,
             `PHONE_EVENT_REFERENCES_UNKNOWN_HINT` or `PHONE_EVENT_REFERENCES_UNKNOWN_CHARACTER`.
           content:
@@ -1434,6 +1434,7 @@ components:
         - DUPLICATE_STAGE_ID
         - DUPLICATE_CHARACTER_ID
         - DUPLICATE_HINT_ID
+        - DUPLICATE_EVIDENCE_ID
         - DUPLICATE_PHONE_EVENT_ID
         - CULPRIT_SELECTION_NOT_ON_LAST_STAGE
         - CULPRIT_NOT_A_CHARACTER
@@ -1553,6 +1554,23 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CaseHintRequest'
+        evidences:
+          type: array
+          description: The evidences of the stage. Optional, absent means none.
+          items:
+            $ref: '#/components/schemas/CaseEvidenceRequest'
+    CaseEvidenceRequest:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identifier of the evidence, unique within the case. The evidence's stored document is identified by this id.
+        name:
+          type: string
     CaseHintRequest:
       type: object
       required:

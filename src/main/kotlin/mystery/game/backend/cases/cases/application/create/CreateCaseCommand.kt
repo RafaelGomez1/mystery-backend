@@ -16,6 +16,12 @@ data class StageDefinition(
     val title: String,
     val challenge: ChallengeDefinition,
     val hints: List<HintDefinition>,
+    val evidences: List<EvidenceDefinition>,
+)
+
+data class EvidenceDefinition(
+    val id: String,
+    val name: String,
 )
 
 data class HintDefinition(

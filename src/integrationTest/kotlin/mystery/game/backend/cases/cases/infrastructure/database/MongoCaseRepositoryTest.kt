@@ -9,6 +9,11 @@ import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByPurchaseId
 import mystery.game.backend.cases.cases.domain.SearchCasesCriteria.ByOwner
 import mystery.game.backend.cases.cases.mother.CaseMother
 import mystery.game.backend.cases.cases.mother.CaseTitleMother
+import mystery.game.backend.cases.cases.mother.EvidenceIdMother
+import mystery.game.backend.cases.cases.mother.EvidenceMother
+import mystery.game.backend.cases.cases.mother.StageMother
+import mystery.game.backend.cases.cases.mother.CharacterMother
+import mystery.game.backend.cases.cases.mother.ChallengeMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.cases.cases.mother.MessageContentMother
 import mystery.game.backend.cases.cases.mother.ObjectKeyMother
@@ -165,6 +170,63 @@ class MongoCaseRepositoryTest(
         runTest {
             val case = CaseMother.random()
             jpaRepository.save(case.toDocument().copy(ownerId = "not-a-uuid"))
+
+            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+        }
+
+    @Test
+    fun `the evidences of each stage survive the round trip in order`() =
+        runTest {
+            val characters = CharacterMother.distinct(2)
+            val first = StageMother.random(
+                id = StageIdMother.of("s1"),
+                evidences = listOf("b", "a", "c").map { EvidenceMother.random(id = EvidenceIdMother.named(it)) },
+            )
+            val last = StageMother.random(
+                id = StageIdMother.of("s2"),
+                challenge = ChallengeMother.culpritSelection(characters.first().id),
+                evidences = emptyList(),
+            )
+            val case = CaseMother.random(characters = characters, stages = listOf(first, last))
+
+            repository.save(case)
+
+            val found = repository.find(ByPurchaseId(case.purchaseId))!!
+            assertEquals(first.evidences, found.stages[0].evidences)
+            assertEquals(emptyList(), found.stages[1].evidences)
+            assertEquals(case, found)
+        }
+
+    @Test
+    fun `a stored document with an invalid evidence id fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            val corrupt =
+                document.copy(
+                    stages =
+                        document.stages.mapIndexed { index, stage ->
+                            if (index == 0) stage.copy(evidences = stage.evidences.map { it.copy(id = "not-a-uuid") }) else stage
+                        },
+                )
+            jpaRepository.save(corrupt)
+
+            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+        }
+
+    @Test
+    fun `a stored document with a blank evidence name fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            val corrupt =
+                document.copy(
+                    stages =
+                        document.stages.mapIndexed { index, stage ->
+                            if (index == 0) stage.copy(evidences = stage.evidences.map { it.copy(name = " ") }) else stage
+                        },
+                )
+            jpaRepository.save(corrupt)
 
             assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
         }

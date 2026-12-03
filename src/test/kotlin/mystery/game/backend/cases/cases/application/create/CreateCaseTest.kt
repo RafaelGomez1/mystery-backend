@@ -10,6 +10,7 @@ import mystery.game.backend.cases.cases.domain.exception.CasePurchaseConflict
 import mystery.game.backend.cases.cases.domain.exception.CulpritNotACharacter
 import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLastStage
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
@@ -32,6 +33,9 @@ import mystery.game.backend.cases.cases.mother.CharacterMother
 import mystery.game.backend.cases.cases.mother.CharacterNameMother
 import mystery.game.backend.cases.cases.mother.DelayMother
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.cases.cases.mother.EvidenceIdMother
+import mystery.game.backend.cases.cases.mother.EvidenceMother
+import mystery.game.backend.cases.cases.mother.EvidenceNameMother
 import mystery.game.backend.cases.cases.mother.HintMother
 import mystery.game.backend.cases.cases.mother.HintTextMother
 import mystery.game.backend.cases.cases.mother.MessageContentMother
@@ -90,7 +94,8 @@ class CreateCaseTest {
         id: String,
         challenge: ChallengeDefinition = ChallengeDefinition.Question("Who?", "Nobody"),
         hints: List<HintDefinition> = emptyList(),
-    ) = StageDefinition(id, "Stage $id", challenge, hints)
+        evidences: List<EvidenceDefinition> = emptyList(),
+    ) = StageDefinition(id, "Stage $id", challenge, hints, evidences)
 
     private fun culpritStage(
         id: String,
@@ -204,6 +209,7 @@ class CreateCaseTest {
                                 StageTitleMother.of("Stage s1"),
                                 ChallengeMother.question(QuestionTextMother.of("Who?"), SolutionTextMother.of("Nobody")),
                                 listOf(HintMother.random(HintIdMother.named("h1"), HintTextMother.of("Look closer"))),
+                                emptyList(),
                             ),
                             StageMother.random(
                                 StageIdMother.of("s2"),
@@ -212,6 +218,7 @@ class CreateCaseTest {
                                     CharacterIdMother.of("c1"),
                                     WalkthroughTextMother.of("It was Ada"),
                                 ),
+                                emptyList(),
                                 emptyList(),
                             ),
                         ),
@@ -267,6 +274,91 @@ class CreateCaseTest {
             val result = handler.handle(command())
 
             assertEquals(Created(CaseId.from(newId)), result)
+        }
+
+    @Test
+    fun `evidences of several stages are saved in order`() =
+        runTest {
+            declareNewCase()
+            val stages =
+                listOf(
+                    stage(
+                        "s1",
+                        evidences =
+                            listOf(
+                                EvidenceDefinition(EvidenceIdMother.raw("e1"), "Knife"),
+                                EvidenceDefinition(EvidenceIdMother.raw("e2"), "Letter"),
+                            ),
+                    ),
+                    stage(
+                        "s2",
+                        ChallengeDefinition.CulpritSelection("c1", "It was Ada"),
+                        evidences = listOf(EvidenceDefinition(EvidenceIdMother.raw("e3"), "Footprint")),
+                    ),
+                )
+
+            handler.handle(command(stages = stages))
+
+            val saved = repository.elements.values.single().stages
+            val expectedFirst =
+                listOf(
+                    EvidenceMother.random(EvidenceIdMother.named("e1"), EvidenceNameMother.of("Knife")),
+                    EvidenceMother.random(EvidenceIdMother.named("e2"), EvidenceNameMother.of("Letter")),
+                )
+            val expectedSecond = listOf(EvidenceMother.random(EvidenceIdMother.named("e3"), EvidenceNameMother.of("Footprint")))
+            assertEquals(listOf(expectedFirst, expectedSecond), saved.map { it.evidences })
+        }
+
+    @Test
+    fun `a case without evidences is saved`() =
+        runTest {
+            declareNewCase()
+
+            handler.handle(command())
+
+            assertEquals(listOf(emptyList(), emptyList()), repository.elements.values.single().stages.map { it.evidences })
+        }
+
+    @Test
+    fun `an evidence id repeated inside a stage is rejected`() =
+        runTest {
+            declareNewCase()
+            val evidences =
+                listOf(
+                    EvidenceDefinition(EvidenceIdMother.raw("e1"), "Knife"),
+                    EvidenceDefinition(EvidenceIdMother.raw("e1"), "Letter"),
+                )
+
+            assertFailsWith<DuplicateEvidenceId> {
+                handler.handle(command(stages = listOf(stage("s1", evidences = evidences), culpritStage("s2"))))
+            }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `an evidence id repeated across stages is rejected`() =
+        runTest {
+            declareNewCase()
+            val evidences = listOf(EvidenceDefinition(EvidenceIdMother.raw("e1"), "Knife"))
+
+            assertFailsWith<DuplicateEvidenceId> {
+                handler.handle(command(stages = listOf(stage("s1", evidences = evidences), culpritStage("s2").copy(evidences = evidences))))
+            }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `an evidence with an invalid id or blank name is rejected with its path`() =
+        runTest {
+            val badId = listOf(EvidenceDefinition("not-a-uuid", "Knife"))
+            val blankName = listOf(EvidenceDefinition(EvidenceIdMother.raw("e1"), " "))
+
+            val idError = assertFailsWith<InvalidCaseContent> { handler.handle(command(stages = listOf(stage("s1", evidences = badId)))) }
+            val nameError = assertFailsWith<InvalidCaseContent> { handler.handle(command(stages = listOf(stage("s1", evidences = blankName)))) }
+
+            assertTrue(idError.message!!.endsWith("stages[0].evidences[0].id"), idError.message)
+            assertTrue(nameError.message!!.endsWith("stages[0].evidences[0].name"), nameError.message)
+            repository.assertEmpty()
         }
 
     @Test

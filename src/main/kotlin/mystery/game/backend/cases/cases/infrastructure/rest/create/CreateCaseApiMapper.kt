@@ -26,6 +26,7 @@ import mystery.game.backend.cases.cases.application.create.CharacterDefinition
 import mystery.game.backend.cases.cases.application.create.ChallengeDefinition
 import mystery.game.backend.cases.cases.application.create.CreateCaseCommand
 import mystery.game.backend.cases.cases.application.create.CreateCaseResult
+import mystery.game.backend.cases.cases.application.create.EvidenceDefinition
 import mystery.game.backend.cases.cases.application.create.HintDefinition
 import mystery.game.backend.cases.cases.application.create.MessageContentDefinition
 import mystery.game.backend.cases.cases.application.create.PhoneActionDefinition
@@ -50,7 +51,13 @@ class CreateCaseApiMapper {
     fun toResponse(result: CreateCaseResult): CaseCreatedResponse = CaseCreatedResponse(id = result.id.value)
 
     private fun CaseStageRequest.toDefinition() =
-        StageDefinition(id, title, challenge.toDefinition(), hints.map { HintDefinition(it.id, it.text) })
+        StageDefinition(
+            id,
+            title,
+            challenge.toDefinition(),
+            hints.map { HintDefinition(it.id, it.text) },
+            evidences.orEmpty().map { EvidenceDefinition(it.id.toString(), it.name) },
+        )
 
     private fun CaseChallengeRequest.toDefinition(): ChallengeDefinition =
         when (this) {

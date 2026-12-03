@@ -24,6 +24,10 @@ Content-Type: application/json
       "hints": [
         {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0101", "text": "Look at the guest list"},
         {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0102", "text": "Count the umbrellas by the door"}
+      ],
+      "evidences": [
+        {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01", "name": "Guest list"},
+        {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e02", "name": "Wet umbrella"}
       ]
     },
     {
@@ -33,6 +37,9 @@ Content-Type: application/json
       "hints": [
         {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0201", "text": "Time stopped in this room"},
         {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0202", "text": "Listen to the ticking"}
+      ],
+      "evidences": [
+        {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03", "name": "Brass key"}
       ]
     },
     {

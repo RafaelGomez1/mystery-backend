@@ -8,6 +8,9 @@ import mystery.game.backend.cases.cases.domain.Character
 import mystery.game.backend.cases.cases.domain.CharacterId
 import mystery.game.backend.cases.cases.domain.CharacterName
 import mystery.game.backend.cases.cases.domain.Delay
+import mystery.game.backend.cases.cases.domain.Evidence
+import mystery.game.backend.cases.cases.domain.EvidenceId
+import mystery.game.backend.cases.cases.domain.EvidenceName
 import mystery.game.backend.cases.cases.domain.Hint
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.cases.cases.domain.HintText
@@ -53,6 +56,12 @@ data class JpaStage(
     val title: String,
     val challenge: JpaChallenge,
     val hints: List<JpaHint>,
+    val evidences: List<JpaEvidence>,
+)
+
+data class JpaEvidence(
+    val id: String,
+    val name: String,
 )
 
 data class JpaHint(
@@ -144,6 +153,7 @@ private fun Stage.toDocument(): JpaStage =
                     JpaChallenge(CULPRIT_SELECTION, null, null, current.culprit.value, current.walkthrough.value)
             },
         hints = hints.map { JpaHint(it.id.value.toString(), it.text.value) },
+        evidences = evidences.map { JpaEvidence(it.id.value.toString(), it.name.value) },
     )
 
 private fun PhoneEvent.toDocument(): JpaPhoneEvent =
@@ -257,6 +267,13 @@ fun JpaCase.toDomain(): Case {
                             Hint(
                                 HintId.createOrElse(hint.id, invalid("$path.hints[$hintIndex].id")),
                                 HintText.createOrElse(hint.text, invalid("$path.hints[$hintIndex].text")),
+                            )
+                        },
+                    evidences =
+                        stage.evidences.mapIndexed { evidenceIndex, evidence ->
+                            Evidence(
+                                EvidenceId.createOrElse(evidence.id, invalid("$path.evidences[$evidenceIndex].id")),
+                                EvidenceName.createOrElse(evidence.name, invalid("$path.evidences[$evidenceIndex].name")),
                             )
                         },
                 )

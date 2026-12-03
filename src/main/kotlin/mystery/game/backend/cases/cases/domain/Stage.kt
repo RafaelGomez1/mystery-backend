@@ -8,11 +8,17 @@ data class Stage(
     val title: StageTitle,
     val challenge: Challenge,
     val hints: List<Hint>,
+    val evidences: List<Evidence>,
 )
 
 data class Hint(
     val id: HintId,
     val text: HintText,
+)
+
+data class Evidence(
+    val id: EvidenceId,
+    val name: EvidenceName,
 )
 
 sealed interface Challenge {

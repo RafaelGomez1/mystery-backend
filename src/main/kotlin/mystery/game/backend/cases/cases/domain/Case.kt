@@ -7,6 +7,7 @@ import mystery.game.backend.cases.cases.domain.exception.CaseWithoutStages
 import mystery.game.backend.cases.cases.domain.exception.CulpritNotACharacter
 import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLastStage
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
@@ -82,6 +83,12 @@ data class Case private constructor(
             characters.firstDuplicate { it.id }?.let { throw DuplicateCharacterId(it) }
             stages.forEach { stage ->
                 stage.hints.firstDuplicate { it.id }?.let { throw DuplicateHintId(stage.id, it) }
+            }
+            val seenEvidences = HashSet<EvidenceId>()
+            stages.forEach { stage ->
+                stage.evidences.forEach { evidence ->
+                    if (!seenEvidences.add(evidence.id)) throw DuplicateEvidenceId(evidence.id, stage.id)
+                }
             }
         }
 

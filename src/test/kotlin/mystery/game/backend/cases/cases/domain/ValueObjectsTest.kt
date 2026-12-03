@@ -51,6 +51,17 @@ class ValueObjectsTest {
     }
 
     @Test
+    fun `an evidence id accepts only uuids`() {
+        listOf("", "   ", "e1").forEach { raw -> assertFailsWith<Rejected> { EvidenceId.createOrElse(raw) { Rejected() } } }
+        EvidenceId.createOrElse(UUID.randomUUID().toString()) { Rejected() }
+    }
+
+    @Test
+    fun `an evidence name rejects blank values`() {
+        listOf("", "   ").forEach { raw -> assertFailsWith<Rejected> { EvidenceName.createOrElse(raw) { Rejected() } } }
+    }
+
+    @Test
     fun `reference and purchase ids accept only uuids`() {
         assertFailsWith<Rejected> { CaseReference.createOrElse("nope") { Rejected() } }
         assertFailsWith<Rejected> { PurchaseId.createOrElse("") { Rejected() } }
