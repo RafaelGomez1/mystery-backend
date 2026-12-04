@@ -3,7 +3,7 @@
 @displayCode=31973911
 
 ### Register the display (201). Registering again replaces the previous display
-POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/display
+POST {{baseUrl}}/v1/api/investigations/members/display
 Content-Type: application/json
 
 {
@@ -18,7 +18,7 @@ Content-Type: application/json
 %}
 
 ### Unknown display code (404 INVESTIGATION_NOT_JOINABLE)
-POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/display
+POST {{baseUrl}}/v1/api/investigations/members/display
 Content-Type: application/json
 
 {
@@ -33,7 +33,7 @@ Content-Type: application/json
 %}
 
 ### Missing display code (400 INVALID_REQUEST)
-POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/display
+POST {{baseUrl}}/v1/api/investigations/members/display
 Content-Type: application/json
 
 {}

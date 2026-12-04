@@ -9,10 +9,7 @@ import mystery.game.backend.investigation.members.infrastructure.rest.MemberResp
 class RegisterDisplayApiMapper {
     private val responses = MemberResponseMapper()
 
-    fun toCommand(
-        investigationId: String,
-        request: RegisterDisplayRequest,
-    ): RegisterDisplayCommand = RegisterDisplayCommand(investigationId = investigationId, displayCode = request.displayCode)
+    fun toCommand(request: RegisterDisplayRequest): RegisterDisplayCommand = RegisterDisplayCommand(displayCode = request.displayCode)
 
     fun toResponse(member: Member): MemberResponse = responses.toResponse(member)
 }

@@ -119,7 +119,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         displayCode: String,
     ): String {
         val result =
-            client.post().uri("/v1/api/investigations/$investigationId/members/display")
+            client.post().uri("/v1/api/investigations/members/display")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode))
                 .exchange()

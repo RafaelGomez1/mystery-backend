@@ -52,7 +52,7 @@ class ReplaceDisplayAtomicityTest(
         members.save(detective)
         val failing = RegisterDisplayCommandHandler(SaveFailsMemberRepository(members), investigations, tokenGenerator, idGenerator, clock, transactions)
 
-        assertFailsWith<IllegalStateException> { failing.handle(RegisterDisplayCommand(investigation.id.value.toString(), investigation.displayCode.value)) }
+        assertFailsWith<IllegalStateException> { failing.handle(RegisterDisplayCommand(investigation.displayCode.value)) }
 
         assertEquals(
             setOf(previous, detective),
@@ -70,7 +70,7 @@ class ReplaceDisplayAtomicityTest(
         members.save(detective)
         val handler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactions)
 
-        val registered = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), investigation.displayCode.value))
+        val registered = handler.handle(RegisterDisplayCommand(investigation.displayCode.value))
 
         assertEquals(
             setOf(registered.member, detective),

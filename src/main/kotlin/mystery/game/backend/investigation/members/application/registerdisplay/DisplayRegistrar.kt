@@ -12,7 +12,6 @@ import mystery.game.backend.investigation.members.domain.MemberTokenGenerator
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
-import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class DisplayRegistrar(
@@ -23,13 +22,8 @@ class DisplayRegistrar(
     private val clock: Clock,
     private val transactionRunner: TransactionRunner,
 ) {
-    suspend operator fun invoke(
-        investigationId: InvestigationId,
-        displayCode: DisplayCode,
-    ): MemberRegistration.Created {
-        val investigation =
-            investigations.find(ActiveByDisplayCode(displayCode))?.takeIf { it.id == investigationId }
-                ?: throw InvestigationNotJoinable("display code")
+    suspend operator fun invoke(displayCode: DisplayCode): MemberRegistration.Created {
+        val investigation = investigations.find(ActiveByDisplayCode(displayCode)) ?: throw InvestigationNotJoinable("display code")
         val token = tokenGenerator.generate()
         val display = Member.registerDisplay(MemberId.from(idGenerator.generateId()), investigation.id, token, clock.now())
         transactionRunner.inTransaction {

@@ -53,9 +53,9 @@ class MembersSecurityTest : AbstractControllerTest() {
     @Test
     fun `registering a display needs no token`() =
         runTest {
-            Mockito.`when`(registerDisplayHandler.handle(RegisterDisplayCommand(INVESTIGATION_ID, "04817352"))).thenReturn(MemberRegistration.Created(MemberMother.display(), MemberTokenMother.random()))
+            Mockito.`when`(registerDisplayHandler.handle(RegisterDisplayCommand("04817352"))).thenReturn(MemberRegistration.Created(MemberMother.display(), MemberTokenMother.random()))
 
-            client.post().uri("$MEMBERS_PATH/display")
+            client.post().uri("/v1/api/investigations/members/display")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("""{"displayCode": "04817352"}""")
                 .exchange()
@@ -84,7 +84,7 @@ class MembersSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the old unversioned registration paths are unauthorized without a token`() {
-        client.post().uri("/api/investigations/$INVESTIGATION_ID/members/display")
+        client.post().uri("/api/investigations/members/display")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"displayCode": "04817352"}""")
             .exchange()

@@ -6,7 +6,6 @@ import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationR
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.members.domain.MemberRole
-import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.investigation.members.fakes.FakeMemberRepository
 import mystery.game.backend.investigation.members.fakes.FakeMemberTokenGenerator
@@ -62,7 +61,7 @@ class RegisterDisplayTest {
             tokenGenerator.willReturn(token)
             clock.willReturn(now)
 
-            val registration = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+            val registration = handler.handle(RegisterDisplayCommand(displayCode.value))
             val display = registration.member
 
             assertEquals(token, registration.token)
@@ -80,7 +79,7 @@ class RegisterDisplayTest {
     fun `a second registration replaces the first display inside a transaction`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
-            val command = RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)
+            val command = RegisterDisplayCommand(displayCode.value)
             idGenerator.generateIds(firstId, secondId)
             tokenGenerator.willReturn(listOf(MemberTokenMother.random(), MemberTokenMother.random()))
             clock.willReturn(now, later)
@@ -105,7 +104,7 @@ class RegisterDisplayTest {
             tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
-            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)).member
+            val display = handler.handle(RegisterDisplayCommand(displayCode.value)).member
 
             members.assertContains(detective)
             members.assertContains(display)
@@ -122,7 +121,7 @@ class RegisterDisplayTest {
             tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
-            val display = handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value)).member
+            val display = handler.handle(RegisterDisplayCommand(displayCode.value)).member
 
             members.assertContains(otherDisplay)
             members.assertContains(display)
@@ -135,7 +134,7 @@ class RegisterDisplayTest {
             val investigation = stored(InvestigationMother.ongoing())
 
             assertFailsWith<InvestigationNotJoinable> {
-                handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+                handler.handle(RegisterDisplayCommand(displayCode.value))
             }
             members.assertEmpty()
             transactionRunner.assertRanTimes(0)
@@ -147,7 +146,7 @@ class RegisterDisplayTest {
             val investigation = stored(InvestigationMother.canceled(displayCode = displayCode))
 
             assertFailsWith<InvestigationNotJoinable> {
-                handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+                handler.handle(RegisterDisplayCommand(displayCode.value))
             }
             members.assertEmpty()
         }
@@ -158,7 +157,7 @@ class RegisterDisplayTest {
             val investigation = stored(InvestigationMother.finished(displayCode = displayCode))
 
             assertFailsWith<InvestigationNotJoinable> {
-                handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+                handler.handle(RegisterDisplayCommand(displayCode.value))
             }
             members.assertEmpty()
         }
@@ -169,7 +168,7 @@ class RegisterDisplayTest {
             val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
             listOf("", "abc", "1234567", "123456789").forEach { raw ->
                 assertFailsWith<InvestigationNotJoinable>("raw=[$raw]") {
-                    handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), raw))
+                    handler.handle(RegisterDisplayCommand(raw))
                 }
             }
             members.assertEmpty()
@@ -187,48 +186,28 @@ class RegisterDisplayTest {
             clock.willReturn(now)
 
             assertFailsWith<IllegalStateException> {
-                handler.handle(RegisterDisplayCommand(investigation.id.value.toString(), displayCode.value))
+                handler.handle(RegisterDisplayCommand(displayCode.value))
             }
             members.assertContains(existing)
             members.assertCount(1)
         }
 
     @Test
-    fun `a display code of another active investigation is not joinable and leaves every display untouched`() =
+    fun `the display code picks its investigation among several ongoing ones and leaves the other displays untouched`() =
         runTest {
-            val target = stored(InvestigationMother.ongoing())
-            val other = stored(InvestigationMother.ongoing(displayCode = displayCode))
-            val targetDisplay = MemberMother.display(investigationId = target.id)
+            val other = stored(InvestigationMother.ongoing())
+            val target = stored(InvestigationMother.ongoing(displayCode = displayCode))
             val otherDisplay = MemberMother.display(investigationId = other.id)
-            members.elements[targetDisplay.id] = targetDisplay
             members.elements[otherDisplay.id] = otherDisplay
             idGenerator.generateIds(firstId)
             tokenGenerator.willReturn(MemberTokenMother.random())
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> {
-                handler.handle(RegisterDisplayCommand(target.id.value.toString(), displayCode.value))
-            }
-            members.assertContains(targetDisplay)
+            val display = handler.handle(RegisterDisplayCommand(displayCode.value)).member
+
+            assertEquals(target.id, display.investigationId)
             members.assertContains(otherDisplay)
+            members.assertContains(display)
             members.assertCount(2)
-            transactionRunner.assertRanTimes(0)
-        }
-
-    @Test
-    fun `a malformed investigation id with a valid display code is rejected and nothing is saved`() =
-        runTest {
-            stored(InvestigationMother.ongoing(displayCode = displayCode))
-
-            assertFailsWith<InvalidInvestigationId> { handler.handle(RegisterDisplayCommand("not-a-uuid", displayCode.value)) }
-            members.assertEmpty()
-            transactionRunner.assertRanTimes(0)
-        }
-
-    @Test
-    fun `a malformed investigation id is rejected before the malformed display code`() =
-        runTest {
-            assertFailsWith<InvalidInvestigationId> { handler.handle(RegisterDisplayCommand("not-a-uuid", "abc")) }
-            members.assertEmpty()
         }
 }

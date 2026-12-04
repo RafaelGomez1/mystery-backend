@@ -13,12 +13,9 @@ class RegisterDisplayController(
 ) : RegisterDisplayApi {
     private val mapper = RegisterDisplayApiMapper()
 
-    override suspend fun registerDisplay(
-        investigationId: String,
-        registerDisplayRequest: RegisterDisplayRequest,
-    ): MemberResponse {
-        val registration = handler.handle(mapper.toCommand(investigationId, registerDisplayRequest))
-        setPartCookie(investigationId, registration.token.value)
+    override suspend fun registerDisplay(registerDisplayRequest: RegisterDisplayRequest): MemberResponse {
+        val registration = handler.handle(mapper.toCommand(registerDisplayRequest))
+        setPartCookie(registration.member.investigationId.value.toString(), registration.token.value)
         return mapper.toResponse(registration.member)
     }
 }
