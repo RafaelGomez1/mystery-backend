@@ -20,6 +20,10 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
@@ -128,6 +132,9 @@ class RevealSolutionControllerTest : AbstractControllerTest() {
         private val COMMAND = RevealSolutionCommand(INVESTIGATION_ID, STAGE_ID, USER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                InvalidCharacterId::class,
+                CharacterNotFound::class,
+                StageNotFinal::class,
                 InvalidCaseId::class,
                 InvalidHintId::class,
                 InvalidDisplayCode::class,
@@ -166,6 +173,12 @@ class RevealSolutionControllerTest : AbstractControllerTest() {
                     HttpStatus.CONFLICT,
                     "INVESTIGATION_ALREADY_FINISHED",
                     "Investigation is already finished",
+                ),
+                Scenario(
+                    InvestigationAlreadySolved(id),
+                    HttpStatus.CONFLICT,
+                    "INVESTIGATION_ALREADY_SOLVED",
+                    "Investigation is already solved",
                 ),
                 Scenario(
                     TransitionDateBeforeCurrentStatus(id, at, at.plusHours(1)),

@@ -1,5 +1,5 @@
 [
-  {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01", "name": "Guest list", "stageId": "s1", "stageNumber": 1, "documentUrl": "https://placeholder.mystery.local/evidences/7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01"},
-  {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e02", "name": "Wet umbrella", "stageId": "s1", "stageNumber": 1, "documentUrl": "https://placeholder.mystery.local/evidences/7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e02"},
-  {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03", "name": "Brass key", "stageId": "s2", "stageNumber": 2, "documentUrl": "https://placeholder.mystery.local/evidences/7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03"}
+  {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01", "name": "Guest list", "stageId": "s1", "stageNumber": 1, "documentUrl": "evidences/7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01.png"},
+  {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e02", "name": "Wet umbrella", "stageId": "s1", "stageNumber": 1, "documentUrl": "evidences/7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e02.png"},
+  {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03", "name": "Brass key", "stageId": "s2", "stageNumber": 2, "documentUrl": "evidences/7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03.png"}
 ]

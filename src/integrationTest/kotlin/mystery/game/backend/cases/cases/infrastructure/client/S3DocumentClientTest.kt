@@ -11,6 +11,8 @@ import com.github.tomakehurst.wiremock.client.WireMock.delete
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.DocumentMother
@@ -93,6 +95,22 @@ class S3DocumentClientTest {
             assertEquals("AWS4-HMAC-SHA256", query["X-Amz-Algorithm"])
             assertTrue(assertNotNull(query["X-Amz-Signature"]).isNotBlank())
             assertEquals(0, server.allServeEvents.size)
+        }
+
+    @Test
+    fun `urlOf should presign every reference when called concurrently`() =
+        runTest {
+            val client = client()
+            val references = List(20) { DocumentReferenceMother.character(characterId = CharacterIdMother.of("c$it")) }
+
+            val urls = references.map { async { client.urlOf(it) } }.awaitAll()
+
+            urls.zip(references).forEach { (url, reference) ->
+                val uri = URI.create(url.value)
+                assertEquals("/$BUCKET/${reference.caseReference.value}/characters/${reference.characterId.value}.png", uri.path)
+                assertEquals("14400", queryOf(uri)["X-Amz-Expires"])
+                assertTrue(assertNotNull(queryOf(uri)["X-Amz-Signature"]).isNotBlank())
+            }
         }
 
     @Test

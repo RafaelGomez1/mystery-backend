@@ -1,4 +1,4 @@
-# Evidences of the current stage of an investigation and of every stage before it, in stage order. documentUrl is a placeholder for now.
+# Evidences of the current stage of an investigation and of every stage before it, in stage order. documentUrl is a signed URL valid for 4 hours.
 # Authenticated only by the HttpOnly seat cookie part-<investigationId> (the Authorization header is ignored): register a seat first
 # (register-lead.http) so the IntelliJ cookie jar holds it, then set investigationId in http-client.env.json. Run the API locally with
 # COOKIE_SECURE=false, otherwise the jar will not send the cookie back over http.

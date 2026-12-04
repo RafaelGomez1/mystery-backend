@@ -5,6 +5,7 @@ import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.investigation.events.startInvestigation
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
+import mystery.game.backend.shared.withSignedUrlsAsKeys
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
@@ -24,7 +25,7 @@ class SearchEvidencesE2ETest : AbstractE2ETest() {
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/evidences-first-stage.json"),
-            readEvidences(investigationId, leadCookie),
+            withSignedUrlsAsKeys(readEvidences(investigationId, leadCookie)),
             JSONCompareMode.STRICT,
         )
 
@@ -33,7 +34,7 @@ class SearchEvidencesE2ETest : AbstractE2ETest() {
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/evidences-both-stages.json"),
-            readEvidences(investigationId, leadCookie),
+            withSignedUrlsAsKeys(readEvidences(investigationId, leadCookie)),
             JSONCompareMode.STRICT,
         )
     }

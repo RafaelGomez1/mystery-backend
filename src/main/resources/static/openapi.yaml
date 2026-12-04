@@ -190,7 +190,7 @@ paths:
         content is ignored and the existing case id is returned with `200`. A first call answers `201`.
         `caseReference` identifies the catalog case this one is a copy of; every copy shares it. `purchasedAt` cannot
         be in the future. A case needs at least one stage and one character, and its last stage, and only that one,
-        is the culprit selection. Media (`portrait`, `recording`, image and voice-note `key`) are object keys in the
+        is the culprit selection. Media (`recording`, image and voice-note `key`) are object keys in the
         media storage, never URLs.
       security: []
       requestBody:
@@ -310,8 +310,8 @@ paths:
         Returns every character of the case, in the order of the case. The caller is identified only by the
         per-investigation seat cookie `part-{investigationId}`, with the investigation named in the `investigationId`
         query parameter; the `Authorization` header is ignored and any role of the seat may read the characters. The
-        case must be the one of the seat's investigation. `imageUrl` is where the portrait can be downloaded from; for
-        now it is a placeholder.
+        case must be the one of the seat's investigation. `imageUrl` is a signed URL the portrait can be downloaded from;
+        it expires after 4 hours.
       security:
         - cookieAuth: []
       parameters:
@@ -657,7 +657,7 @@ paths:
       description: >
         Returns the evidences of every stage from the first up to and including the investigation's current stage,
         ordered by stage number and then in the order of the stage. Unlocking the next stage adds its evidences to the
-        answer. `documentUrl` is where the document can be downloaded from; for now it is a placeholder. The caller is
+        answer. `documentUrl` is a signed URL the document can be downloaded from; it expires after 4 hours. The caller is
         identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the event stream;
         the `Authorization` header is ignored and any role of the seat may read the evidences. A seat exists only for
         an active investigation, so a finished or unknown investigation is answered `401`.
@@ -1961,7 +1961,7 @@ components:
           type: string
         imageUrl:
           type: string
-          description: Where the portrait can be downloaded from. Currently a placeholder.
+          description: Signed URL of the portrait. It expires after 4 hours.
     CreateCaseRequest:
       type: object
       required:
@@ -2097,15 +2097,11 @@ components:
       required:
         - id
         - name
-        - portrait
       properties:
         id:
           type: string
         name:
           type: string
-        portrait:
-          type: string
-          description: Object key of the portrait in the media storage.
     CasePhoneEventRequest:
       type: object
       required:
@@ -2533,7 +2529,7 @@ components:
           format: int32
         documentUrl:
           type: string
-          description: Where the document can be downloaded from. Currently a placeholder.
+          description: Signed URL of the document. It expires after 4 hours.
     PhoneEntriesResponse:
       type: object
       required:

@@ -6,6 +6,7 @@ import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.investigation.events.startInvestigation
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
+import mystery.game.backend.shared.withSignedUrlsAsKeys
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
@@ -103,6 +104,6 @@ class CreateCaseE2ETest : AbstractE2ETest() {
                 .returnResult()
                 .responseBody!!
 
-        JSONAssert.assertEquals(FileLoaderForTest.load("cases/responses/characters-listed.json"), characters, JSONCompareMode.STRICT)
+        JSONAssert.assertEquals(FileLoaderForTest.load("cases/responses/characters-listed.json"), withSignedUrlsAsKeys(characters), JSONCompareMode.STRICT)
     }
 }

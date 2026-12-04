@@ -1,7 +1,5 @@
 package mystery.game.backend.investigation.investigation.infrastructure.caserules
 
-import mystery.game.backend.cases.cases.application.characters.SearchCharactersQuery
-import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQuery
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.cases.cases.application.outline.EvidenceView
@@ -13,6 +11,7 @@ import mystery.game.backend.cases.cases.application.outline.StageOutlineView
 import mystery.game.backend.cases.cases.application.outline.TriggerQuery
 import mystery.game.backend.investigation.investigation.domain.CaseOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.DocumentUrl
 import mystery.game.backend.investigation.investigation.domain.CharacterOutline
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.CharacterName
@@ -41,22 +40,17 @@ import mystery.game.backend.shared.id.UserId
 
 class CasesCaseRules(
     private val findOutline: FindCaseOutlineQueryHandler,
-    private val searchCharacters: SearchCharactersQueryHandler,
 ) : CaseRules {
     override suspend fun characters(
         caseId: CaseId,
         userId: UserId,
-    ): List<CharacterOutline>? {
-        val case = caseId.value.toString()
-        val owner = userId.value.toString()
-        findOutline.handle(FindCaseOutlineQuery.Stages(case, owner)) ?: return null
-        return searchCharacters.handle(SearchCharactersQuery(case, case, owner)).map {
+    ): List<CharacterOutline>? =
+        findOutline.handle(FindCaseOutlineQuery.Characters(caseId.value.toString(), userId.value.toString()))?.characters?.map {
             CharacterOutline(
                 CharacterId.createOrElse(it.id) { corrupt("characterId") },
                 CharacterName.createOrElse(it.name) { corrupt("characterName") },
             )
         }
-    }
 
     override suspend fun culprit(
         caseId: CaseId,
@@ -107,6 +101,7 @@ class CasesCaseRules(
             number = StageNumber.createOrElse(stageNumber) { corrupt("evidence stage number") },
             id = EvidenceId.createOrElse(id) { corrupt("evidence id") },
             name = EvidenceName.createOrElse(name) { corrupt("evidence name") },
+            documentUrl = DocumentUrl.createOrElse(documentUrl) { corrupt("evidence documentUrl") },
         )
 
     private fun PhoneTrigger.toQuery(): TriggerQuery =

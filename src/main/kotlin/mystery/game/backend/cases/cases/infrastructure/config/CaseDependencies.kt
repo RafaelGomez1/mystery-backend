@@ -6,13 +6,11 @@ import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQuery
 import mystery.game.backend.cases.cases.application.search.SearchCasesQueryHandler
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.DocumentClient
-import mystery.game.backend.cases.cases.domain.PortraitUrls
 import mystery.game.backend.cases.cases.infrastructure.client.S3Clients
 import mystery.game.backend.cases.cases.infrastructure.client.S3DocumentClient
 import mystery.game.backend.cases.cases.infrastructure.client.S3Endpoint
 import mystery.game.backend.cases.cases.infrastructure.database.JpaCaseRepository
 import mystery.game.backend.cases.cases.infrastructure.database.MongoCaseRepository
-import mystery.game.backend.cases.cases.infrastructure.generator.PlaceholderPortraitUrls
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import org.springframework.beans.factory.annotation.Value
@@ -43,16 +41,16 @@ class CaseDependencies {
     fun searchCasesQueryHandler(repository: CaseRepository): SearchCasesQueryHandler = SearchCasesQueryHandler(repository)
 
     @Bean
-    fun findCaseOutlineQueryHandler(repository: CaseRepository): FindCaseOutlineQueryHandler = FindCaseOutlineQueryHandler(repository)
-
-    @Bean
-    fun portraitUrls(): PortraitUrls = PlaceholderPortraitUrls()
+    fun findCaseOutlineQueryHandler(
+        repository: CaseRepository,
+        documentClient: DocumentClient,
+    ): FindCaseOutlineQueryHandler = FindCaseOutlineQueryHandler(repository, documentClient)
 
     @Bean
     fun searchCharactersQueryHandler(
         repository: CaseRepository,
-        portraitUrls: PortraitUrls,
-    ): SearchCharactersQueryHandler = SearchCharactersQueryHandler(repository, portraitUrls)
+        documentClient: DocumentClient,
+    ): SearchCharactersQueryHandler = SearchCharactersQueryHandler(repository, documentClient)
 
     @Bean
     fun createCaseCommandHandler(

@@ -196,8 +196,8 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 }
               ],
               "characters": [
-                {"id": "c1", "name": "Ada", "portrait": "characters/ada.png"},
-                {"id": "c2", "name": "Bob", "portrait": "characters/bob.png"}
+                {"id": "c1", "name": "Ada"},
+                {"id": "c2", "name": "Bob"}
               ],
               "phoneEvents": [
                 {
@@ -248,8 +248,8 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                     ),
                 characters =
                     listOf(
-                        CharacterDefinition("c1", "Ada", "characters/ada.png"),
-                        CharacterDefinition("c2", "Bob", "characters/bob.png"),
+                        CharacterDefinition("c1", "Ada"),
+                        CharacterDefinition("c2", "Bob"),
                     ),
                 phoneEvents =
                     listOf(

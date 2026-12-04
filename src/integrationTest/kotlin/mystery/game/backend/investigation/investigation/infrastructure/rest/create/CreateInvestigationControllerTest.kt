@@ -14,6 +14,10 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
@@ -89,7 +93,8 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
     fun `every InvestigationException subclass has a controller scenario`() {
         val coveredByRevealHint = setOf(InvalidStageId::class, InvalidHintId::class, StageNotFound::class, HintNotFound::class, StageNotCurrent::class)
         val coveredByStageOperations = setOf(SolutionNotRevealed::class, NoNextStage::class)
-        val covered = scenarios().map { it.exception::class }.toSet() + coveredByRevealHint + coveredByStageOperations
+        val coveredBySolve = setOf(InvalidCharacterId::class, CharacterNotFound::class, StageNotFinal::class, InvestigationAlreadySolved::class)
+        val covered = scenarios().map { it.exception::class }.toSet() + coveredByRevealHint + coveredByStageOperations + coveredBySolve
 
         assertEquals(InvestigationException::class.sealedSubclasses.toSet(), covered)
     }

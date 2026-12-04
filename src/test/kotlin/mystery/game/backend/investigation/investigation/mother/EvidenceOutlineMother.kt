@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.mother
 
+import mystery.game.backend.investigation.investigation.domain.DocumentUrl
 import mystery.game.backend.investigation.investigation.domain.EvidenceId
 import mystery.game.backend.investigation.investigation.domain.EvidenceName
 import mystery.game.backend.investigation.investigation.domain.EvidenceOutline
@@ -14,5 +15,6 @@ object EvidenceOutlineMother {
         number: StageNumber = StageNumberMother.random(),
         id: EvidenceId = EvidenceIdMother.random(),
         name: EvidenceName = EvidenceNameMother.random(),
-    ): EvidenceOutline = EvidenceOutline(stage, number, id, name)
+        documentUrl: DocumentUrl = DocumentUrlMother.random(),
+    ): EvidenceOutline = EvidenceOutline(stage, number, id, name, documentUrl)
 }

@@ -1,7 +1,6 @@
 package mystery.game.backend.investigation.investigation.application.searchevidences
 
 import mystery.game.backend.investigation.investigation.domain.CaseRules
-import mystery.game.backend.investigation.investigation.domain.EvidenceUrls
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
@@ -13,7 +12,6 @@ import mystery.game.backend.shared.id.UserId
 class EvidenceSearcher(
     private val repository: InvestigationRepository,
     private val caseRules: CaseRules,
-    private val evidenceUrls: EvidenceUrls,
 ) {
     suspend operator fun invoke(
         id: InvestigationId,
@@ -31,7 +29,7 @@ class EvidenceSearcher(
                 name = it.name.value,
                 stageId = it.stage.value,
                 stageNumber = it.number.value,
-                documentUrl = evidenceUrls.urlOf(it.id).value,
+                documentUrl = it.documentUrl.value,
             )
         }
     }

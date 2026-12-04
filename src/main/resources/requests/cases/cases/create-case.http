@@ -56,15 +56,15 @@ Content-Type: application/json
     }
   ],
   "characters": [
-    {"id": "c1", "name": "Ada Blackwood", "portrait": "characters/ada.png"},
-    {"id": "c2", "name": "Bob Harlow", "portrait": "characters/bob.png"},
-    {"id": "c3", "name": "Clara Finch", "portrait": "characters/clara.png"},
-    {"id": "c4", "name": "Desmond Hale", "portrait": "characters/desmond.png"},
-    {"id": "c5", "name": "Eleanor Voss", "portrait": "characters/eleanor.png"},
-    {"id": "c6", "name": "Felix Moreau", "portrait": "characters/felix.png"},
-    {"id": "c7", "name": "Grace Whitlock", "portrait": "characters/grace.png"},
-    {"id": "c8", "name": "Henry Ashby", "portrait": "characters/henry.png"},
-    {"id": "c9", "name": "Iris Kemp", "portrait": "characters/iris.png"}
+    {"id": "c1", "name": "Ada Blackwood"},
+    {"id": "c2", "name": "Bob Harlow"},
+    {"id": "c3", "name": "Clara Finch"},
+    {"id": "c4", "name": "Desmond Hale"},
+    {"id": "c5", "name": "Eleanor Voss"},
+    {"id": "c6", "name": "Felix Moreau"},
+    {"id": "c7", "name": "Grace Whitlock"},
+    {"id": "c8", "name": "Henry Ashby"},
+    {"id": "c9", "name": "Iris Kemp"}
   ],
   "phoneEvents": [
     {

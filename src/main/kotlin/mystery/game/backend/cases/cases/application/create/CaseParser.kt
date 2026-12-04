@@ -38,7 +38,6 @@ class CaseParser {
             Character(
                 id = characterId(character.id, "$path.id"),
                 name = CharacterName.createOrElse(character.name) { InvalidCaseContent("$path.name") },
-                portrait = objectKey(character.portrait, "$path.portrait"),
             )
         }
 

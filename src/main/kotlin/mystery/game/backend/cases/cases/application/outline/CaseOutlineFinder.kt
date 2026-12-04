@@ -2,16 +2,20 @@ package mystery.game.backend.cases.cases.application.outline
 
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
+import mystery.game.backend.cases.cases.domain.DocumentClient
+import mystery.game.backend.cases.cases.domain.DocumentReference
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
 import mystery.game.backend.cases.cases.domain.MessageContent
 import mystery.game.backend.cases.cases.domain.PhoneAction
 import mystery.game.backend.cases.cases.domain.PhoneEvent
 import mystery.game.backend.cases.cases.domain.Sender
+import mystery.game.backend.shared.concurrency.mapInParallel
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.UserId
 
 class CaseOutlineFinder(
     private val repository: CaseRepository,
+    private val documentClient: DocumentClient,
 ) {
     suspend operator fun invoke(
         caseId: CaseId,
@@ -22,6 +26,8 @@ class CaseOutlineFinder(
             when (toFind) {
                 is OutlineToFind.Stages -> stages(case)
                 is OutlineToFind.Culprit -> CaseOutlineView.Culprit(case.culprit().value)
+                is OutlineToFind.Characters ->
+                    CaseOutlineView.Characters(case.characters.map { CharacterOutlineView(it.id.value, it.name.value) })
                 is OutlineToFind.EvidencesUpTo -> evidences(case, toFind)
                 is OutlineToFind.TriggeredPhoneEvents -> phoneEvents(case, toFind)
             }
@@ -32,13 +38,14 @@ class CaseOutlineFinder(
             case.stages.map { StageOutlineView(it.id.value, it.number.value, it.hints.map { hint -> hint.id.value.toString() }) },
         )
 
-    private fun evidences(
+    private suspend fun evidences(
         case: Case,
         toFind: OutlineToFind.EvidencesUpTo,
     ): CaseOutlineView.Evidences =
         CaseOutlineView.Evidences(
-            case.evidencesUpTo(toFind.number).map {
-                EvidenceView(it.stage.value, it.number.value, it.evidence.id.value.toString(), it.evidence.name.value)
+            case.evidencesUpTo(toFind.number).mapInParallel {
+                val url = documentClient.urlOf(DocumentReference.Evidence(case.caseReference, it.evidence.id))
+                EvidenceView(it.stage.value, it.number.value, it.evidence.id.value.toString(), it.evidence.name.value, url.value)
             },
         )
 

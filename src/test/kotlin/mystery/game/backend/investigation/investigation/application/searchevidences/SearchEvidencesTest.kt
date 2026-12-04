@@ -9,7 +9,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
-import mystery.game.backend.investigation.investigation.fakes.FakeEvidenceUrls
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceIdMother
@@ -32,8 +31,7 @@ import kotlin.test.assertFailsWith
 class SearchEvidencesTest {
     private val repository = FakeInvestigationRepository()
     private val caseRules = FakeCaseRules()
-    private val evidenceUrls = FakeEvidenceUrls()
-    private val handler = SearchEvidencesQueryHandler(repository, caseRules, evidenceUrls)
+    private val handler = SearchEvidencesQueryHandler(repository, caseRules)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
@@ -80,7 +78,7 @@ class SearchEvidencesTest {
             name = evidence.name.value,
             stageId = evidence.stage.value,
             stageNumber = evidence.number.value,
-            documentUrl = FakeEvidenceUrls.urlFor(evidence.id).value,
+            documentUrl = evidence.documentUrl.value,
         )
 
     @Test
@@ -117,7 +115,7 @@ class SearchEvidencesTest {
         }
 
     @Test
-    fun `the document url of each evidence comes from the evidence urls port`() =
+    fun `the document url of each evidence is the one of its outline`() =
         runTest {
             val investigation = stored(dinner)
 
@@ -125,9 +123,9 @@ class SearchEvidencesTest {
 
             assertEquals(
                 mapOf(
-                    map.id.value.toString() to "https://fake.test/evidences/${map.id.value}.pdf",
-                    ticket.id.value.toString() to "https://fake.test/evidences/${ticket.id.value}.pdf",
-                    letter.id.value.toString() to "https://fake.test/evidences/${letter.id.value}.pdf",
+                    map.id.value.toString() to map.documentUrl.value,
+                    ticket.id.value.toString() to ticket.documentUrl.value,
+                    letter.id.value.toString() to letter.documentUrl.value,
                 ),
                 urls,
             )

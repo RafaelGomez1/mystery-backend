@@ -39,7 +39,6 @@ sealed interface ChallengeDefinition {
 data class CharacterDefinition(
     val id: String,
     val name: String,
-    val portrait: String,
 )
 
 data class PhoneEventDefinition(

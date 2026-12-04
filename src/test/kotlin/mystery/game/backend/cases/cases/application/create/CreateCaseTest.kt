@@ -109,7 +109,7 @@ class CreateCaseTest {
         number: Int = id.removePrefix("s").toIntOrNull() ?: 1,
     ) = stage(id, ChallengeDefinition.CulpritSelection("c1", "It was Ada"), hints, number = number)
 
-    private fun character(id: String) = CharacterDefinition(id, "Name $id", "characters/$id.png")
+    private fun character(id: String) = CharacterDefinition(id, "Name $id")
 
     private fun message(
         id: String,
@@ -201,12 +201,10 @@ class CreateCaseTest {
                             CharacterMother.random(
                                 CharacterIdMother.of("c1"),
                                 CharacterNameMother.of("Name c1"),
-                                ObjectKeyMother.of("characters/c1.png"),
                             ),
                             CharacterMother.random(
                                 CharacterIdMother.of("c2"),
                                 CharacterNameMother.of("Name c2"),
-                                ObjectKeyMother.of("characters/c2.png"),
                             ),
                         ),
                     stages =
@@ -458,8 +456,6 @@ class CreateCaseTest {
                     "stages[0].hints[0].text" to
                         command(stages = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), ""))))),
                     "characters[0].name" to command(characters = listOf(character("c1").copy(name = ""))),
-                    "characters[0].portrait" to
-                        command(characters = listOf(character("c1").copy(portrait = "../secret.png"))),
                     "phoneEvents[0].delaySeconds" to
                         command(phoneEvents = listOf(message("e1", TriggerDefinition.StageUnlocked("s1")).copy(delaySeconds = -1))),
                     "phoneEvents[0].action.content.key" to

@@ -22,8 +22,8 @@
     }
   ],
   "characters": [
-    {"id": "c1", "name": "Ada", "portrait": "characters/ada.png"},
-    {"id": "c2", "name": "Bob", "portrait": "characters/bob.png"}
+    {"id": "c1", "name": "Ada"},
+    {"id": "c2", "name": "Bob"}
   ],
   "phoneEvents": [
     {

@@ -1,5 +1,7 @@
 package mystery.game.backend.cases.cases.application.outline
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.Character
@@ -11,6 +13,8 @@ import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
+import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
+import mystery.game.backend.cases.cases.domain.DocumentReference
 import mystery.game.backend.cases.cases.mother.CaseMother
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.CharacterMother
@@ -41,10 +45,13 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FindCaseOutlineTest {
     private val repository = FakeCaseRepository()
-    private val handler = FindCaseOutlineQueryHandler(repository)
+    private val documentClient = FakeDocumentClient()
+    private val handler = FindCaseOutlineQueryHandler(repository, documentClient)
 
     private val owner = UserIdMother.random()
     private val arrival = StageIdMother.of("arrival")
@@ -59,6 +66,7 @@ class FindCaseOutlineTest {
     @BeforeEach
     fun setUp() {
         repository.resetFake()
+        documentClient.resetFake()
     }
 
     private fun stages(): List<Stage> =
@@ -172,15 +180,24 @@ class FindCaseOutlineTest {
         handler.handle(FindCaseOutlineQuery.EvidencesUpToStage(case.id.value.toString(), owner.value.toString(), stageNumber))?.evidences
 
     private fun evidenceView(
+        case: Case,
         stage: String,
         number: Int,
         label: String,
         name: String,
-    ) = EvidenceView(stage, number, EvidenceIdMother.raw(label), name)
+    ) = EvidenceView(
+        stage,
+        number,
+        EvidenceIdMother.raw(label),
+        name,
+        FakeDocumentClient.urlFor(DocumentReference.Evidence(case.caseReference, EvidenceIdMother.named(label))).value,
+    )
 
-    private val mapView get() = evidenceView("arrival", 1, "map", "Map")
-    private val ticketView get() = evidenceView("arrival", 1, "ticket", "Ticket")
-    private val letterView get() = evidenceView("accusation", 3, "letter", "Letter")
+    private fun mapView(case: Case) = evidenceView(case, "arrival", 1, "map", "Map")
+
+    private fun ticketView(case: Case) = evidenceView(case, "arrival", 1, "ticket", "Ticket")
+
+    private fun letterView(case: Case) = evidenceView(case, "accusation", 3, "letter", "Letter")
 
     @Test
     fun `the stage outline carries the stage numbers`() =
@@ -207,7 +224,7 @@ class FindCaseOutlineTest {
         runTest {
             val case = storedCase(emptyList())
 
-            assertEquals(listOf(mapView, ticketView), evidencesUpTo(case, 1))
+            assertEquals(listOf(mapView(case), ticketView(case)), evidencesUpTo(case, 1))
         }
 
     @Test
@@ -215,7 +232,7 @@ class FindCaseOutlineTest {
         runTest {
             val case = storedCase(emptyList())
 
-            assertEquals(listOf(mapView, ticketView), evidencesUpTo(case, 2))
+            assertEquals(listOf(mapView(case), ticketView(case)), evidencesUpTo(case, 2))
         }
 
     @Test
@@ -223,7 +240,7 @@ class FindCaseOutlineTest {
         runTest {
             val case = storedCase(emptyList())
 
-            assertEquals(listOf(mapView, ticketView, letterView), evidencesUpTo(case, 3))
+            assertEquals(listOf(mapView(case), ticketView(case), letterView(case)), evidencesUpTo(case, 3))
         }
 
     @Test
@@ -231,7 +248,7 @@ class FindCaseOutlineTest {
         runTest {
             val case = storedCase(emptyList())
 
-            assertEquals(listOf(mapView, ticketView, letterView), evidencesUpTo(case, 99))
+            assertEquals(listOf(mapView(case), ticketView(case), letterView(case)), evidencesUpTo(case, 99))
         }
 
     @Test
@@ -239,7 +256,7 @@ class FindCaseOutlineTest {
         runTest {
             val case = storedCase(emptyList(), stages = stages().reversed())
 
-            assertEquals(listOf(mapView, ticketView, letterView), evidencesUpTo(case, 3))
+            assertEquals(listOf(mapView(case), ticketView(case), letterView(case)), evidencesUpTo(case, 3))
         }
 
     @Test
@@ -288,6 +305,59 @@ class FindCaseOutlineTest {
 
             assertFailsWith<IllegalStateException> { evidencesUpTo(CaseMother.random(), 1) }
         }
+
+    @Test
+    fun `the evidence urls are fetched in parallel`() =
+        runTest {
+            val case = storedCase(emptyList())
+            documentClient.urlsTakeTime(100.milliseconds)
+
+            assertEquals(3, evidencesUpTo(case, 3)?.size)
+            assertEquals(100, currentTime)
+        }
+
+    @Test
+    fun `a document client failure propagates for the evidences`() =
+        runTest {
+            val case = storedCase(emptyList())
+            documentClient.shouldFailWith(IllegalStateException("spaces down"))
+
+            assertFailsWith<IllegalStateException> { evidencesUpTo(case, 1) }
+        }
+
+    private suspend fun charactersOf(
+        case: Case,
+        ownerId: String = owner.value.toString(),
+    ) = handler.handle(FindCaseOutlineQuery.Characters(case.id.value.toString(), ownerId))
+
+    @Test
+    fun `the characters are returned with id and name in case order`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertEquals(
+                CaseOutlineView.Characters(listOf(CharacterOutlineView("ada", "Ada Lovelace"), CharacterOutlineView("bob", "Bob"))),
+                charactersOf(case),
+            )
+        }
+
+    @Test
+    fun `a case of another user has no characters`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertNull(charactersOf(case, UserIdMother.random().value.toString()))
+        }
+
+    @Test
+    fun `the characters are returned without calling the document client`() =
+        runTest {
+            val case = storedCase(emptyList())
+            documentClient.shouldFailWith(IllegalStateException("spaces down"))
+
+            assertEquals(2, charactersOf(case)?.characters?.size)
+        }
+
     @Test
     fun `the culprit is the character of the culprit selection of the last stage`() =
         runTest {

@@ -1,6 +1,9 @@
 package mystery.game.backend.cases.cases.infrastructure.client
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
 import mystery.game.backend.cases.cases.domain.Document
 import mystery.game.backend.cases.cases.domain.DocumentClient
 import mystery.game.backend.cases.cases.domain.DocumentReference
@@ -19,6 +22,7 @@ class S3DocumentClient(
     private val presigner: S3Presigner,
     private val bucket: String,
     private val urlValidity: Duration,
+    private val signingDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : DocumentClient, AutoCloseable {
     init {
         require(bucket.isNotBlank()) { "The document bucket is blank" }
@@ -43,16 +47,18 @@ class S3DocumentClient(
         s3.putObject(request, AsyncRequestBody.fromBytes(document.content)).await()
     }
 
-    override suspend fun urlOf(reference: DocumentReference): DocumentUrl {
-        val request =
-            GetObjectPresignRequest.builder()
-                .signatureDuration(urlValidity)
-                .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(keyOf(reference)).build())
-                .build()
-        return DocumentUrl.createOrElse(presigner.presignGetObject(request).url().toString()) {
-            IllegalStateException("The presigned document url is blank")
+    // Presigning is synchronous CPU work: off the caller's thread so parallel callers do not queue on one event-loop thread.
+    override suspend fun urlOf(reference: DocumentReference): DocumentUrl =
+        withContext(signingDispatcher) {
+            val request =
+                GetObjectPresignRequest.builder()
+                    .signatureDuration(urlValidity)
+                    .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(keyOf(reference)).build())
+                    .build()
+            DocumentUrl.createOrElse(presigner.presignGetObject(request).url().toString()) {
+                IllegalStateException("The presigned document url is blank")
+            }
         }
-    }
 
     override suspend fun delete(reference: DocumentReference) {
         s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(keyOf(reference)).build()).await()

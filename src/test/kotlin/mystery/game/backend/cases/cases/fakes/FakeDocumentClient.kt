@@ -1,5 +1,6 @@
 package mystery.game.backend.cases.cases.fakes
 
+import kotlinx.coroutines.delay
 import mystery.game.backend.cases.cases.domain.Document
 import mystery.game.backend.cases.cases.domain.DocumentClient
 import mystery.game.backend.cases.cases.domain.DocumentReference
@@ -7,10 +8,12 @@ import mystery.game.backend.cases.cases.domain.DocumentUrl
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class FakeDocumentClient : DocumentClient {
     private val documents = mutableMapOf<DocumentReference, Document>()
     private var failure: Throwable? = null
+    private var urlDelay: Duration = Duration.ZERO
 
     override suspend fun store(reference: DocumentReference, document: Document) {
         failIfRequested()
@@ -18,6 +21,7 @@ class FakeDocumentClient : DocumentClient {
     }
 
     override suspend fun urlOf(reference: DocumentReference): DocumentUrl {
+        if (urlDelay > Duration.ZERO) delay(urlDelay)
         failIfRequested()
         return urlFor(reference)
     }
@@ -31,9 +35,14 @@ class FakeDocumentClient : DocumentClient {
         failure = throwable
     }
 
+    fun urlsTakeTime(delay: Duration) {
+        urlDelay = delay
+    }
+
     fun resetFake() {
         documents.clear()
         failure = null
+        urlDelay = Duration.ZERO
     }
 
     fun assertStored(reference: DocumentReference, document: Document) {

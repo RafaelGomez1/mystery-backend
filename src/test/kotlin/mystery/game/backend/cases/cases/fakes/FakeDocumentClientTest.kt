@@ -1,5 +1,7 @@
 package mystery.game.backend.cases.cases.fakes
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.mother.CaseReferenceMother
 import mystery.game.backend.cases.cases.mother.CharacterIdMother
@@ -10,7 +12,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FakeDocumentClientTest {
     private val client = FakeDocumentClient()
 
@@ -145,5 +149,19 @@ class FakeDocumentClientTest {
 
             client.assertEmpty()
             client.store(reference, DocumentMother.random())
+        }
+
+    @Test
+    fun `urls take the configured virtual time until the fake is reset`() =
+        runTest {
+            val reference = DocumentReferenceMother.random()
+            client.urlsTakeTime(100.milliseconds)
+
+            client.urlOf(reference)
+            assertEquals(100, currentTime)
+
+            client.resetFake()
+            client.urlOf(reference)
+            assertEquals(100, currentTime)
         }
 }

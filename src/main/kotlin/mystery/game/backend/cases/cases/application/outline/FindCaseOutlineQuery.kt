@@ -14,6 +14,11 @@ sealed interface FindCaseOutlineQuery<R : CaseOutlineView> {
         override val ownerId: String,
     ) : FindCaseOutlineQuery<CaseOutlineView.Culprit>
 
+    data class Characters(
+        override val caseId: String,
+        override val ownerId: String,
+    ) : FindCaseOutlineQuery<CaseOutlineView.Characters>
+
     data class EvidencesUpToStage(
         override val caseId: String,
         override val ownerId: String,

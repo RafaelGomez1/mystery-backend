@@ -66,7 +66,7 @@ class CreateCaseApiMapper {
             is CulpritSelectionChallengeRequest -> ChallengeDefinition.CulpritSelection(culprit, walkthrough)
         }
 
-    private fun CaseCharacterRequest.toDefinition() = CharacterDefinition(id, name, portrait)
+    private fun CaseCharacterRequest.toDefinition() = CharacterDefinition(id, name)
 
     private fun CasePhoneEventRequest.toDefinition() =
         PhoneEventDefinition(id, trigger.toDefinition(), delaySeconds, action.toDefinition())

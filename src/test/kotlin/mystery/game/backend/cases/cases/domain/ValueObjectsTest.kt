@@ -40,7 +40,6 @@ class ValueObjectsTest {
         listOf("", "   ").forEach { raw ->
             assertFailsWith<Rejected> { CaseTitle.createOrElse(raw) { Rejected() } }
             assertFailsWith<Rejected> { CharacterId.createOrElse(raw) { Rejected() } }
-            assertFailsWith<Rejected> { PortraitUrl.createOrElse(raw) { Rejected() } }
         }
     }
 

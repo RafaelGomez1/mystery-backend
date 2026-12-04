@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.cases.application.outline
 
 import mystery.game.backend.cases.cases.domain.CaseRepository
+import mystery.game.backend.cases.cases.domain.DocumentClient
 import mystery.game.backend.cases.cases.domain.Trigger
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
@@ -13,8 +14,9 @@ import mystery.game.backend.shared.id.UserId
 
 class FindCaseOutlineQueryHandler(
     repository: CaseRepository,
+    documentClient: DocumentClient,
 ) {
-    private val finder = CaseOutlineFinder(repository)
+    private val finder = CaseOutlineFinder(repository, documentClient)
 
     suspend fun <R : CaseOutlineView> handle(query: FindCaseOutlineQuery<R>): R? {
         val caseId = CaseId.createOrElse(query.caseId) { InvalidCaseId(query.caseId) }
@@ -23,6 +25,7 @@ class FindCaseOutlineQueryHandler(
             when (query) {
                 is FindCaseOutlineQuery.Stages -> OutlineToFind.Stages
                 is FindCaseOutlineQuery.Culprit -> OutlineToFind.Culprit
+                is FindCaseOutlineQuery.Characters -> OutlineToFind.Characters
                 is FindCaseOutlineQuery.EvidencesUpToStage ->
                     OutlineToFind.EvidencesUpTo(
                         StageNumber.createOrElse(query.stageNumber) { InvalidCaseContent("stageNumber") },

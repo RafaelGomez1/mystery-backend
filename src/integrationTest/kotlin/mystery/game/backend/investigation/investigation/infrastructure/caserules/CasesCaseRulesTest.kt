@@ -1,9 +1,10 @@
 package mystery.game.backend.investigation.investigation.infrastructure.caserules
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
-import mystery.game.backend.cases.cases.fakes.FakePortraitUrls
+import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
+import mystery.game.backend.investigation.investigation.domain.DocumentUrl
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.Trigger
@@ -52,7 +53,7 @@ import kotlin.test.assertNull
 
 class CasesCaseRulesTest {
     private val repository = FakeCaseRepository()
-    private val rules = CasesCaseRules(FindCaseOutlineQueryHandler(repository), SearchCharactersQueryHandler(repository, FakePortraitUrls()))
+    private val rules = CasesCaseRules(FindCaseOutlineQueryHandler(repository, FakeDocumentClient()))
     private val owner = UserIdMother.random()
 
     @Test
@@ -114,6 +115,10 @@ class CasesCaseRulesTest {
                         number = it.number,
                         id = EvidenceIdMother.of(evidence.id.value.toString()),
                         name = EvidenceNameMother.of(evidence.name.value),
+                        documentUrl =
+                            DocumentUrl.createOrElse(
+                                FakeDocumentClient.urlFor(DocumentReference.Evidence(case.caseReference, evidence.id)).value,
+                            ) { error("invalid") },
                     )
                 },
                 rules.evidences(case.id, owner, StageNumberMother.of(2)),

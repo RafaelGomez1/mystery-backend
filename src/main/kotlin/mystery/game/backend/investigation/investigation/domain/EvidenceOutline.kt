@@ -8,4 +8,5 @@ data class EvidenceOutline(
     val number: StageNumber,
     val id: EvidenceId,
     val name: EvidenceName,
+    val documentUrl: DocumentUrl,
 )

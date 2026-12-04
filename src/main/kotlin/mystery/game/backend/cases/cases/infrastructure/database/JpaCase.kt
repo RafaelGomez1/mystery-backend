@@ -82,7 +82,6 @@ data class JpaChallenge(
 data class JpaCharacter(
     val id: String,
     val name: String,
-    val portrait: String,
 )
 
 data class JpaPhoneEvent(
@@ -139,7 +138,7 @@ fun Case.toDocument(): JpaCase =
         purchasedAt = purchasedAt.toInstant(),
         title = title.value,
         stages = stages.map { it.toDocument() },
-        characters = characters.map { JpaCharacter(it.id.value, it.name.value, it.portrait.value) },
+        characters = characters.map { JpaCharacter(it.id.value, it.name.value) },
         phoneEvents = phoneEvents.map { it.toDocument() },
     )
 
@@ -288,7 +287,6 @@ fun JpaCase.toDomain(): Case {
                 Character(
                     characterId(character.id, "$path.id"),
                     CharacterName.createOrElse(character.name, invalid("$path.name")),
-                    objectKey(character.portrait, "$path.portrait"),
                 )
             },
         phoneEvents =
