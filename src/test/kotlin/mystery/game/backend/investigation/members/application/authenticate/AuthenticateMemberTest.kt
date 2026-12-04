@@ -114,6 +114,16 @@ class AuthenticateMemberTest {
         }
 
     @Test
+    fun `a member of a solved investigation still authenticates`() =
+        runTest {
+            val investigation = stored(InvestigationMother.solved())
+            val token = MemberTokenMother.random()
+            val detective = storedMember(MemberMother.detective(investigationId = investigation.id, tokenHash = token.hash()))
+
+            assertEquals(detective, handler.handle(AuthenticateMemberQuery(token.value))?.member)
+        }
+
+    @Test
     fun `a member of a finished investigation does not authenticate`() =
         runTest {
             val investigation = stored(InvestigationMother.finished())

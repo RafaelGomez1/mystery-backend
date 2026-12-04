@@ -1,5 +1,8 @@
 package mystery.game.backend.investigation.events.mother
 
+import mystery.game.backend.investigation.events.domain.AccusationFailed
+import mystery.game.backend.investigation.events.domain.AccusationSucceeded
+import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
@@ -26,6 +29,8 @@ object InvestigationEventPayloadMother {
             StageSolutionRevealed::class to { stageSolutionRevealed() },
             HintRevealed::class to { hintRevealed() },
             InvestigationEnded::class to { investigationEnded() },
+            AccusationSucceeded::class to { accusationSucceeded() },
+            AccusationFailed::class to { accusationFailed() },
             PhoneMessageReceived::class to { phoneMessageReceived() },
             PhoneCallReceived::class to { phoneCallReceived() },
             NoteAddedToBoard::class to { noteAddedToBoard() },
@@ -41,6 +46,14 @@ object InvestigationEventPayloadMother {
     }
 
     fun investigationEnded(): InvestigationEnded = InvestigationEnded
+
+    fun accusationSucceeded(
+        character: CharacterId = CharacterIdMother.random(),
+    ): AccusationSucceeded = AccusationSucceeded(character)
+
+    fun accusationFailed(
+        character: CharacterId = CharacterIdMother.random(),
+    ): AccusationFailed = AccusationFailed(character)
 
     fun noteAddedToBoard(
         note: NoteId = NoteIdMother.random(),

@@ -20,6 +20,8 @@ value class CaseOutline private constructor(val stages: List<StageOutline>) {
 
     fun stage(id: StageId): StageOutline? = stages.firstOrNull { it.id == id }
 
+    fun isLastStage(id: StageId): Boolean = stages.maxBy { it.number }.id == id
+
     fun requireHint(
         caseId: CaseId,
         stage: StageId,

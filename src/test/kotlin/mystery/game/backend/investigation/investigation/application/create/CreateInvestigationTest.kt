@@ -150,6 +150,18 @@ class CreateInvestigationTest {
         }
 
     @Test
+    fun `a solved investigation is returned as the existing active one`() =
+        runTest {
+            val solved = InvestigationMother.solved(caseId = caseId, userId = userId)
+            repository.save(solved)
+
+            val result = handler.handle(command)
+
+            assertEquals(solved, assertIs<Existing>(result).investigation)
+            repository.assertCount(1)
+        }
+
+    @Test
     fun `a canceled investigation does not block a new one`() =
         runTest {
             val canceled = InvestigationMother.canceled(caseId = caseId, userId = userId)

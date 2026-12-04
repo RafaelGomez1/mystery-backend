@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.events.application.record
 
+import mystery.game.backend.investigation.events.domain.AccusationFailed
+import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.CharacterName
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
@@ -66,6 +68,8 @@ class RecordInvestigationEventsCommandHandler(
     private fun RecordInvestigationEventCommand.toContent(): EventContent =
         when (this) {
             is RecordInvestigationEnded -> EventContent.Notice(InvestigationEnded)
+            is RecordAccusationSucceeded -> EventContent.Notice(AccusationSucceeded(characterId(characterId)))
+            is RecordAccusationFailed -> EventContent.Notice(AccusationFailed(characterId(characterId)))
             is RecordNoteAddedToBoard -> EventContent.Notice(NoteAddedToBoard(noteId(noteId)))
             is RecordNoteEditedOnBoard -> EventContent.Notice(NoteEditedOnBoard(noteId(noteId)))
             is RecordNoteRemovedFromBoard -> EventContent.Notice(NoteRemovedFromBoard(noteId(noteId)))
@@ -80,6 +84,8 @@ class RecordInvestigationEventsCommandHandler(
     private fun stageId(raw: String): StageId = StageId.createOrElse(raw) { InvalidStageId(raw) }
 
     private fun hintId(raw: String): HintId = HintId.createOrElse(raw) { InvalidHintId(raw) }
+
+    private fun characterId(raw: String): CharacterId = CharacterId.createOrElse(raw) { corrupt("characterId") }
 
     private fun noteId(raw: String): NoteId = NoteId.createOrElse(raw) { corrupt("noteId") }
 

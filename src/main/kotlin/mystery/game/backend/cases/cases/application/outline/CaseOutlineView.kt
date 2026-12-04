@@ -6,6 +6,8 @@ sealed interface CaseOutlineView {
     data class PhoneEvents(val events: List<PhoneEventView>) : CaseOutlineView
 
     data class Evidences(val evidences: List<EvidenceView>) : CaseOutlineView
+
+    data class Culprit(val characterId: String) : CaseOutlineView
 }
 
 data class EvidenceView(

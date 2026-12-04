@@ -1,0 +1,35 @@
+# Accuse a character of being the culprit (the lead's final answer on the last stage).
+# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# Always answers 204; the outcome arrives on the event stream as accusation.succeeded or accusation.failed, both with the characterId.
+# A correct accusation moves the investigation to SOLVED; a wrong one changes nothing and can be repeated.
+
+### Accuse a character (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/solve
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "characterId": "{{characterId}}"
+}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
+POST {{baseUrl}}/v1/api/investigations/not-a-uuid/solve
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "characterId": "{{characterId}}"
+}
+
+> {%
+    client.test("400 INVALID_INVESTIGATION_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    });
+%}

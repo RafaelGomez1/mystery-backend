@@ -58,6 +58,14 @@ class CasesCaseRules(
         }
     }
 
+    override suspend fun culprit(
+        caseId: CaseId,
+        userId: UserId,
+    ): CharacterId? =
+        findOutline.handle(FindCaseOutlineQuery.Culprit(caseId.value.toString(), userId.value.toString()))?.let {
+            CharacterId.createOrElse(it.characterId) { corrupt("culprit") }
+        }
+
     override suspend fun outline(
         caseId: CaseId,
         userId: UserId,

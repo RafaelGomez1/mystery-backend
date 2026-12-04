@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.events.infrastructure.database
 
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.mother.CharacterIdMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
@@ -62,6 +63,37 @@ class InvestigationEventPayloadCodecTest {
     @MethodSource("boardPayloads")
     fun `a board event with a note id that is not a string is corrupt`(case: BoardCase) =
         assertCorrupt(case.payload, replace("noteId", 12))
+
+    @ParameterizedTest
+    @MethodSource("accusationPayloads")
+    fun `an accusation event is encoded with only its character id`(case: AccusationCase) {
+        val (type, fields) = InvestigationEventPayloadCodec.encode(case.payload)
+
+        assertEquals(case.type, type)
+        assertEquals(mapOf("characterId" to "ada"), fields)
+    }
+
+    @ParameterizedTest
+    @MethodSource("accusationPayloads")
+    fun `an accusation event decodes back from its character id and ignores leftover fields`(case: AccusationCase) {
+        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, mapOf("characterId" to "ada")))
+        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, mapOf("characterId" to "ada", "extra" to 1)))
+    }
+
+    @ParameterizedTest
+    @MethodSource("accusationPayloads")
+    fun `an accusation event without a character id is corrupt`(case: AccusationCase) =
+        assertCorrupt(case.payload, without("characterId"))
+
+    @ParameterizedTest
+    @MethodSource("accusationPayloads")
+    fun `an accusation event with a blank character id is corrupt`(case: AccusationCase) =
+        assertCorrupt(case.payload, replace("characterId", " "))
+
+    @ParameterizedTest
+    @MethodSource("accusationPayloads")
+    fun `an accusation event with a character id that is not a string is corrupt`(case: AccusationCase) =
+        assertCorrupt(case.payload, replace("characterId", 12))
 
     @Test
     fun `every payload decodes back to what was encoded`() {
@@ -130,7 +162,25 @@ class InvestigationEventPayloadCodecTest {
         val payload: InvestigationEventPayload,
     )
 
+    data class AccusationCase(
+        val type: EventType,
+        val payload: InvestigationEventPayload,
+    )
+
     companion object {
+        @JvmStatic
+        fun accusationPayloads(): List<AccusationCase> =
+            listOf(
+                AccusationCase(
+                    EventType.AccusationSucceeded,
+                    InvestigationEventPayloadMother.accusationSucceeded(CharacterIdMother.of("ada")),
+                ),
+                AccusationCase(
+                    EventType.AccusationFailed,
+                    InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada")),
+                ),
+            )
+
         @JvmStatic
         fun boardPayloads(): List<BoardCase> {
             val added = "0b9d3a5e-6c1f-4e2a-8d47-1a2b3c4d5e61"

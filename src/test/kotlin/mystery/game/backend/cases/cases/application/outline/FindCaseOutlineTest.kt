@@ -31,6 +31,7 @@ import mystery.game.backend.cases.cases.mother.SenderLabelMother
 import mystery.game.backend.cases.cases.mother.SenderMother
 import mystery.game.backend.cases.cases.mother.StageMother
 import mystery.game.backend.cases.cases.mother.TriggerMother
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.StageNumberMother
@@ -287,6 +288,47 @@ class FindCaseOutlineTest {
 
             assertFailsWith<IllegalStateException> { evidencesUpTo(CaseMother.random(), 1) }
         }
+    @Test
+    fun `the culprit is the character of the culprit selection of the last stage`() =
+        runTest {
+            val case = storedCase(phoneEvents = emptyList())
+
+            val view = handler.handle(FindCaseOutlineQuery.Culprit(case.id.value.toString(), owner.value.toString()))
+
+            assertEquals(CaseOutlineView.Culprit(ada.id.value), view)
+        }
+
+    @Test
+    fun `a case of another user has no culprit`() =
+        runTest {
+            val case = storedCase(phoneEvents = emptyList())
+
+            assertNull(handler.handle(FindCaseOutlineQuery.Culprit(case.id.value.toString(), UserIdMother.random().value.toString())))
+        }
+
+    @Test
+    fun `an unknown case has no culprit`() =
+        runTest {
+            assertNull(handler.handle(FindCaseOutlineQuery.Culprit(CaseIdMother.random().value.toString(), owner.value.toString())))
+        }
+
+    @Test
+    fun `invalid ids are rejected for the culprit`() =
+        runTest {
+            assertFailsWith<InvalidCaseId> { handler.handle(FindCaseOutlineQuery.Culprit("not-a-uuid", owner.value.toString())) }
+            assertFailsWith<InvalidUserId> { handler.handle(FindCaseOutlineQuery.Culprit(CaseIdMother.random().value.toString(), "not-a-uuid")) }
+        }
+
+    @Test
+    fun `a repository failure propagates for the culprit`() =
+        runTest {
+            repository.shouldFailWith(IllegalStateException("database down"))
+
+            assertFailsWith<IllegalStateException> {
+                handler.handle(FindCaseOutlineQuery.Culprit(CaseIdMother.random().value.toString(), owner.value.toString()))
+            }
+        }
+
     @Test
     fun `a case of another user has no stage outline`() =
         runTest {

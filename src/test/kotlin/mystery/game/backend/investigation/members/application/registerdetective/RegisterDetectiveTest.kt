@@ -216,6 +216,17 @@ class RegisterDetectiveTest {
         }
 
     @Test
+    fun `an invite code of a solved investigation is not joinable`() =
+        runTest {
+            val investigation = stored(InvestigationMother.solved())
+            val code = signer.sign(investigation.id, validUntil)
+            clock.willReturn(now)
+
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)) }
+            members.assertEmpty()
+        }
+
+    @Test
     fun `an invite code of a finished investigation is not joinable`() =
         runTest {
             val investigation = stored(InvestigationMother.finished())

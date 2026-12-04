@@ -120,6 +120,32 @@ class RegisterLeadTest {
         }
 
     @Test
+    fun `the owner registers a lead seat on a solved investigation`() =
+        runTest {
+            val investigation = stored(InvestigationMother.solved(userId = owner))
+            val token = MemberTokenMother.random()
+            declareNewSeat(token)
+
+            val registration = handler.handle(command(investigation))
+
+            assertIs<MemberRegistration.Created>(registration)
+            members.assertCount(1)
+        }
+
+    @Test
+    fun `a valid lead token of a solved investigation returns the same seat`() =
+        runTest {
+            val investigation = stored(InvestigationMother.solved(userId = owner))
+            val token = MemberTokenMother.random()
+            val lead = storedMember(MemberMother.lead(investigationId = investigation.id, tokenHash = token.hash()))
+
+            val registration = handler.handle(command(investigation, token.value))
+
+            assertEquals(lead, assertIs<MemberRegistration.Existing>(registration).member)
+            members.assertCount(1)
+        }
+
+    @Test
     fun `a canceled investigation is not active and nothing is stored`() =
         runTest {
             val investigation = stored(InvestigationMother.canceled(userId = owner))

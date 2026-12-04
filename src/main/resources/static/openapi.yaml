@@ -24,6 +24,9 @@ tags:
   - name: FinishInvestigation
     x-displayName: Finish an investigation
     description: Finish an investigation and close every open event stream.
+  - name: SolveInvestigation
+    x-displayName: Accuse the culprit
+    description: Name the culprit on the last stage; the outcome arrives as an accusation event.
   - name: RevealHint
     x-displayName: Reveal a hint
     description: Reveal a hint of the current stage to the display and the lead.
@@ -88,6 +91,7 @@ x-tagGroups:
     tags:
       - CreateInvestigation
       - FinishInvestigation
+      - SolveInvestigation
       - RevealHint
       - RevealSolution
       - UnlockNextStage
@@ -510,7 +514,8 @@ paths:
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
         gets no body. A seat exists only for a real investigation, so an unknown investigation is answered `401`. A
         client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
-        The seat is checked when the stream opens. When the investigation is finished the stream receives
+        The seat is checked when the stream opens. `accusation.succeeded` and `accusation.failed` do not end the
+        stream: it stays open after them, until the investigation is finished. When the investigation is finished the stream receives
         `investigation.ended` and the server then closes it, so clients must close their `EventSource` on that event
         instead of reconnecting (a reconnect is answered `401`). A removed member keeps an open stream until it
         disconnects and is refused on reconnect (revoking open streams is a known follow-up). The
@@ -754,8 +759,8 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation can no longer be joined: `INVESTIGATION_ALREADY_CANCELED` or
-            `INVESTIGATION_ALREADY_FINISHED`.
+            The investigation can no longer be joined: `INVESTIGATION_ALREADY_CANCELED`,
+            `INVESTIGATION_ALREADY_SOLVED` or `INVESTIGATION_ALREADY_FINISHED`.
           content:
             application/json:
               schema:
@@ -773,8 +778,8 @@ paths:
       operationId: finishInvestigation
       summary: Finish the investigation.
       description: >
-        Marks the investigation as finished and records the `investigation.ended` event, both in one transaction.
-        Every open event stream of the investigation receives that event and is then closed by the server, and the seats
+        Marks the investigation as finished (from `ONGOING` or from `SOLVED`) and records the `investigation.ended`
+        event, both in one transaction. Every open event stream of the investigation receives that event and is then closed by the server, and the seats
         of the investigation stop being accepted. Finishing an already finished investigation changes nothing and
         records no new event. Only the user who owns the investigation can finish it.
       x-required-scopes:
@@ -814,6 +819,97 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: The investigation was canceled (`INVESTIGATION_ALREADY_CANCELED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '422':
+          description: >
+            The current time is before the date of the investigation's current status
+            (`TRANSITION_DATE_BEFORE_CURRENT_STATUS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/solve:
+    post:
+      tags:
+        - SolveInvestigation
+      operationId: solveInvestigation
+      summary: Accuse a character of being the culprit.
+      description: >
+        The lead accuses one character of the case. The accusation is only accepted while the investigation is ongoing
+        and its current stage is the last stage of the case; before that the answer is `409` `STAGE_NOT_FINAL`. The
+        character must be one of the case (`404` `CHARACTER_NOT_FOUND`). Both a correct and a wrong accusation answer
+        `204`: the client learns the outcome only from the event stream. A wrong accusation changes nothing but records the
+        `accusation.failed` event, and the lead can accuse again. A correct accusation moves the investigation to
+        `SOLVED` and records the `accusation.succeeded` event, both in one transaction. Both events are for everyone
+        and carry the accused character in `payload.characterId`. Neither event ends the stream: the open event streams
+        stay open after `accusation.succeeded`. A solved investigation is closed by `POST
+        /v1/api/investigations/{investigationId}/finish`, which moves it to `FINISHED` and records `investigation.ended`.
+        A solved investigation cannot be accused again (`409` `INVESTIGATION_ALREADY_SOLVED`). A solved investigation
+        stays active until it is finished: its seats keep working, the lead can still register a seat, and a stream can
+        reconnect, but no detective can join it and no invite code can be issued. Only the user who owns the
+        investigation (the lead) can accuse.
+      x-required-scopes:
+        - investigations:solve
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolveInvestigationRequest'
+      responses:
+        '204':
+          description: >
+            The accusation was recorded, whether it was right or wrong. The outcome arrives as the
+            `accusation.succeeded` or `accusation.failed` event on the event stream.
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or `characterId` is missing;
+            `INVALID_INVESTIGATION_ID`, `INVALID_CHARACTER_ID` or `INVALID_USER_ID` (`InvestigationErrorResponse`) when a
+            value is rejected by the domain.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`), the case
+            is not found (`CASE_NOT_FOUND`) or the character is not a character of the case (`CHARACTER_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '409':
+          description: >
+            The investigation was canceled, solved or is finished (`INVESTIGATION_ALREADY_CANCELED`,
+            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`) or the current stage is not the last
+            stage of the case (`STAGE_NOT_FINAL`).
           content:
             application/json:
               schema:
@@ -884,8 +980,8 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled or is finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_FINISHED`) or the stage is not the current stage (`STAGE_NOT_CURRENT`).
+            The investigation was canceled, solved or finished (`INVESTIGATION_ALREADY_CANCELED`,
+            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`) or the stage is not the current stage (`STAGE_NOT_CURRENT`).
           content:
             application/json:
               schema:
@@ -956,8 +1052,8 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled or is finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_FINISHED`).
+            The investigation was canceled, solved or finished (`INVESTIGATION_ALREADY_CANCELED`,
+            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`).
           content:
             application/json:
               schema:
@@ -1033,8 +1129,8 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled or is finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_FINISHED`), the solution of the current stage is not revealed
+            The investigation was canceled, solved or finished (`INVESTIGATION_ALREADY_CANCELED`,
+            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`), the solution of the current stage is not revealed
             (`SOLUTION_NOT_REVEALED`) or the current stage is the last one
             (`NO_NEXT_STAGE`).
           content:
@@ -2211,6 +2307,10 @@ components:
         - NO_NEXT_STAGE
         - INVESTIGATION_ALREADY_CANCELED
         - INVESTIGATION_ALREADY_FINISHED
+        - INVESTIGATION_ALREADY_SOLVED
+        - STAGE_NOT_FINAL
+        - CHARACTER_NOT_FOUND
+        - INVALID_CHARACTER_ID
         - TRANSITION_DATE_BEFORE_CURRENT_STATUS
     InvestigationErrorResponse:
       type: object
@@ -2232,7 +2332,16 @@ components:
       enum:
         - ONGOING
         - CANCELED
+        - SOLVED
         - FINISHED
+    SolveInvestigationRequest:
+      type: object
+      required:
+        - characterId
+      properties:
+        characterId:
+          type: string
+          description: Identifier of the character of the case the lead accuses.
     CreateInvestigationRequest:
       type: object
       required:
@@ -2353,7 +2462,8 @@ components:
       type: object
       description: >
         Facts of the event. `stage` is set on stage and hint events and `hint` only on hint events; both are `null`
-        on events that carry no data, such as `investigation.ended`. `phone.messageReceived` and
+        on events that carry no data, such as `investigation.ended`. `characterId` is set only on `accusation.succeeded`
+        and `accusation.failed`. `phone.messageReceived` and
         `phone.callReceived` events only announce a new phone entry: they set only `phoneEventId`, and the
         content is read from `GET /v1/api/investigations/{investigationId}/phone`. The same `phoneEventId` can be
         announced more than once, so clients treat it as "something new arrived" and ignore entries they already have. A field that
@@ -2367,6 +2477,11 @@ components:
         phoneEventId:
           type: string
           description: Identifier of the phone event in the case, stable across investigations.
+        characterId:
+          type: string
+          description: >
+            Character the lead accused. Set only on `accusation.succeeded` and `accusation.failed`; the type tells
+            whether the accusation was right.
         noteId:
           type: string
           format: uuid
@@ -2599,7 +2714,7 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
+            `accusation.succeeded`, `accusation.failed`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:
@@ -2631,7 +2746,7 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
+            `accusation.succeeded`, `accusation.failed`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:

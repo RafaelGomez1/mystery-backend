@@ -6,6 +6,8 @@ import mystery.game.backend.shared.id.StageNumber
 sealed interface OutlineToFind {
     data object Stages : OutlineToFind
 
+    data object Culprit : OutlineToFind
+
     data class EvidencesUpTo(val number: StageNumber) : OutlineToFind
 
     data class TriggeredPhoneEvents(val trigger: Trigger) : OutlineToFind

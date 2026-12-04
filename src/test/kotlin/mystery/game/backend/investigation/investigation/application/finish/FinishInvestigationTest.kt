@@ -147,6 +147,20 @@ class FinishInvestigationTest {
         }
 
     @Test
+    fun `finishing a solved investigation marks it finished and records the investigation ended event`() =
+        runTest {
+            val investigation = stored(InvestigationMother.solved(userId = owner, startedAt = now.minusDays(1), at = now.minusHours(1)))
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation))
+
+            repository.assertContains(investigation.finish(now))
+            repository.assertDoesNotContain(investigation)
+            events.assertCount(1)
+            events.assertContains(endedEvent(investigation, SequenceNumber.first()))
+        }
+
+    @Test
     fun `another user cannot finish the investigation and nothing is recorded`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner))

@@ -75,6 +75,8 @@ class RecordInvestigationEventsTest {
             RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString()) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
+            RecordAccusationSucceeded::class to { id -> RecordAccusationSucceeded(id, "ada") },
+            RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada") },
             RecordNoteAddedToBoard::class to { id -> RecordNoteAddedToBoard(id, note.value.toString()) },
             RecordNoteEditedOnBoard::class to { id -> RecordNoteEditedOnBoard(id, note.value.toString()) },
             RecordNoteRemovedFromBoard::class to { id -> RecordNoteRemovedFromBoard(id, note.value.toString()) },

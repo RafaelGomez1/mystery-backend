@@ -1,0 +1,6 @@
+{
+  "investigationId": "{{investigationId}}",
+  "type": "accusation.succeeded",
+  "audience": "EVERYONE",
+  "payload": { "characterId": "{{characterId}}" }
+}

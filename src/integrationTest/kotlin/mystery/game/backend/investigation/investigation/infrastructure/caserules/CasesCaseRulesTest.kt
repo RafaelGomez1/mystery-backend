@@ -153,6 +153,32 @@ class CasesCaseRulesTest {
         }
 
     @Test
+    fun `the culprit of an owned case is the character of its culprit selection`() =
+        runTest {
+            val ada = CharacterMother.random(id = CasesCharacterIdMother.of("ada"))
+            val bob = CharacterMother.random(id = CasesCharacterIdMother.of("bob"))
+            val case = CaseMother.random(ownerId = owner, characters = listOf(ada, bob), stages = StageMother.distinct(2, bob.id), phoneEvents = emptyList())
+            repository.save(case)
+
+            assertEquals(CharacterIdMother.of("bob"), rules.culprit(case.id, owner))
+        }
+
+    @Test
+    fun `a case of another user has no culprit to return`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertNull(rules.culprit(case.id, owner))
+        }
+
+    @Test
+    fun `an unknown case has no culprit to return`() =
+        runTest {
+            assertNull(rules.culprit(CaseIdMother.random(), owner))
+        }
+
+    @Test
     fun `a case of another user has no evidences to return`() =
         runTest {
             val case = CaseMother.random()

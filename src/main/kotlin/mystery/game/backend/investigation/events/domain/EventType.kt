@@ -7,6 +7,8 @@ value class EventType private constructor(val value: String) {
         val HintRevealed = EventType("stage.hintRevealed")
         val StageSolutionRevealed = EventType("stage.solutionRevealed")
         val InvestigationEnded = EventType("investigation.ended")
+        val AccusationSucceeded = EventType("accusation.succeeded")
+        val AccusationFailed = EventType("accusation.failed")
         val PhoneMessageReceived = EventType("phone.messageReceived")
         val PhoneCallReceived = EventType("phone.callReceived")
         val NoteAdded = EventType("board.noteAdded")

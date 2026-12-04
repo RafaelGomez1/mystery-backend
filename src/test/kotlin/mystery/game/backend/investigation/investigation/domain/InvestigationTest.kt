@@ -423,8 +423,21 @@ class InvestigationTest {
     }
 
     @Test
+    fun `a solved investigation is active`() {
+        assertTrue(InvestigationMother.solved().isActive())
+    }
+
+    @Test
     fun `canceled and finished investigations are not active`() {
         assertFalse(canceled().isActive())
         assertFalse(finished().isActive())
+    }
+
+    @Test
+    fun `only an ongoing investigation is ongoing`() {
+        assertTrue(ongoing().isOngoing())
+        assertFalse(InvestigationMother.solved().isOngoing())
+        assertFalse(canceled().isOngoing())
+        assertFalse(finished().isOngoing())
     }
 }

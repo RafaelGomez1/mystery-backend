@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.domain.exception
 
+import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.InvestigationId
@@ -32,6 +33,9 @@ class InvestigationAlreadyCanceled(id: InvestigationId) :
 class InvestigationAlreadyFinished(id: InvestigationId) :
     InvestigationException("Investigation is already finished: ${id.value}")
 
+class InvestigationAlreadySolved(id: InvestigationId) :
+    InvestigationException("Investigation is already solved: ${id.value}")
+
 class TransitionDateBeforeCurrentStatus(id: InvestigationId, at: OffsetDateTime, current: OffsetDateTime) :
     InvestigationException("Transition date $at is before the current state date $current of investigation ${id.value}")
 
@@ -53,3 +57,11 @@ class SolutionNotRevealed(id: InvestigationId, stage: StageId) :
     InvestigationException("Solution of stage ${stage.value} is not revealed yet in investigation ${id.value}")
 
 class NoNextStage(stage: StageId) : InvestigationException("Stage ${stage.value} is the last stage of the case")
+
+class StageNotFinal(id: InvestigationId, stage: StageId) :
+    InvestigationException("Stage ${stage.value} is not the final stage of investigation ${id.value}")
+
+class CharacterNotFound(characterId: CharacterId) :
+    InvestigationException("Character ${characterId.value} does not exist in the case")
+
+class InvalidCharacterId(characterId: String) : InvestigationException("Invalid character id: $characterId")

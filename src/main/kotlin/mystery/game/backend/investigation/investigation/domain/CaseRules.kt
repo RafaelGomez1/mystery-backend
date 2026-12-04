@@ -26,4 +26,9 @@ interface CaseRules {
         caseId: CaseId,
         userId: UserId,
     ): List<CharacterOutline>?
+
+    suspend fun culprit(
+        caseId: CaseId,
+        userId: UserId,
+    ): CharacterId?
 }

@@ -43,6 +43,12 @@ data class Case private constructor(
 
     fun phoneEventsFor(trigger: Trigger): List<PhoneEvent> = phoneEvents.filter { it.trigger == trigger }
 
+    fun culprit(): CharacterId =
+        when (val challenge = stages.last().challenge) {
+            is Challenge.CulpritSelection -> challenge.culprit
+            is Challenge.Question -> throw IllegalStateException("Case ${id.value} does not end with a culprit selection")
+        }
+
     fun evidencesUpTo(number: StageNumber): List<StageEvidence> =
         stages
             .filter { it.number <= number }

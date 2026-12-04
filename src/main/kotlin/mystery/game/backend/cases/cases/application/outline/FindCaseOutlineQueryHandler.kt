@@ -22,6 +22,7 @@ class FindCaseOutlineQueryHandler(
         val toFind =
             when (query) {
                 is FindCaseOutlineQuery.Stages -> OutlineToFind.Stages
+                is FindCaseOutlineQuery.Culprit -> OutlineToFind.Culprit
                 is FindCaseOutlineQuery.EvidencesUpToStage ->
                     OutlineToFind.EvidencesUpTo(
                         StageNumber.createOrElse(query.stageNumber) { InvalidCaseContent("stageNumber") },

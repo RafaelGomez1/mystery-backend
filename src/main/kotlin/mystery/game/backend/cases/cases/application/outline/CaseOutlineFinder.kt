@@ -21,6 +21,7 @@ class CaseOutlineFinder(
         repository.find(ByIdAndOwner(caseId, ownerId))?.let { case ->
             when (toFind) {
                 is OutlineToFind.Stages -> stages(case)
+                is OutlineToFind.Culprit -> CaseOutlineView.Culprit(case.culprit().value)
                 is OutlineToFind.EvidencesUpTo -> evidences(case, toFind)
                 is OutlineToFind.TriggeredPhoneEvents -> phoneEvents(case, toFind)
             }

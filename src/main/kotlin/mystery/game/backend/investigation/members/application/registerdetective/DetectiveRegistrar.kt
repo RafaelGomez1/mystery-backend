@@ -35,7 +35,7 @@ class DetectiveRegistrar(
         val verifiedId =
             signer.verify(inviteCode, now)?.takeIf { it == investigationId } ?: throw InvestigationNotJoinable("invite code")
         val investigation =
-            investigations.find(ById(verifiedId))?.takeIf { it.isActive() } ?: throw InvestigationNotJoinable("invite code")
+            investigations.find(ById(verifiedId))?.takeIf { it.isOngoing() } ?: throw InvestigationNotJoinable("invite code")
         val token = tokenGenerator.generate()
         val detective =
             Member.registerDetective(

@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.events.infrastructure.rest
 
 import mystery.game.backend.infrastructure.contract.InvestigationEventAudience
 import mystery.game.backend.infrastructure.contract.InvestigationEventResponse
+import mystery.game.backend.investigation.events.domain.AccusationFailed
+import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.Audience
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
@@ -30,6 +32,8 @@ class InvestigationEventResponseMapper {
     private fun InvestigationEventPayload.toApi(): ApiPayload =
         when (this) {
             is InvestigationEnded -> ApiPayload()
+            is AccusationSucceeded -> ApiPayload(characterId = character.value)
+            is AccusationFailed -> ApiPayload(characterId = character.value)
             is NoteAddedToBoard -> ApiPayload(noteId = note.value)
             is NoteEditedOnBoard -> ApiPayload(noteId = note.value)
             is NoteRemovedFromBoard -> ApiPayload(noteId = note.value)

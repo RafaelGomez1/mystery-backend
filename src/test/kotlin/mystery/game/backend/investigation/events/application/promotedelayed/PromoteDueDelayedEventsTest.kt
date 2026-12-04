@@ -335,6 +335,21 @@ class PromoteDueDelayedEventsTest {
         }
 
     @Test
+    fun `a due phone event of a solved investigation is still promoted`() =
+        runTest {
+            store(InvestigationMother.solved(id = investigationId, userId = owner))
+            val payload = InvestigationEventPayloadMother.hintRevealed()
+            val row = pending(now.minusSeconds(5), payload)
+            allocator.startAfter(investigationId, SequenceNumber.first())
+            clock.willReturn(now, now)
+
+            handler.handle(command())
+
+            repository.assertContains(recorded(payload, 2))
+            delayedEvents.assertDoesNotContain(row)
+        }
+
+    @Test
     fun `a due phone event of a finished investigation creates neither an entry nor an event`() =
         runTest {
             store(InvestigationMother.finished(id = investigationId, userId = owner))

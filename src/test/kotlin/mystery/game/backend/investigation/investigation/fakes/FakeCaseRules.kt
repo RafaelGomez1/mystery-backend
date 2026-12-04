@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.investigation.fakes
 
 import mystery.game.backend.investigation.investigation.domain.CaseOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.CharacterOutline
 import mystery.game.backend.investigation.investigation.domain.EvidenceOutline
 import mystery.game.backend.investigation.investigation.domain.PhoneEventOutline
@@ -16,6 +17,7 @@ class FakeCaseRules : CaseRules {
     private val phoneEvents = mutableMapOf<Triple<CaseId, UserId, PhoneTrigger>, List<PhoneEventOutline>>()
     private val evidences = mutableMapOf<Pair<CaseId, UserId>, List<EvidenceOutline>>()
     private val characters = mutableMapOf<Pair<CaseId, UserId>, List<CharacterOutline>>()
+    private val culprits = mutableMapOf<Pair<CaseId, UserId>, CharacterId>()
 
     fun ownedBy(
         userId: UserId,
@@ -62,12 +64,22 @@ class FakeCaseRules : CaseRules {
         this.characters[caseId to userId] = characters
     }
 
+    fun withCulprit(
+        userId: UserId,
+        caseId: CaseId,
+        culprit: CharacterId,
+    ) {
+        owned += caseId to userId
+        culprits[caseId to userId] = culprit
+    }
+
     fun resetFake() {
         outlines.clear()
         owned.clear()
         phoneEvents.clear()
         evidences.clear()
         characters.clear()
+        culprits.clear()
     }
 
     override suspend fun outline(
@@ -97,4 +109,9 @@ class FakeCaseRules : CaseRules {
         caseId: CaseId,
         userId: UserId,
     ): List<CharacterOutline>? = if (caseId to userId in owned) characters[caseId to userId].orEmpty() else null
+
+    override suspend fun culprit(
+        caseId: CaseId,
+        userId: UserId,
+    ): CharacterId? = if (caseId to userId in owned) culprits[caseId to userId] else null
 }

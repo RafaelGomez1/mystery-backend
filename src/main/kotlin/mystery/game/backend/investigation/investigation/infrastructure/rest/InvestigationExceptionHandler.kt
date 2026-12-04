@@ -4,9 +4,11 @@ import mystery.game.backend.infrastructure.contract.InvestigationErrorCode
 import mystery.game.backend.infrastructure.contract.InvestigationErrorResponse
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
@@ -14,11 +16,13 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.clock.Clock
@@ -47,12 +51,18 @@ class InvestigationExceptionHandler(
             is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_USER_ID, "Invalid user id")
             is InvalidStageId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_STAGE_ID, "Invalid stage id")
             is InvalidHintId -> respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_HINT_ID, "Invalid hint id")
+            is InvalidCharacterId ->
+                respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_CHARACTER_ID, "Invalid character id")
+            is CharacterNotFound ->
+                respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.CHARACTER_NOT_FOUND, "Character not found")
             is StageNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.STAGE_NOT_FOUND, "Stage not found")
             is HintNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.HINT_NOT_FOUND, "Hint not found")
             is StageNotCurrent ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.STAGE_NOT_CURRENT, "Stage is not the current stage")
             is SolutionNotRevealed ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.SOLUTION_NOT_REVEALED, "The solution of the stage is not revealed")
+            is StageNotFinal ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.STAGE_NOT_FINAL, "The current stage is not the final stage")
             is NoNextStage -> respond(HttpStatus.CONFLICT, InvestigationErrorCode.NO_NEXT_STAGE, "The stage is the last one")
             is InvalidDisplayCode ->
                 respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_DISPLAY_CODE, "Invalid display code")
@@ -71,6 +81,8 @@ class InvestigationExceptionHandler(
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_CANCELED, "Investigation is already canceled")
             is InvestigationAlreadyFinished ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_FINISHED, "Investigation is already finished")
+            is InvestigationAlreadySolved ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_SOLVED, "Investigation is already solved")
             is TransitionDateBeforeCurrentStatus ->
                 respond(
                     HttpStatus.UNPROCESSABLE_CONTENT,
