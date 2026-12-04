@@ -57,7 +57,7 @@ class EditBoardNoteControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a missing body is answered with 400 INVALID_REQUEST`() {
-        client.mutateWith(jwtWithScopes(USER_ID, SCOPE)).patch().uri(PATH).exchange()
+        client.mutateWith(jwtWithScopes(USER_ID, SCOPE)).patch().uri(PATH).contentType(MediaType.APPLICATION_JSON).exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
