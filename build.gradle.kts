@@ -31,6 +31,9 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
     implementation("tools.jackson.module:jackson-module-kotlin")
+    // AWS SDK v2 (S3 client for DigitalOcean Spaces): 2.38.9 as of 2026-12-04, not checked against the latest release.
+    implementation(platform("software.amazon.awssdk:bom:2.38.9"))
+    implementation("software.amazon.awssdk:s3")
 
     implementation("io.kotest:kotest-assertions-core:5.8.1")
 
