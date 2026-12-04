@@ -445,34 +445,35 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `only the display seat reads the board`() =
+    fun `the display seat and the lead seat read the board`() =
         runTest {
             Mockito.`when`(searchBoardHandler.handle(SearchBoardNotesQuery(INVESTIGATION_ID)))
                 .thenReturn(BoardMother.open(InvestigationIdMother.of(INVESTIGATION_ID)))
-            stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-            board(cookie = COOKIE_NAME to TOKEN)
-                .expectStatus().isOk
-                .expectBody().json("""{"generalNotes": [], "characterNotes": []}""", JsonCompareMode.STRICT)
-        }
-
-    @Test
-    fun `the lead seat and a detective seat are forbidden to read the board with the shared error body`() =
-        runTest {
             listOf(
+                MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
                 MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
-                MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
             ).forEach { member ->
                 stubAuthentication(member)
 
                 board(cookie = COOKIE_NAME to TOKEN)
-                    .expectStatus().isForbidden
-                    .expectHeader().contentType(MediaType.APPLICATION_JSON)
-                    .expectBody().json(
-                        """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
-                        JsonCompareMode.STRICT,
-                    )
+                    .expectStatus().isOk
+                    .expectBody().json("""{"generalNotes": [], "characterNotes": []}""", JsonCompareMode.STRICT)
             }
+        }
+
+    @Test
+    fun `a detective seat is forbidden to read the board with the shared error body`() =
+        runTest {
+            stubAuthentication(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            board(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isForbidden
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody().json(
+                    """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
+                    JsonCompareMode.STRICT,
+                )
 
             Mockito.verifyNoInteractions(searchBoardHandler)
         }

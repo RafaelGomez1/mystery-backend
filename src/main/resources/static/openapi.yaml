@@ -86,7 +86,7 @@ tags:
     description: Remove a note from the board of an investigation.
   - name: SearchBoardNotes
     x-displayName: List board notes
-    description: List the notes of the board of an investigation, for the display screen.
+    description: List the notes of the board of an investigation, for the display screen and the lead.
 x-tagGroups:
   - name: Users
     tags:
@@ -1699,11 +1699,12 @@ paths:
         `board.noteAdded`, `board.noteEdited` and `board.noteRemoved` events on the event stream tell the display which note
         changed (`payload.noteId`); it then reads the board again.
         The caller is identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the
-        event stream; the `Authorization` header is ignored. Only the display seat can read the board: a seat of any
-        other role is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
+        event stream; the `Authorization` header is ignored. Only the display and lead seats can read the board: a
+        detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
         unknown investigation is answered `401`.
       x-seat-roles:
         - DISPLAY
+        - LEAD
       security:
         - cookieAuth: []
       parameters:
@@ -1732,7 +1733,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: >
-            The seat is not the display's (`FORBIDDEN`).
+            The seat is a detective's (`FORBIDDEN`).
           content:
             application/json:
               schema:

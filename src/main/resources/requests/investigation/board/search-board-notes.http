@@ -1,6 +1,6 @@
-# The notes of the board of an investigation, for the display screen only. The caller is identified only by the HttpOnly seat cookie
+# The notes of the board of an investigation, for the display screen and the lead. The caller is identified only by the HttpOnly seat cookie
 # `part-<investigationId>` that register-display.http sets: the IntelliJ HTTP client keeps it in its cookie jar and sends it on the next calls
-# to the same host. The Authorization header is ignored here, and the lead and detective seats are answered 403 FORBIDDEN. Run the API
+# to the same host. The Authorization header is ignored here, and a detective seat is answered 403 FORBIDDEN. Run the API
 # locally with COOKIE_SECURE=false, otherwise the jar will not send the cookie back over http.
 #
 # The board.noteAdded, board.noteEdited and board.noteRemoved events on the event stream tell the display which note changed; it then reads the board again here. Notes keep the order

@@ -119,7 +119,7 @@ Both return `404 INVESTIGATION_NOT_JOINABLE` for every failure (wrong, expired o
 | Phone entries | `GET /investigations/{id}/phone?after=<n>&limit=<=100>` | `{entries: [...]}`, oldest first. Calls and voice notes carry a signed `audioUrl` (4 hours, signed on every read). |
 | Evidences | `GET /investigations/{id}/evidences` | `[{id, name, stageId, stageNumber, documentUrl}]`, every stage up to the current one. `documentUrl` is signed, expires after 4 hours. |
 | Characters | `GET /cases/{caseId}/characters?investigationId={id}` | `[{id, name, imageUrl}]`. `imageUrl` is signed, expires after 4 hours. |
-| Board | `GET /investigations/{id}/board` | **Display seat only.** Lead and Detective get `403`. Returns `{generalNotes: [{id, text}], characterNotes: [{characterId, name, notes: [...]}]}`. |
+| Board | `GET /investigations/{id}/board` | **Display and Lead seats.** Detective gets `403`. Returns `{generalNotes: [{id, text}], characterNotes: [{characterId, name, notes: [...]}]}`. |
 
 On all of these, `401` means the cookie is missing or invalid, or the investigation is no longer active. Treat it as "you were disconnected".
 
@@ -193,7 +193,7 @@ Rules:
 - Detective board: general notes plus notes grouped by character, animated on note events.
 - Accusation outcome and the end screen.
 
-The Display has no controls. It is read-only and the only role that may read the board.
+The Display has no controls. It is read-only. Only the Display and the Lead may read the board.
 
 ### 6.2 Lead (signed-in owner, game master)
 

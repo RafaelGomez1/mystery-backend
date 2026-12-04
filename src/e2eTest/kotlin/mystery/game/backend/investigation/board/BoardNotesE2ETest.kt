@@ -14,7 +14,7 @@ import java.util.UUID
 
 class BoardNotesE2ETest : AbstractE2ETest() {
     @Test
-    fun `the lead writes, edits and removes notes and the display reads the board with its cookie`() {
+    fun `the lead writes, edits and removes notes and the display and the lead read the board with their cookies`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(owner, ownerId)
@@ -75,14 +75,11 @@ class BoardNotesE2ETest : AbstractE2ETest() {
             JSONCompareMode.STRICT,
         )
 
-        client.get().uri(boardPath)
-            .cookie("part-$investigationId", leadCookie)
-            .exchange()
-            .expectStatus().isForbidden
-            .expectBody(String::class.java)
-            .returnResult()
-            .responseBody!!
-            .also { JSONAssert.assertEquals(FileLoaderForTest.load("investigation/responses/board-notes-forbidden.json"), it, JSONCompareMode.LENIENT) }
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("investigation/responses/board-notes-edited-and-removed.json", "generalNoteId" to generalNoteId),
+            readBoard(boardPath, investigationId, leadCookie),
+            JSONCompareMode.STRICT,
+        )
     }
 
     private fun readBoard(
