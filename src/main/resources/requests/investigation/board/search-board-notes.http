@@ -7,9 +7,9 @@
 # they were added in and the character groups follow the order of their first note.
 
 ### The board (200)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/board/notes
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/board
 Accept: application/json
 
 ### Without a seat cookie for this investigation (401 UNAUTHORIZED)
-GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/board/notes
+GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/board
 Accept: application/json

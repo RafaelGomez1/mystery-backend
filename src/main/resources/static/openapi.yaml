@@ -1360,7 +1360,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /v1/api/investigations/{investigationId}/board/notes:
+  /v1/api/investigations/{investigationId}/board:
     get:
       tags:
         - SearchBoardNotes
@@ -1425,6 +1425,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/board/notes:
     post:
       tags:
         - AddBoardNote

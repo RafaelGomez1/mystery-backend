@@ -506,19 +506,19 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie without a bearer token does not write to the board`() {
-        client.post().uri(BOARD_PATH)
+        client.post().uri(BOARD_NOTES_PATH)
             .cookie(COOKIE_NAME, TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"noteId": "5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68", "text": "A note"}""")
             .exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
-        client.patch().uri("$BOARD_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN)
+        client.patch().uri("$BOARD_NOTES_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"text": "A note"}""")
             .exchange()
             .expectStatus().isUnauthorized
-        client.delete().uri("$BOARD_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN).exchange()
+        client.delete().uri("$BOARD_NOTES_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN).exchange()
             .expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(authenticateHandler, addNoteHandler)
@@ -585,7 +585,8 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val OTHER_INVESTIGATION_ID = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92"
         const val EVENTS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
         const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
-        const val BOARD_PATH = "/v1/api/investigations/$INVESTIGATION_ID/board/notes"
+        const val BOARD_PATH = "/v1/api/investigations/$INVESTIGATION_ID/board"
+        const val BOARD_NOTES_PATH = "$BOARD_PATH/notes"
         const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
         const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         const val CHARACTERS_PATH = "/v1/api/cases/$CASE_ID/characters"

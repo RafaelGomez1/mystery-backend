@@ -20,7 +20,8 @@ class BoardNotesE2ETest : AbstractE2ETest() {
         val investigation = startInvestigation(owner, ownerId)
         val investigationId = JsonPath.read<String>(investigation, "$.id")
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
-        val notesPath = "/v1/api/investigations/$investigationId/board/notes"
+        val boardPath = "/v1/api/investigations/$investigationId/board"
+        val notesPath = "$boardPath/notes"
         val generalNoteId = UUID.randomUUID().toString()
         val characterNoteId = UUID.randomUUID().toString()
         val displayCookie = registerDisplay(investigationId, displayCode)
@@ -28,7 +29,7 @@ class BoardNotesE2ETest : AbstractE2ETest() {
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/board-notes-empty.json"),
-            readBoard(notesPath, investigationId, displayCookie),
+            readBoard(boardPath, investigationId, displayCookie),
             JSONCompareMode.STRICT,
         )
 
@@ -52,7 +53,7 @@ class BoardNotesE2ETest : AbstractE2ETest() {
                 "generalNoteId" to generalNoteId,
                 "characterNoteId" to characterNoteId,
             ),
-            readBoard(notesPath, investigationId, displayCookie),
+            readBoard(boardPath, investigationId, displayCookie),
             JSONCompareMode.STRICT,
         )
 
@@ -70,11 +71,11 @@ class BoardNotesE2ETest : AbstractE2ETest() {
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/board-notes-edited-and-removed.json", "generalNoteId" to generalNoteId),
-            readBoard(notesPath, investigationId, displayCookie),
+            readBoard(boardPath, investigationId, displayCookie),
             JSONCompareMode.STRICT,
         )
 
-        client.get().uri(notesPath)
+        client.get().uri(boardPath)
             .cookie("part-$investigationId", leadCookie)
             .exchange()
             .expectStatus().isForbidden
