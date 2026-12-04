@@ -1,0 +1,78 @@
+package mystery.game.backend.investigation.investigation.infrastructure.rest.find
+
+import mystery.game.backend.infrastructure.contract.CulpritSelectionStageChallengeResponse
+import mystery.game.backend.infrastructure.contract.CurrentStageResponse
+import mystery.game.backend.infrastructure.contract.InvestigationStateResponse
+import mystery.game.backend.infrastructure.contract.QuestionStageChallengeResponse
+import mystery.game.backend.infrastructure.contract.RevealedHintResponse
+import mystery.game.backend.infrastructure.contract.StageChallengeResponse
+import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
+import mystery.game.backend.investigation.investigation.application.find.InvestigationState
+import mystery.game.backend.investigation.investigation.domain.DisclosedChallenge
+import mystery.game.backend.investigation.investigation.domain.DisclosedStage
+import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
+import mystery.game.backend.shared.security.ParticipantAuthentication
+import mystery.game.backend.shared.security.ParticipantRole
+import mystery.game.backend.infrastructure.contract.InvestigationStatus as ApiInvestigationStatus
+
+class FindInvestigationApiMapper {
+    fun toQuery(
+        investigationId: String,
+        participant: ParticipantAuthentication,
+    ): FindInvestigationQuery = FindInvestigationQuery(investigationId = investigationId, ownerId = participant.ownerId)
+
+    fun toResponse(
+        state: InvestigationState,
+        role: ParticipantRole,
+    ): InvestigationStateResponse {
+        val withProgress = role.seesProgress()
+        return InvestigationStateResponse(
+            id = state.id.value,
+            caseId = state.caseId.value,
+            status = state.status.toApi(),
+            startedAt = state.startedAt,
+            currentStage = state.stage.toResponse(state.totalStages, withProgress),
+            hintsUsed = if (withProgress) state.hintsUsed.value else null,
+        )
+    }
+
+    private fun ParticipantRole.seesProgress(): Boolean =
+        when (this) {
+            ParticipantRole.LEAD, ParticipantRole.DISPLAY -> true
+            ParticipantRole.DETECTIVE -> false
+        }
+
+    private fun DisclosedStage.toResponse(
+        totalStages: Int,
+        withProgress: Boolean,
+    ): CurrentStageResponse =
+        CurrentStageResponse(
+            id = id.value,
+            number = number.value,
+            title = title.value,
+            totalStages = totalStages,
+            challenge = challenge.toResponse(),
+            revealedHints = if (withProgress) revealedHints.map { RevealedHintResponse(id = it.id.value, text = it.text.value) } else null,
+            solution = if (withProgress) challenge.solution() else null,
+        )
+
+    private fun DisclosedChallenge.toResponse(): StageChallengeResponse =
+        when (this) {
+            is DisclosedChallenge.Question -> QuestionStageChallengeResponse(text = text.value)
+            is DisclosedChallenge.CulpritSelection -> CulpritSelectionStageChallengeResponse()
+        }
+
+    private fun DisclosedChallenge.solution(): String? =
+        when (this) {
+            is DisclosedChallenge.Question -> solution?.value
+            is DisclosedChallenge.CulpritSelection -> walkthrough?.value
+        }
+
+    private fun InvestigationStatus.toApi(): ApiInvestigationStatus =
+        when (this) {
+            is InvestigationStatus.Ongoing -> ApiInvestigationStatus.ONGOING
+            is InvestigationStatus.Canceled -> ApiInvestigationStatus.CANCELED
+            is InvestigationStatus.Solved -> ApiInvestigationStatus.SOLVED
+            is InvestigationStatus.Finished -> ApiInvestigationStatus.FINISHED
+        }
+}

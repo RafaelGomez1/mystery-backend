@@ -110,6 +110,23 @@ data class Investigation private constructor(
         return copy(progress = progress.copy(currentStage = next))
     }
 
+    fun disclose(content: StageContentOutline): DisclosedStage {
+        val solutionRevealed = content.id in progress.revealedSolutions
+        return DisclosedStage(
+            id = content.id,
+            number = content.number,
+            title = content.title,
+            challenge =
+                when (val challenge = content.challenge) {
+                    is ChallengeOutline.Question ->
+                        DisclosedChallenge.Question(challenge.text, challenge.solution.takeIf { solutionRevealed })
+                    is ChallengeOutline.CulpritSelection ->
+                        DisclosedChallenge.CulpritSelection(challenge.walkthrough.takeIf { solutionRevealed })
+                },
+            revealedHints = content.hints.filter { RevealedHint(content.id, it.id) in progress.revealedHints },
+        )
+    }
+
     fun inviteExpiresAt(at: OffsetDateTime): OffsetDateTime =
         when (status) {
             is Ongoing -> at.utc().plus(INVITE_VALIDITY)

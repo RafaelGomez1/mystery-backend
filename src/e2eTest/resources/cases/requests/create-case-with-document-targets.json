@@ -1,0 +1,38 @@
+{
+  "ownerId": "{{ownerId}}",
+  "purchaseId": "{{purchaseId}}",
+  "caseReference": "{{caseReference}}",
+  "purchasedAt": "2026-03-01T09:00:00Z",
+  "title": "The Manor",
+  "stages": [
+    {
+      "id": "s1",
+      "number": 1,
+      "title": "The arrival",
+      "challenge": {"type": "question", "text": "Who rang the bell?", "solution": "The butler"},
+      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "text": "Look at the guest list"}],
+      "evidences": [
+        {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01", "name": "Guest list"}
+      ]
+    },
+    {
+      "id": "s2",
+      "number": 2,
+      "title": "The accusation",
+      "challenge": {"type": "culpritSelection", "culprit": "c1", "walkthrough": "It was Ada, all along"},
+      "hints": []
+    }
+  ],
+  "characters": [
+    {"id": "c1", "name": "Ada"},
+    {"id": "c2", "name": "Bob"}
+  ],
+  "phoneEvents": [
+    {
+      "id": "p1",
+      "trigger": {"type": "hintRevealed", "stage": "s1", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001"},
+      "delaySeconds": 0,
+      "action": {"type": "call", "caller": {"type": "unknown", "label": "Unknown number"}, "recording": "calls/threat.mp3"}
+    }
+  ]
+}

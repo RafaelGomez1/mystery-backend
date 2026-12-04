@@ -1,0 +1,14 @@
+{
+  "id": "{{investigationId}}",
+  "caseId": "{{caseId}}",
+  "status": "ONGOING",
+  "hintsUsed": 0,
+  "currentStage": {
+    "id": "s1",
+    "number": 1,
+    "title": "The arrival",
+    "totalStages": 2,
+    "challenge": { "type": "question", "text": "Who rang the bell?" },
+    "revealedHints": []
+  }
+}

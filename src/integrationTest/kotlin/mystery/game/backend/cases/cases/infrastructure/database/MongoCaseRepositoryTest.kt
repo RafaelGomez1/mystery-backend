@@ -5,6 +5,7 @@ import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
+import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ById
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByPurchaseId
 import mystery.game.backend.cases.cases.domain.SearchCasesCriteria.ByOwner
@@ -63,6 +64,16 @@ class MongoCaseRepositoryTest(
             assertEquals(case, repository.find(ByIdAndOwner(case.id, case.ownerId)))
             assertNull(repository.find(ByIdAndOwner(case.id, UserIdMother.random())))
             assertNull(repository.find(ByIdAndOwner(CaseMother.random().id, case.ownerId)))
+        }
+
+    @Test
+    fun `find by id returns the case whoever owns it and nothing for an unknown id`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertEquals(case, repository.find(ById(case.id)))
+            assertNull(repository.find(ById(CaseMother.random().id)))
         }
 
     @Test

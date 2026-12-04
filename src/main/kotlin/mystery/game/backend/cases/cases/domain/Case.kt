@@ -11,6 +11,7 @@ import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
+import mystery.game.backend.cases.cases.domain.exception.DocumentTargetNotFound
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownCharacter
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownHint
@@ -42,6 +43,25 @@ data class Case private constructor(
     }
 
     fun phoneEventsFor(trigger: Trigger): List<PhoneEvent> = phoneEvents.filter { it.trigger == trigger }
+
+    fun coverDocument(): DocumentReference = DocumentReference.Cover(caseReference)
+
+    fun characterDocument(characterId: CharacterId): DocumentReference {
+        if (characters.none { it.id == characterId }) throw DocumentTargetNotFound(id, "character ${characterId.value}")
+        return DocumentReference.Character(caseReference, characterId)
+    }
+
+    fun evidenceDocument(evidenceId: EvidenceId): DocumentReference {
+        if (stages.none { stage -> stage.evidences.any { it.id == evidenceId } }) {
+            throw DocumentTargetNotFound(id, "evidence ${evidenceId.value}")
+        }
+        return DocumentReference.Evidence(caseReference, evidenceId)
+    }
+
+    fun phoneDocument(phoneEventId: PhoneEventId): DocumentReference {
+        if (phoneEvents.none { it.id == phoneEventId }) throw DocumentTargetNotFound(id, "phone event ${phoneEventId.value}")
+        return DocumentReference.Phone(caseReference, phoneEventId)
+    }
 
     fun culprit(): CharacterId =
         when (val challenge = stages.last().challenge) {

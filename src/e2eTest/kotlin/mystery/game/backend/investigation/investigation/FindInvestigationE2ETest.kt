@@ -1,0 +1,157 @@
+package mystery.game.backend.investigation.investigation
+
+import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.events.idOf
+import mystery.game.backend.investigation.events.registerLead
+import mystery.game.backend.investigation.events.startInvestigation
+import mystery.game.backend.investigation.members.partCookieOf
+import mystery.game.backend.shared.AbstractE2ETest
+import mystery.game.backend.shared.loader.FileLoaderForTest
+import org.junit.jupiter.api.Test
+import org.skyscreamer.jsonassert.JSONAssert
+import org.skyscreamer.jsonassert.JSONCompareMode
+import org.springframework.http.MediaType
+import org.springframework.test.web.reactive.server.WebTestClient
+import java.time.OffsetDateTime
+import java.util.UUID
+import kotlin.test.assertEquals
+
+class FindInvestigationE2ETest : AbstractE2ETest() {
+    @Test
+    fun `each seat reads the investigation as its role may see it, and the lead's reveals show only to the display and the lead`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
+        val investigationId = idOf(investigation)
+        val caseId = JsonPath.read<String>(investigation, "$.caseId")
+        val stage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
+        val leadCookie = registerLead(owner, investigationId)
+        val displayCookie = registerDisplay(investigationId, displayCode)
+        val detectiveCookie = registerDetective(owner, investigationId)
+
+        val detectiveBefore = read(investigationId, detectiveCookie)
+        JSONAssert.assertEquals(detectiveFile(investigationId, caseId), detectiveBefore, JSONCompareMode.LENIENT)
+        assertHiddenFromDetective(detectiveBefore)
+        OffsetDateTime.parse(JsonPath.read<String>(detectiveBefore, "$.startedAt"))
+        val displayBefore = read(investigationId, displayCookie)
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load(
+                "investigation/responses/investigation-state-display-before-reveals.json",
+                "investigationId" to investigationId,
+                "caseId" to caseId,
+            ),
+            displayBefore,
+            JSONCompareMode.LENIENT,
+        )
+        assertNoSolution(displayBefore)
+        assertNoInternalIdentifiers(displayBefore)
+        assertNoInternalIdentifiers(detectiveBefore)
+
+        owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal").exchange().expectStatus().isNoContent
+        owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/reveal").exchange().expectStatus().isNoContent
+
+        val displayAfter = read(investigationId, displayCookie)
+        JSONAssert.assertEquals(afterRevealsFile(investigationId, caseId), displayAfter, JSONCompareMode.LENIENT)
+        assertEquals(1, JsonPath.read<List<Any>>(displayAfter, "$.currentStage.revealedHints").size)
+        val leadAfter = read(investigationId, leadCookie)
+        JSONAssert.assertEquals(afterRevealsFile(investigationId, caseId), leadAfter, JSONCompareMode.LENIENT)
+        assertNoInternalIdentifiers(displayAfter)
+        assertNoInternalIdentifiers(leadAfter)
+
+        val detectiveAfter = read(investigationId, detectiveCookie)
+        JSONAssert.assertEquals(detectiveFile(investigationId, caseId), detectiveAfter, JSONCompareMode.LENIENT)
+        assertHiddenFromDetective(detectiveAfter)
+        assertNoInternalIdentifiers(detectiveAfter)
+    }
+
+    private fun detectiveFile(
+        investigationId: String,
+        caseId: String,
+    ): String =
+        FileLoaderForTest.load(
+            "investigation/responses/investigation-state-detective.json",
+            "investigationId" to investigationId,
+            "caseId" to caseId,
+        )
+
+    private fun afterRevealsFile(
+        investigationId: String,
+        caseId: String,
+    ): String =
+        FileLoaderForTest.load(
+            "investigation/responses/investigation-state-display-after-reveals.json",
+            "investigationId" to investigationId,
+            "caseId" to caseId,
+            "hintId" to HINT,
+        )
+
+    private fun assertHiddenFromDetective(body: String) {
+        listOf("$..hintsUsed", "$..revealedHints", "$..solution").forEach { path ->
+            assertEquals(emptyList<Any>(), JsonPath.read<List<Any>>(body, path), "a detective must not see $path")
+        }
+    }
+
+    private fun assertNoSolution(body: String) {
+        assertEquals(emptyList<Any>(), JsonPath.read<List<Any>>(body, "$..solution"), "the solution must stay hidden before the reveals")
+    }
+
+    private fun assertNoInternalIdentifiers(body: String) {
+        listOf("$..displayCode", "$..userId", "$..ownerId").forEach { path ->
+            assertEquals(emptyList<Any>(), JsonPath.read<List<Any>>(body, path), "the state must not expose $path")
+        }
+    }
+
+    private fun read(
+        investigationId: String,
+        cookieValue: String,
+    ): String =
+        client.get().uri("/v1/api/investigations/$investigationId")
+            .cookie("part-$investigationId", cookieValue)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
+
+    private fun registerDisplay(
+        investigationId: String,
+        displayCode: String,
+    ): String {
+        val result =
+            client.post().uri("/v1/api/investigations/$investigationId/members/display")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode))
+                .exchange()
+                .expectStatus().isCreated
+                .expectBody(String::class.java)
+                .returnResult()
+        return partCookieOf(result, investigationId).value
+    }
+
+    private fun registerDetective(
+        owner: WebTestClient,
+        investigationId: String,
+    ): String {
+        val invite =
+            owner.post().uri("/v1/api/investigations/$investigationId/invite-code")
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+        val result =
+            client.post().uri("/v1/api/investigations/$investigationId/members/detective")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to JsonPath.read<String>(invite, "$.code")))
+                .exchange()
+                .expectStatus().isCreated
+                .expectBody(String::class.java)
+                .returnResult()
+        return partCookieOf(result, investigationId).value
+    }
+
+    private companion object {
+        const val HINT = "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001"
+    }
+}

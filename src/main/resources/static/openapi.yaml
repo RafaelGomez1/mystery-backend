@@ -18,9 +18,18 @@ tags:
   - name: SearchCharacters
     x-displayName: List the characters of a case
     description: List the characters of a case of the signed-in user.
+  - name: StoreDocument
+    x-displayName: Store a document of a case
+    description: Store the cover, a character portrait, an evidence image or a phone recording of a case.
+  - name: DeleteDocument
+    x-displayName: Delete a document of a case
+    description: Delete the cover, a character portrait, an evidence image or a phone recording of a case.
   - name: CreateInvestigation
     x-displayName: Start an investigation
     description: Start an investigation of a case, or return the active one.
+  - name: FindInvestigation
+    x-displayName: Get an investigation
+    description: Read the status of an investigation and the content of its current stage, as the seat's role may see it.
   - name: FinishInvestigation
     x-displayName: Finish an investigation
     description: Finish an investigation and close every open event stream.
@@ -87,9 +96,12 @@ x-tagGroups:
       - CreateCase
       - SearchCases
       - SearchCharacters
+      - StoreDocument
+      - DeleteDocument
   - name: Investigations
     tags:
       - CreateInvestigation
+      - FindInvestigation
       - FinishInvestigation
       - SolveInvestigation
       - RevealHint
@@ -300,6 +312,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/cases/{caseId}/documents:
+    post:
+      tags:
+        - StoreDocument
+      operationId: storeDocument
+      summary: Store a document of a case, replacing the one already stored.
+      description: >
+        Stores the uploaded file (the `file` part of a `multipart/form-data` body) as the document of the case named by the
+        `kind` and `targetId` query parameters. Temporary, for development
+        only: it needs no access token, so anyone who can reach the API can store documents; it will get its
+        authentication back. The documents belong to the catalog case (`caseReference`), so they are shared by every
+        purchased copy of it. `kind` is `cover` (no `targetId`), `character` (`targetId` is a character id of the case),
+        `evidence` (an evidence id of the case) or `phone` (a phone event id of the case). Storing again replaces the
+        document. Images (cover, character, evidence) are at most 10 MB; a phone recording is at most 25 MB. While it is
+        public, anyone who can reach the API can upload up to 25 MB per request, and a `caseReference` is not unique: a
+        case created with another case's `caseReference` can store and delete that catalog case's documents.
+      security: []
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Id of the case (a UUID, validated by the domain).
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+          description: One of `cover`, `character`, `evidence` or `phone`. Validated by the domain.
+        - name: targetId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Id of the character, evidence or phone event. Absent for the cover.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The document content.
+      responses:
+        '204':
+          description: The document was stored.
+        '400':
+          description: >
+            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when `kind` or the `file` part is missing or the body is malformed;
+            `INVALID_CASE_ID` (`CaseErrorResponse`), or `INVALID_DOCUMENT_KIND`, `INVALID_DOCUMENT_TARGET` or
+            `INVALID_DOCUMENT` (`DocumentErrorResponse`, an empty file) when a value is not valid.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/CaseErrorResponse'
+                  - $ref: '#/components/schemas/DocumentErrorResponse'
+        '404':
+          description: >
+            `CASE_NOT_FOUND` when the case does not exist, or `DOCUMENT_TARGET_NOT_FOUND` when the case has no such
+            character, evidence or phone event (`CaseErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseErrorResponse'
+        '413':
+          description: >
+            The file is larger than its kind allows (`DOCUMENT_TOO_LARGE`, `DocumentErrorResponse`), or larger than the
+            request limit (`INVALID_REQUEST`, `ErrorResponse`).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/DocumentErrorResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: The request is not `multipart/form-data` (`INVALID_REQUEST`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - DeleteDocument
+      operationId: deleteDocument
+      summary: Delete a document of a case.
+      description: >
+        Deletes the document named by `kind` and `targetId` (same rules as when storing). Temporary, for development
+        only: it needs no access token. The documents belong to the catalog case, so the deletion affects every
+        purchased copy. Deleting a document that is not stored changes nothing and answers `204` too. While it is public,
+        a case created with another case's `caseReference` (not unique) can delete that catalog case's documents.
+      security: []
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Id of the case (a UUID, validated by the domain).
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+          description: One of `cover`, `character`, `evidence` or `phone`. Validated by the domain.
+        - name: targetId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Id of the character, evidence or phone event. Absent for the cover.
+      responses:
+        '204':
+          description: The document is not stored (it was deleted or never existed).
+        '400':
+          description: >
+            `INVALID_REQUEST` (`ErrorResponse`) when `kind` is missing; `INVALID_CASE_ID` (`CaseErrorResponse`), or
+            `INVALID_DOCUMENT_KIND` or `INVALID_DOCUMENT_TARGET` (`DocumentErrorResponse`) when a value is not valid.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/CaseErrorResponse'
+                  - $ref: '#/components/schemas/DocumentErrorResponse'
+        '404':
+          description: >
+            `CASE_NOT_FOUND` when the case does not exist, or `DOCUMENT_TARGET_NOT_FOUND` when the case has no such
+            character, evidence or phone event (`CaseErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/api/cases/{caseId}/characters:
     get:
       tags:
@@ -433,6 +597,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
+  /v1/api/investigations/{investigationId}:
+    get:
+      tags:
+        - FindInvestigation
+      operationId: findInvestigation
+      summary: Read the status of an investigation and the content of its current stage.
+      description: >
+        Returns the investigation's status and its current stage: title, number, the challenge and the number of stages
+        of the case. Only the current stage is returned, never the ones before it. The caller is identified only by the
+        per-investigation seat cookie `part-{investigationId}`, exactly as on the event stream; the `Authorization`
+        header is ignored and any role of the seat may read it. A seat exists only for an active investigation, so a
+        finished or unknown investigation is answered `401`. What the answer holds depends on the seat's role. The
+        display and the lead also get `hintsUsed`, the hints already revealed with their text (`revealedHints`, in
+        the order of the case) and, once the solution is revealed, `solution` (the answer of a question stage or the
+        walkthrough of the culprit selection stage); a detective gets none of those three fields, they are absent. A hint
+        or a solution that has not been revealed is never returned to any role, nor is the culprit, the display code or the
+        owner. The `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded` events on
+        the event stream tell a client when to read this again.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '200':
+          description: The investigation and its current stage, as the seat's role may see them.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationStateResponse'
+        '400':
+          description: The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: >
+            The seat cookie for this investigation is missing, unknown, belongs to another investigation or the
+            investigation is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation (`INVESTIGATION_NOT_FOUND`), its case (`CASE_NOT_FOUND`) or its current stage
+            (`STAGE_NOT_FOUND`) does not exist (`InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '422':
+          description: The case of the investigation has no stages (`CASE_WITHOUT_STAGES`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/api/investigations/{investigationId}/events:
     post:
       tags:
@@ -1905,6 +2132,7 @@ components:
         - PHONE_EVENT_REFERENCES_UNKNOWN_STAGE
         - PHONE_EVENT_REFERENCES_UNKNOWN_HINT
         - PHONE_EVENT_REFERENCES_UNKNOWN_CHARACTER
+        - DOCUMENT_TARGET_NOT_FOUND
     CaseErrorResponse:
       type: object
       required:
@@ -1917,6 +2145,29 @@ components:
           format: date-time
         code:
           $ref: '#/components/schemas/CaseErrorCode'
+        error:
+          type: string
+          description: Short, stable, client-safe message.
+    DocumentErrorCode:
+      type: string
+      description: Stable codes for document failures, one per business failure of the model.
+      enum:
+        - INVALID_DOCUMENT_KIND
+        - INVALID_DOCUMENT_TARGET
+        - INVALID_DOCUMENT
+        - DOCUMENT_TOO_LARGE
+    DocumentErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - code
+        - error
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        code:
+          $ref: '#/components/schemas/DocumentErrorCode'
         error:
           type: string
           description: Short, stable, client-safe message.
@@ -2389,6 +2640,112 @@ components:
           format: date-time
         progress:
           $ref: '#/components/schemas/InvestigationProgress'
+    InvestigationStateResponse:
+      type: object
+      description: >
+        The status of an investigation and its current stage. `hintsUsed` is absent for a detective.
+      required:
+        - id
+        - caseId
+        - status
+        - startedAt
+        - currentStage
+      properties:
+        id:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/InvestigationStatus'
+        startedAt:
+          type: string
+          format: date-time
+        hintsUsed:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Hints revealed so far. Absent for a detective.
+        currentStage:
+          $ref: '#/components/schemas/CurrentStageResponse'
+    CurrentStageResponse:
+      type: object
+      description: >
+        The stage the investigation is on. `revealedHints` and `solution` are absent for a detective; `solution` is also
+        absent until the lead reveals it.
+      required:
+        - id
+        - number
+        - title
+        - totalStages
+        - challenge
+      properties:
+        id:
+          type: string
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+        title:
+          type: string
+        totalStages:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of stages of the case.
+        challenge:
+          $ref: '#/components/schemas/StageChallengeResponse'
+        revealedHints:
+          type: array
+          description: The hints of this stage the lead has revealed, in the order of the case. Absent for a detective.
+          items:
+            $ref: '#/components/schemas/RevealedHintResponse'
+        solution:
+          type: string
+          description: >
+            The answer of a question stage, or the walkthrough of the culprit selection stage, once the lead has revealed
+            it. Absent before that and for a detective.
+    StageChallengeResponse:
+      type: object
+      description: The challenge of the stage, discriminated by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/QuestionStageChallengeResponse'
+        - $ref: '#/components/schemas/CulpritSelectionStageChallengeResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          question: '#/components/schemas/QuestionStageChallengeResponse'
+          culpritSelection: '#/components/schemas/CulpritSelectionStageChallengeResponse'
+    QuestionStageChallengeResponse:
+      type: object
+      required:
+        - type
+        - text
+      properties:
+        type:
+          type: string
+        text:
+          type: string
+    CulpritSelectionStageChallengeResponse:
+      type: object
+      description: The lead names the culprit among the characters; there is no text to show.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+    RevealedHintResponse:
+      type: object
+      required:
+        - id
+        - text
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
     InvestigationEventErrorCode:
       type: string
       description: Stable codes for investigation event failures, one per business failure of the model.

@@ -1,0 +1,35 @@
+package mystery.game.backend.investigation.investigation.application.find
+
+import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
+import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
+import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.id.UserId
+
+class InvestigationFinder(
+    private val repository: InvestigationRepository,
+    private val caseRules: CaseRules,
+) {
+    suspend operator fun invoke(
+        id: InvestigationId,
+        ownerId: UserId,
+    ): InvestigationState {
+        val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
+        val caseId = investigation.caseId
+        val currentStage = investigation.progress.currentStage
+        val outline = caseRules.outline(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)
+        val content = caseRules.stageContent(caseId, ownerId, currentStage) ?: throw StageNotFound(caseId, currentStage)
+        return InvestigationState(
+            id = investigation.id,
+            caseId = caseId,
+            status = investigation.status,
+            startedAt = investigation.startedAt,
+            hintsUsed = investigation.progress.hintsUsed,
+            stage = investigation.disclose(content),
+            totalStages = outline.stages.size,
+        )
+    }
+}

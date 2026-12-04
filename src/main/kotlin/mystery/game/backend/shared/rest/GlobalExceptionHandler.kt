@@ -8,6 +8,7 @@ import mystery.game.backend.shared.security.InvalidIdTokenException
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
+import org.springframework.core.io.buffer.DataBufferLimitException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -30,6 +31,12 @@ class GlobalExceptionHandler(
         if (!e.statusCode.is4xxClientError) return handleUnexpected(e)
         log.warn("Request rejected: {}", e.message)
         return respond(e.statusCode, ErrorCode.INVALID_REQUEST, INVALID_REQUEST_MESSAGE)
+    }
+
+    @ExceptionHandler(DataBufferLimitException::class)
+    fun handleBodyTooLarge(e: DataBufferLimitException): ResponseEntity<ErrorResponse> {
+        log.warn("Request rejected: {}", e.message)
+        return respond(HttpStatus.CONTENT_TOO_LARGE, ErrorCode.INVALID_REQUEST, INVALID_REQUEST_MESSAGE)
     }
 
     @ExceptionHandler(InvalidIdTokenException::class)

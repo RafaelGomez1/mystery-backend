@@ -120,7 +120,12 @@ class UserConfirmer(private val repository: UserRepository) {
   `Create*Controller`, `Get*Controller`) implement the generated interfaces and map generated types
   to commands/queries with explicit mappers; generated types never enter application or domain. A controller
   depends on its **command/query handler** only (the one exception: `shared/security/IdTokenProfileExtractor`, for the operation that reads the ID token, today `POST /v1/api/users`), and creates its mapper as a `private val` (the mapper is not a bean).
-  Controllers have no error handling and no business rules. Errors are handled by one
+  Controllers have no error handling and no business rules. The one allowed exception is **response field visibility by
+  seat role**: a seat route whose answer differs per role (today `GET /v1/api/investigations/{id}`) passes the seat's role
+  (`authenticatedParticipant().role`) to its operation's mapper, which leaves out the fields that role may not see. The
+  application layer still returns only what may ever be shown (never an unrevealed hint or solution, never the culprit, the
+  display code or the owner); the mapper only narrows it per role, and the controller test of that operation has a strict
+  payload per role. Errors are handled by one
   `<Model>ExceptionHandler` per sealed exception plus one `GlobalExceptionHandler`
   (see `error-handling.md`).
   **Layout:** every operation has its own package under `rest`, named for the operation like its use case
@@ -162,7 +167,7 @@ class UserDependencies {
   (`InvestigationRepository`, with its criteria) and its other ports such as `InviteCodeSigner`, plus the shared value
   objects those ports use. Do not add a gateway or anti-corruption adapter between sibling modules. This does not extend
   to a sibling's aggregates' behavior, `infrastructure`, or another context: sibling `application` code may read what the
-  port returns, but state changes to a sibling's aggregate stay in that module's own use cases. A module's `domain`
+  port returns and call a read-only behavior of the returned aggregate (one that changes no state, such as `Case.characterDocument(id)`), but state changes to a sibling's aggregate stay in that module's own use cases. A module's `domain`
   never imports a sibling module.
 - **Changing a sibling module's state** goes through that module's **command handler**: the use case receives the
   sibling's `<Verb><Noun>CommandHandler` and calls `handle(...)` with a sibling command (for example the finish use case
@@ -217,9 +222,9 @@ class UserDependencies {
 - A test package that does not mirror the package of the code it tests.
 - OpenAPI documentation annotations (`@Operation`, `@Schema`, `@ApiResponse`) on controllers or DTOs: the spec, not the code, documents the API.
 - Removing the catch-all `anyExchange().authenticated()` from `SecurityConfiguration`, or permitting more than the docs paths, the public registration endpoints guarded by their own code
-  (`POST /v1/api/investigations/{id}/members/display` and `/detective`) and the temporary open `POST /v1/api/cases`.
+  (`POST /v1/api/investigations/{id}/members/display` and `/detective`) the temporary open `POST /v1/api/cases` and the temporary open `POST`/`DELETE /v1/api/cases/{caseId}/documents`.
 - A second credential on a path that is not in `SEAT_ROUTES`, or a second `SecurityWebFilterChain` other than the members module's participant chain: that chain matches only `GET`/`HEAD`
-  on the routes of `SEAT_ROUTES` (`.../investigations/{id}/events`, `.../investigations/{id}/phone`, `.../investigations/{id}/evidences`, `.../investigations/{id}/board`, `/v1/api/cases/{caseId}/characters`), takes the investigation from the path variable or, for routes outside an investigation, from the `investigationId` query parameter, authenticates the `part-<investigationId>` cookie (never the `Authorization` header) and takes the role, case and owner from the stored member and investigation, never from the request. A seat route must be declared with `cookieAuth` in `openapi.yaml` (`OpenApiSeatRoutesTest` fails on drift), its roles are `SeatRoute.roles` (every role by default, only the display for `board`, mirrored by `x-seat-roles` and checked by `OpenApiSeatRoutesTest`; a seat of another role is answered `403`), and its controller reads `authenticatedParticipant()`; a path-id or query-id that differs from the seat is never trusted.
+  on the routes of `SEAT_ROUTES` (`.../investigations/{id}`, `.../investigations/{id}/events`, `.../investigations/{id}/phone`, `.../investigations/{id}/evidences`, `.../investigations/{id}/board`, `/v1/api/cases/{caseId}/characters`), takes the investigation from the path variable or, for routes outside an investigation, from the `investigationId` query parameter, authenticates the `part-<investigationId>` cookie (never the `Authorization` header) and takes the role, case and owner from the stored member and investigation, never from the request. A seat route must be declared with `cookieAuth` in `openapi.yaml` (`OpenApiSeatRoutesTest` fails on drift), its roles are `SeatRoute.roles` (every role by default, only the display for `board`, mirrored by `x-seat-roles` and checked by `OpenApiSeatRoutesTest`; a seat of another role is answered `403`), and its controller reads `authenticatedParticipant()`; a path-id or query-id that differs from the seat is never trusted.
   Every other path uses the Bearer chain in `SecurityConfiguration`.
 - A Bearer operation that needs a scope but has no `ScopeRules` entry plus `x-required-scopes` and a `403` response in `openapi.yaml`, or a scope read from the `scope` claim instead of `permissions` (`OpenApiScopesTest` fails on drift).
 - A raw member token anywhere but the cookie: it is stored only as its SHA-256 hash, never returned in a body, logged or put in `toString`.

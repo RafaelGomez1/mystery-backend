@@ -19,6 +19,7 @@ data class SeatRoute(
 
 val SEAT_ROUTES =
     listOf(
+        SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/events", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/phone", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/evidences", InvestigationSource.InPath),

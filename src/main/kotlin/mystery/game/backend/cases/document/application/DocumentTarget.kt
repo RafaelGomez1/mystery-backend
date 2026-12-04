@@ -1,0 +1,59 @@
+package mystery.game.backend.cases.document.application
+
+import mystery.game.backend.cases.cases.domain.Case
+import mystery.game.backend.cases.cases.domain.CharacterId
+import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.cases.cases.domain.EvidenceId
+import mystery.game.backend.cases.cases.domain.PhoneEventId
+import mystery.game.backend.cases.document.domain.DocumentKind
+
+sealed interface DocumentTarget {
+    val kind: DocumentKind
+
+    fun referenceIn(case: Case): DocumentReference
+
+    data object ForCover : DocumentTarget {
+        override val kind = DocumentKind.Cover
+
+        override fun referenceIn(case: Case) = case.coverDocument()
+    }
+
+    data class ForCharacter(val id: CharacterId) : DocumentTarget {
+        override val kind = DocumentKind.Character
+
+        override fun referenceIn(case: Case) = case.characterDocument(id)
+    }
+
+    data class ForEvidence(val id: EvidenceId) : DocumentTarget {
+        override val kind = DocumentKind.Evidence
+
+        override fun referenceIn(case: Case) = case.evidenceDocument(id)
+    }
+
+    data class ForPhone(val id: PhoneEventId) : DocumentTarget {
+        override val kind = DocumentKind.Phone
+
+        override fun referenceIn(case: Case) = case.phoneDocument(id)
+    }
+
+    companion object {
+        fun createOrElse(
+            kind: DocumentKind,
+            rawTargetId: String?,
+            onInvalid: () -> Throwable,
+        ): DocumentTarget {
+            return when (kind) {
+                DocumentKind.Cover -> if (rawTargetId == null) ForCover else throw onInvalid()
+                DocumentKind.Character -> ForCharacter(CharacterId.createOrElse(objectSegment(rawTargetId, onInvalid), onInvalid))
+                DocumentKind.Evidence -> ForEvidence(EvidenceId.createOrElse(objectSegment(rawTargetId, onInvalid), onInvalid))
+                DocumentKind.Phone -> ForPhone(PhoneEventId.createOrElse(objectSegment(rawTargetId, onInvalid), onInvalid))
+            }
+        }
+
+        // The id becomes a path segment of the stored object, so a slash would escape its folder.
+        private fun objectSegment(
+            raw: String?,
+            onInvalid: () -> Throwable,
+        ): String = raw?.takeIf { '/' !in it } ?: throw onInvalid()
+    }
+}

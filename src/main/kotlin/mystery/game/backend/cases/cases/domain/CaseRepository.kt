@@ -15,6 +15,8 @@ sealed interface FindCaseCriteria {
     data class ByPurchaseId(val purchaseId: PurchaseId) : FindCaseCriteria
 
     data class ByIdAndOwner(val id: CaseId, val ownerId: UserId) : FindCaseCriteria
+
+    data class ById(val id: CaseId) : FindCaseCriteria
 }
 
 sealed interface SearchCasesCriteria {

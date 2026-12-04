@@ -1,0 +1,409 @@
+package mystery.game.backend.investigation.investigation.infrastructure.rest.find
+
+import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
+import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
+import mystery.game.backend.investigation.investigation.application.find.InvestigationState
+import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
+import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
+import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
+import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
+import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
+import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
+import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
+import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
+import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
+import mystery.game.backend.investigation.investigation.mother.DisclosedStageMother
+import mystery.game.backend.investigation.investigation.mother.HintCountMother
+import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
+import mystery.game.backend.investigation.investigation.mother.HintTextMother
+import mystery.game.backend.investigation.investigation.mother.InvestigationStateMother
+import mystery.game.backend.investigation.investigation.mother.InvestigationStatusMother
+import mystery.game.backend.investigation.investigation.mother.QuestionTextMother
+import mystery.game.backend.investigation.investigation.mother.SolutionTextMother
+import mystery.game.backend.investigation.investigation.mother.StageTitleMother
+import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
+import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.InvestigationIdMother
+import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageNumberMother
+import mystery.game.backend.shared.mother.UserIdMother
+import mystery.game.backend.shared.rest.AbstractControllerTest
+import mystery.game.backend.shared.security.ParticipantAuthentication
+import mystery.game.backend.shared.security.ParticipantRole
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import org.mockito.Mockito
+import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockAuthentication
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.json.JsonCompareMode
+import org.springframework.test.web.reactive.server.WebTestClient
+import java.time.OffsetDateTime
+import kotlin.reflect.KClass
+import kotlin.test.assertEquals
+
+@WebFluxTest(controllers = [FindInvestigationController::class])
+@Import(InvestigationExceptionHandler::class)
+class FindInvestigationControllerTest : AbstractControllerTest() {
+    @MockitoBean
+    private lateinit var handler: FindInvestigationQueryHandler
+
+    @Test
+    fun `the lead and the display get the whole state with the revealed hints and the solution of a question stage`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key"))
+
+            listOf(ParticipantRole.LEAD, ParticipantRole.DISPLAY).forEach { role ->
+                get(role)
+                    .expectStatus().isOk
+                    .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                    .expectBody().json(
+                        """
+                        {
+                          "id": "$INVESTIGATION_ID",
+                          "caseId": "$CASE_ID",
+                          "status": "ONGOING",
+                          "startedAt": "2026-11-28T09:00:00Z",
+                          "hintsUsed": 2,
+                          "currentStage": {
+                            "id": "arrival",
+                            "number": 2,
+                            "title": "The arrival",
+                            "totalStages": 4,
+                            "challenge": {"type": "question", "text": "Who opened the door?"},
+                            "revealedHints": [
+                              {"id": "$HINT_1", "text": "Look at the lock"},
+                              {"id": "$HINT_2", "text": "Check the guest list"}
+                            ],
+                            "solution": "The butler had the key"
+                          }
+                        }
+                        """.trimIndent(),
+                        JsonCompareMode.STRICT,
+                    )
+            }
+        }
+
+    @Test
+    fun `a detective gets the state without hintsUsed, revealedHints and solution even when they exist`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key"))
+
+            get(ParticipantRole.DETECTIVE)
+                .expectStatus().isOk
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "ONGOING",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "currentStage": {
+                        "id": "arrival",
+                        "number": 2,
+                        "title": "The arrival",
+                        "totalStages": 4,
+                        "challenge": {"type": "question", "text": "Who opened the door?"}
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `a question stage whose solution is not revealed has no solution key and an empty hint list`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = null, hints = emptyList(), hintsUsed = 0))
+
+            get(ParticipantRole.LEAD)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "ONGOING",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "hintsUsed": 0,
+                      "currentStage": {
+                        "id": "arrival",
+                        "number": 2,
+                        "title": "The arrival",
+                        "totalStages": 4,
+                        "challenge": {"type": "question", "text": "Who opened the door?"},
+                        "revealedHints": []
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `a culprit selection stage has no text and shows its walkthrough to the display and the lead only`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(culpritSelectionState(walkthrough = "It was the gardener"))
+
+            listOf(ParticipantRole.LEAD, ParticipantRole.DISPLAY).forEach { role ->
+                get(role)
+                    .expectStatus().isOk
+                    .expectBody().json(
+                        """
+                        {
+                          "id": "$INVESTIGATION_ID",
+                          "caseId": "$CASE_ID",
+                          "status": "SOLVED",
+                          "startedAt": "2026-11-28T09:00:00Z",
+                          "hintsUsed": 1,
+                          "currentStage": {
+                            "id": "accusation",
+                            "number": 4,
+                            "title": "The accusation",
+                            "totalStages": 4,
+                            "challenge": {"type": "culpritSelection"},
+                            "revealedHints": [{"id": "$HINT_1", "text": "Look at the lock"}],
+                            "solution": "It was the gardener"
+                          }
+                        }
+                        """.trimIndent(),
+                        JsonCompareMode.STRICT,
+                    )
+            }
+            get(ParticipantRole.DETECTIVE)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "SOLVED",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "currentStage": {
+                        "id": "accusation",
+                        "number": 4,
+                        "title": "The accusation",
+                        "totalStages": 4,
+                        "challenge": {"type": "culpritSelection"}
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `a culprit selection stage whose walkthrough is not revealed has no solution key`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(culpritSelectionState(walkthrough = null))
+
+            get(ParticipantRole.DISPLAY)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "SOLVED",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "hintsUsed": 1,
+                      "currentStage": {
+                        "id": "accusation",
+                        "number": 4,
+                        "title": "The accusation",
+                        "totalStages": 4,
+                        "challenge": {"type": "culpritSelection"},
+                        "revealedHints": [{"id": "$HINT_1", "text": "Look at the lock"}]
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @ParameterizedTest
+    @MethodSource("scenarios")
+    fun `an investigation failure is answered by the investigation handler`(scenario: Scenario) =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenThrow(scenario.exception)
+
+            get(ParticipantRole.LEAD)
+                .expectStatus().isEqualTo(scenario.status)
+                .expectBody().json(errorJson(scenario.code, scenario.error), JsonCompareMode.STRICT)
+        }
+
+    @Test
+    fun `every failure this operation can raise has a controller scenario`() {
+        val covered = scenarios().map { it.exception::class }.toSet()
+
+        assertEquals(InvestigationException::class.sealedSubclasses.toSet() - NOT_RAISED, covered)
+    }
+
+    @Test
+    fun `an unexpected failure is answered with 500 without leaking its message`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenThrow(IllegalStateException("database down"))
+
+            get(ParticipantRole.LEAD)
+                .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+                .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
+        }
+
+    @Test
+    fun `a seat of another investigation is answered with 500 without leaking its message and the handler is not called`() {
+        seat(ParticipantRole.LEAD, investigationId = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92")
+            .get().uri(PATH).exchange()
+            .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+            .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `reading without the seat cookie is answered with 401 and the handler is not called`() {
+        client.get().uri(PATH).exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    private fun get(role: ParticipantRole) = seat(role).get().uri(PATH).exchange()
+
+    private fun seat(
+        role: ParticipantRole,
+        investigationId: String = INVESTIGATION_ID,
+    ): WebTestClient =
+        client.mutateWith(mockAuthentication(ParticipantAuthentication(MEMBER_ID, investigationId, CASE_ID, OWNER_ID, role)))
+
+    private fun questionState(
+        solution: String?,
+        hints: List<String> = listOf("Look at the lock", "Check the guest list"),
+        hintsUsed: Int = hints.size,
+    ): InvestigationState =
+        InvestigationStateMother.random(
+            id = InvestigationIdMother.of(INVESTIGATION_ID),
+            caseId = CaseIdMother.of(CASE_ID),
+            startedAt = STARTED_AT,
+            status = InvestigationStatusMother.ongoing(STARTED_AT),
+            hintsUsed = HintCountMother.of(hintsUsed),
+            stage =
+                DisclosedStageMother.question(
+                    id = StageIdMother.of("arrival"),
+                    number = StageNumberMother.of(2),
+                    title = StageTitleMother.of("The arrival"),
+                    challenge =
+                        DisclosedChallengeMother.question(
+                            QuestionTextMother.of("Who opened the door?"),
+                            solution?.let { SolutionTextMother.of(it) },
+                        ),
+                    revealedHints = hintOutlines(hints),
+                ),
+            totalStages = 4,
+        )
+
+    private fun culpritSelectionState(walkthrough: String?): InvestigationState =
+        InvestigationStateMother.random(
+            id = InvestigationIdMother.of(INVESTIGATION_ID),
+            caseId = CaseIdMother.of(CASE_ID),
+            startedAt = STARTED_AT,
+            status = InvestigationStatusMother.solved(STARTED_AT.plusHours(1)),
+            hintsUsed = HintCountMother.of(1),
+            stage =
+                DisclosedStageMother.culpritSelection(
+                    id = StageIdMother.of("accusation"),
+                    number = StageNumberMother.of(4),
+                    title = StageTitleMother.of("The accusation"),
+                    challenge = DisclosedChallengeMother.culpritSelection(walkthrough?.let { WalkthroughTextMother.of(it) }),
+                    revealedHints = hintOutlines(listOf("Look at the lock")),
+                ),
+            totalStages = 4,
+        )
+
+    private fun hintOutlines(texts: List<String>) =
+        texts.zip(listOf(HINT_1, HINT_2)).map { (text, id) -> HintOutlineMother.random(HintIdMother.of(id), HintTextMother.of(text)) }
+
+    data class Scenario(
+        val exception: InvestigationException,
+        val status: HttpStatus,
+        val code: String,
+        val error: String,
+    )
+
+    companion object {
+        private const val MEMBER_ID = "0d2b6f1e-4c3a-4b5e-8f7a-1a9c3e5d7b21"
+        private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
+        private const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
+        private const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
+        private const val HINT_1 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01"
+        private const val HINT_2 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID"
+        private val QUERY = FindInvestigationQuery(INVESTIGATION_ID, OWNER_ID)
+        private val STARTED_AT = OffsetDateTime.parse("2026-11-28T09:00:00Z")
+        private val NOT_RAISED: Set<KClass<out InvestigationException>> =
+            setOf(
+                InvalidCharacterId::class,
+                CharacterNotFound::class,
+                StageNotFinal::class,
+                InvestigationAlreadySolved::class,
+                InvalidCaseId::class,
+                InvalidStageId::class,
+                InvalidHintId::class,
+                InvalidDisplayCode::class,
+                DisplayCodeGenerationExhausted::class,
+                HintNotFound::class,
+                StageNotCurrent::class,
+                SolutionNotRevealed::class,
+                NoNextStage::class,
+                InvestigationAlreadyCanceled::class,
+                InvestigationAlreadyFinished::class,
+                TransitionDateBeforeCurrentStatus::class,
+            )
+
+        private fun errorJson(
+            code: String,
+            error: String,
+        ) = """{"timestamp": "$NOW_JSON", "code": "$code", "error": "$error"}"""
+
+        @JvmStatic
+        fun scenarios(): List<Scenario> {
+            val caseId = CaseIdMother.random()
+            return listOf(
+                Scenario(InvalidInvestigationId("x"), HttpStatus.BAD_REQUEST, "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
+                Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
+                Scenario(
+                    InvestigationNotFound(InvestigationIdMother.random()),
+                    HttpStatus.NOT_FOUND,
+                    "INVESTIGATION_NOT_FOUND",
+                    "Investigation not found",
+                ),
+                Scenario(CaseNotOwned(caseId, UserIdMother.random()), HttpStatus.NOT_FOUND, "CASE_NOT_FOUND", "Case not found"),
+                Scenario(StageNotFound(caseId, StageIdMother.random()), HttpStatus.NOT_FOUND, "STAGE_NOT_FOUND", "Stage not found"),
+                Scenario(CaseWithoutStages(caseId), HttpStatus.UNPROCESSABLE_CONTENT, "CASE_WITHOUT_STAGES", "Case has no stages"),
+            )
+        }
+    }
+}

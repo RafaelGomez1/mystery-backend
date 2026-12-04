@@ -7,6 +7,8 @@ import mystery.game.backend.investigation.investigation.domain.CharacterOutline
 import mystery.game.backend.investigation.investigation.domain.EvidenceOutline
 import mystery.game.backend.investigation.investigation.domain.PhoneEventOutline
 import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
+import mystery.game.backend.investigation.investigation.domain.StageContentOutline
+import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
@@ -18,6 +20,7 @@ class FakeCaseRules : CaseRules {
     private val evidences = mutableMapOf<Pair<CaseId, UserId>, List<EvidenceOutline>>()
     private val characters = mutableMapOf<Pair<CaseId, UserId>, List<CharacterOutline>>()
     private val culprits = mutableMapOf<Pair<CaseId, UserId>, CharacterId>()
+    private val stageContents = mutableMapOf<Triple<CaseId, UserId, StageId>, StageContentOutline>()
 
     fun ownedBy(
         userId: UserId,
@@ -73,6 +76,15 @@ class FakeCaseRules : CaseRules {
         culprits[caseId to userId] = culprit
     }
 
+    fun withStageContent(
+        userId: UserId,
+        caseId: CaseId,
+        content: StageContentOutline,
+    ) {
+        owned += caseId to userId
+        stageContents[Triple(caseId, userId, content.id)] = content
+    }
+
     fun resetFake() {
         outlines.clear()
         owned.clear()
@@ -80,12 +92,19 @@ class FakeCaseRules : CaseRules {
         evidences.clear()
         characters.clear()
         culprits.clear()
+        stageContents.clear()
     }
 
     override suspend fun outline(
         caseId: CaseId,
         userId: UserId,
     ): CaseOutline? = outlines[caseId to userId]
+
+    override suspend fun stageContent(
+        caseId: CaseId,
+        userId: UserId,
+        stage: StageId,
+    ): StageContentOutline? = if (caseId to userId in owned) stageContents[Triple(caseId, userId, stage)] else null
 
     override suspend fun evidences(
         caseId: CaseId,

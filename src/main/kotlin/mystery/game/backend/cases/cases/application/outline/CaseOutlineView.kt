@@ -10,7 +10,26 @@ sealed interface CaseOutlineView {
     data class Culprit(val characterId: String) : CaseOutlineView
 
     data class Characters(val characters: List<CharacterOutlineView>) : CaseOutlineView
+
+    data class StageContent(
+        val id: String,
+        val number: Int,
+        val title: String,
+        val challenge: ChallengeView,
+        val hints: List<HintView>,
+    ) : CaseOutlineView
 }
+
+sealed interface ChallengeView {
+    data class Question(val text: String, val solution: String) : ChallengeView
+
+    data class CulpritSelection(val walkthrough: String) : ChallengeView
+}
+
+data class HintView(
+    val id: String,
+    val text: String,
+)
 
 data class CharacterOutlineView(
     val id: String,

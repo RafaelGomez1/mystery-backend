@@ -1,8 +1,11 @@
 package mystery.game.backend.investigation.investigation.infrastructure.caserules
 
+import mystery.game.backend.cases.cases.application.outline.ChallengeView
+import mystery.game.backend.cases.cases.application.outline.CaseOutlineView
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQuery
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.cases.cases.application.outline.EvidenceView
+import mystery.game.backend.cases.cases.application.outline.HintView
 import mystery.game.backend.cases.cases.application.outline.MessageContentView
 import mystery.game.backend.cases.cases.application.outline.PhoneActionView
 import mystery.game.backend.cases.cases.application.outline.PhoneEventView
@@ -10,6 +13,7 @@ import mystery.game.backend.cases.cases.application.outline.SenderView
 import mystery.game.backend.cases.cases.application.outline.StageOutlineView
 import mystery.game.backend.cases.cases.application.outline.TriggerQuery
 import mystery.game.backend.investigation.investigation.domain.CaseOutline
+import mystery.game.backend.investigation.investigation.domain.ChallengeOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.DocumentUrl
 import mystery.game.backend.investigation.investigation.domain.CharacterOutline
@@ -18,6 +22,8 @@ import mystery.game.backend.investigation.investigation.domain.CharacterName
 import mystery.game.backend.investigation.investigation.domain.EvidenceId
 import mystery.game.backend.investigation.investigation.domain.EvidenceName
 import mystery.game.backend.investigation.investigation.domain.EvidenceOutline
+import mystery.game.backend.investigation.investigation.domain.HintOutline
+import mystery.game.backend.investigation.investigation.domain.HintText
 import mystery.game.backend.investigation.investigation.domain.MediaKey
 import mystery.game.backend.investigation.investigation.domain.MessageText
 import mystery.game.backend.investigation.investigation.domain.PhoneActionOutline
@@ -27,8 +33,13 @@ import mystery.game.backend.investigation.investigation.domain.PhoneEventId
 import mystery.game.backend.investigation.investigation.domain.PhoneEventOutline
 import mystery.game.backend.investigation.investigation.domain.PhoneSenderOutline
 import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
+import mystery.game.backend.investigation.investigation.domain.QuestionText
 import mystery.game.backend.investigation.investigation.domain.SenderLabel
+import mystery.game.backend.investigation.investigation.domain.SolutionText
+import mystery.game.backend.investigation.investigation.domain.StageContentOutline
 import mystery.game.backend.investigation.investigation.domain.StageOutline
+import mystery.game.backend.investigation.investigation.domain.StageTitle
+import mystery.game.backend.investigation.investigation.domain.WalkthroughText
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
@@ -68,6 +79,15 @@ class CasesCaseRules(
             CaseOutline.createOrElse(view.stages.map { it.toOutline() }) { CaseWithoutStages(caseId) }
         }
 
+    override suspend fun stageContent(
+        caseId: CaseId,
+        userId: UserId,
+        stage: StageId,
+    ): StageContentOutline? =
+        findOutline
+            .handle(FindCaseOutlineQuery.StageContent(caseId.value.toString(), userId.value.toString(), stage.value))
+            ?.toOutline()
+
     override suspend fun evidences(
         caseId: CaseId,
         userId: UserId,
@@ -93,6 +113,30 @@ class CasesCaseRules(
             id = StageId.createOrElse(id) { InvalidStageId(id) },
             number = StageNumber.createOrElse(number) { corrupt("stage number") },
             hints = hints.map { hint -> HintId.createOrElse(hint) { InvalidHintId(hint) } },
+        )
+
+    private fun CaseOutlineView.StageContent.toOutline(): StageContentOutline =
+        StageContentOutline(
+            id = StageId.createOrElse(id) { corrupt("stage id") },
+            number = StageNumber.createOrElse(number) { corrupt("stage number") },
+            title = StageTitle.createOrElse(title) { corrupt("stage title") },
+            challenge =
+                when (val view = challenge) {
+                    is ChallengeView.Question ->
+                        ChallengeOutline.Question(
+                            QuestionText.createOrElse(view.text) { corrupt("question text") },
+                            SolutionText.createOrElse(view.solution) { corrupt("solution text") },
+                        )
+                    is ChallengeView.CulpritSelection ->
+                        ChallengeOutline.CulpritSelection(WalkthroughText.createOrElse(view.walkthrough) { corrupt("walkthrough text") })
+                },
+            hints = hints.map { it.toOutline() },
+        )
+
+    private fun HintView.toOutline(): HintOutline =
+        HintOutline(
+            id = HintId.createOrElse(id) { corrupt("hint id") },
+            text = HintText.createOrElse(text) { corrupt("hint text") },
         )
 
     private fun EvidenceView.toOutline(): EvidenceOutline =

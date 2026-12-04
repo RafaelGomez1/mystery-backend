@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.cases.application.outline
 
 import mystery.game.backend.cases.cases.domain.Trigger
+import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 
 sealed interface OutlineToFind {
@@ -9,6 +10,8 @@ sealed interface OutlineToFind {
     data object Culprit : OutlineToFind
 
     data object Characters : OutlineToFind
+
+    data class StageContent(val stage: StageId) : OutlineToFind
 
     data class EvidencesUpTo(val number: StageNumber) : OutlineToFind
 

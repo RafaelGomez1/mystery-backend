@@ -34,6 +34,11 @@ import mystery.game.backend.cases.cases.mother.PhoneEventMother
 import mystery.game.backend.cases.cases.mother.SenderLabelMother
 import mystery.game.backend.cases.cases.mother.SenderMother
 import mystery.game.backend.cases.cases.mother.StageMother
+import mystery.game.backend.cases.cases.mother.WalkthroughTextMother
+import mystery.game.backend.cases.cases.mother.StageTitleMother
+import mystery.game.backend.cases.cases.mother.SolutionTextMother
+import mystery.game.backend.cases.cases.mother.QuestionTextMother
+import mystery.game.backend.cases.cases.mother.HintTextMother
 import mystery.game.backend.cases.cases.mother.TriggerMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
@@ -572,5 +577,97 @@ class FindCaseOutlineTest {
             repository.shouldFailWith(IllegalStateException("database down"))
 
             assertFailsWith<IllegalStateException> { phoneEventsOf(CaseMother.random(), TriggerQuery.StageUnlocked("arrival")) }
+        }
+
+    private fun stageContentQuery(
+        case: Case,
+        stage: String,
+        ownerId: String = owner.value.toString(),
+    ) = FindCaseOutlineQuery.StageContent(case.id.value.toString(), ownerId, stage)
+
+    @Test
+    fun `the stage content of a question stage carries title number question solution and hints in case order`() =
+        runTest {
+            val question = ChallengeMother.question(QuestionTextMother.of("Who was there?"), SolutionTextMother.of("Everyone"))
+            val first = HintMother.random(id = hintA, text = HintTextMother.of("look left"))
+            val second = HintMother.random(id = hintB, text = HintTextMother.of("look right"))
+            val case =
+                storedCase(
+                    emptyList(),
+                    listOf(
+                        StageMother.random(id = arrival, number = StageNumberMother.of(1), title = StageTitleMother.of("Arrival"), challenge = question, hints = listOf(first, second)),
+                        StageMother.random(id = accusation, number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id)),
+                    ),
+                )
+
+            val content = handler.handle(stageContentQuery(case, "arrival"))
+
+            assertEquals(
+                CaseOutlineView.StageContent(
+                    id = "arrival",
+                    number = 1,
+                    title = "Arrival",
+                    challenge = ChallengeView.Question("Who was there?", "Everyone"),
+                    hints = listOf(HintView(hintA.value.toString(), "look left"), HintView(hintB.value.toString(), "look right")),
+                ),
+                content,
+            )
+        }
+
+    @Test
+    fun `the stage content of a culprit selection stage carries the walkthrough and not the culprit`() =
+        runTest {
+            val challenge = ChallengeMother.culpritSelection(ada.id, WalkthroughTextMother.of("It was the butler"))
+            val case = storedCase(emptyList(), listOf(StageMother.random(id = accusation, number = StageNumberMother.of(1), title = StageTitleMother.of("Accusation"), challenge = challenge, hints = emptyList())))
+
+            val content = handler.handle(stageContentQuery(case, "accusation"))
+
+            assertEquals(
+                CaseOutlineView.StageContent("accusation", 1, "Accusation", ChallengeView.CulpritSelection("It was the butler"), emptyList()),
+                content,
+            )
+        }
+
+    @Test
+    fun `the stage content is the one of the requested stage only`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertEquals(listOf(hintC.value.toString()), handler.handle(stageContentQuery(case, "accusation"))?.hints?.map { it.id })
+            assertEquals(emptyList(), handler.handle(stageContentQuery(case, "dinner"))?.hints)
+        }
+
+    @Test
+    fun `a case of another user has no stage content`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertNull(handler.handle(stageContentQuery(case, "arrival", ownerId = UserIdMother.random().value.toString())))
+        }
+
+    @Test
+    fun `a stage that is not in the case has no stage content`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertNull(handler.handle(stageContentQuery(case, "epilogue")))
+        }
+
+    @Test
+    fun `invalid ids are rejected for the stage content`() =
+        runTest {
+            val case = storedCase(emptyList())
+
+            assertFailsWith<InvalidCaseId> { handler.handle(FindCaseOutlineQuery.StageContent("nope", owner.value.toString(), "arrival")) }
+            assertFailsWith<InvalidUserId> { handler.handle(stageContentQuery(case, "arrival", ownerId = "nope")) }
+            assertFailsWith<InvalidCaseContent> { handler.handle(stageContentQuery(case, " ")) }
+        }
+
+    @Test
+    fun `a repository failure propagates for the stage content`() =
+        runTest {
+            repository.shouldFailWith(IllegalStateException("database down"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(stageContentQuery(CaseMother.random(), "arrival")) }
         }
 }

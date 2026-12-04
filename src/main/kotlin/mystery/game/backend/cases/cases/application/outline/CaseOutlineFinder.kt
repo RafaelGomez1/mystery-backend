@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.cases.application.outline
 
 import mystery.game.backend.cases.cases.domain.Case
+import mystery.game.backend.cases.cases.domain.Challenge
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.DocumentClient
 import mystery.game.backend.cases.cases.domain.DocumentReference
@@ -28,6 +29,7 @@ class CaseOutlineFinder(
                 is OutlineToFind.Culprit -> CaseOutlineView.Culprit(case.culprit().value)
                 is OutlineToFind.Characters ->
                     CaseOutlineView.Characters(case.characters.map { CharacterOutlineView(it.id.value, it.name.value) })
+                is OutlineToFind.StageContent -> stageContent(case, toFind)
                 is OutlineToFind.EvidencesUpTo -> evidences(case, toFind)
                 is OutlineToFind.TriggeredPhoneEvents -> phoneEvents(case, toFind)
             }
@@ -37,6 +39,24 @@ class CaseOutlineFinder(
         CaseOutlineView.Stages(
             case.stages.map { StageOutlineView(it.id.value, it.number.value, it.hints.map { hint -> hint.id.value.toString() }) },
         )
+
+    private fun stageContent(
+        case: Case,
+        toFind: OutlineToFind.StageContent,
+    ): CaseOutlineView.StageContent? =
+        case.stages.firstOrNull { it.id == toFind.stage }?.let { stage ->
+            CaseOutlineView.StageContent(
+                id = stage.id.value,
+                number = stage.number.value,
+                title = stage.title.value,
+                challenge =
+                    when (val challenge = stage.challenge) {
+                        is Challenge.Question -> ChallengeView.Question(challenge.text.value, challenge.solution.value)
+                        is Challenge.CulpritSelection -> ChallengeView.CulpritSelection(challenge.walkthrough.value)
+                    },
+                hints = stage.hints.map { HintView(it.id.value.toString(), it.text.value) },
+            )
+        }
 
     private suspend fun evidences(
         case: Case,

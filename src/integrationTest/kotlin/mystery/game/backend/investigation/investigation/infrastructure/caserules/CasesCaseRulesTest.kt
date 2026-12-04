@@ -35,6 +35,20 @@ import mystery.game.backend.cases.cases.mother.ChallengeMother
 import mystery.game.backend.cases.cases.mother.EvidenceIdMother as CasesEvidenceIdMother
 import mystery.game.backend.cases.cases.mother.EvidenceMother
 import mystery.game.backend.cases.cases.mother.HintMother
+import mystery.game.backend.cases.cases.mother.HintTextMother as CasesHintTextMother
+import mystery.game.backend.cases.cases.mother.QuestionTextMother as CasesQuestionTextMother
+import mystery.game.backend.cases.cases.mother.SolutionTextMother as CasesSolutionTextMother
+import mystery.game.backend.cases.cases.mother.StageTitleMother as CasesStageTitleMother
+import mystery.game.backend.cases.cases.mother.WalkthroughTextMother as CasesWalkthroughTextMother
+import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
+import mystery.game.backend.investigation.investigation.mother.ChallengeOutlineMother
+import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
+import mystery.game.backend.investigation.investigation.mother.HintTextMother
+import mystery.game.backend.investigation.investigation.mother.QuestionTextMother
+import mystery.game.backend.investigation.investigation.mother.SolutionTextMother
+import mystery.game.backend.investigation.investigation.mother.StageContentOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageTitleMother
+import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
 import mystery.game.backend.cases.cases.mother.StageMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterOutlineMother
@@ -196,6 +210,91 @@ class CasesCaseRulesTest {
     fun `an unknown case has no evidences to return`() =
         runTest {
             assertNull(rules.evidences(CaseIdMother.random(), owner, StageNumberMother.of(1)))
+        }
+
+    @Test
+    fun `the content of a question stage carries its text, solution and hints in the investigation language`() =
+        runTest {
+            val ada = CharacterMother.random()
+            val hint = HintMother.random(text = CasesHintTextMother.of("Look at the lock"))
+            val stage =
+                StageMother.random(
+                    id = StageIdMother.of("arrival"),
+                    number = StageNumberMother.of(1),
+                    title = CasesStageTitleMother.of("The arrival"),
+                    challenge = ChallengeMother.question(CasesQuestionTextMother.of("Who opened the door?"), CasesSolutionTextMother.of("The butler")),
+                    hints = listOf(hint),
+                )
+            val accusation = StageMother.random(number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList())
+            val case = CaseMother.random(ownerId = owner, characters = listOf(ada), stages = listOf(stage, accusation), phoneEvents = emptyList())
+            repository.save(case)
+
+            assertEquals(
+                StageContentOutlineMother.random(
+                    id = StageIdMother.of("arrival"),
+                    number = StageNumberMother.of(1),
+                    title = StageTitleMother.of("The arrival"),
+                    challenge = ChallengeOutlineMother.question(QuestionTextMother.of("Who opened the door?"), SolutionTextMother.of("The butler")),
+                    hints = listOf(HintOutlineMother.random(hint.id, HintTextMother.of("Look at the lock"))),
+                ),
+                rules.stageContent(case.id, owner, StageIdMother.of("arrival")),
+            )
+        }
+
+    @Test
+    fun `the content of a culprit selection stage carries its walkthrough and no culprit`() =
+        runTest {
+            val ada = CharacterMother.random()
+            val stage =
+                StageMother.random(
+                    id = StageIdMother.of("accusation"),
+                    number = StageNumberMother.of(1),
+                    title = CasesStageTitleMother.of("The accusation"),
+                    challenge = ChallengeMother.culpritSelection(ada.id, CasesWalkthroughTextMother.of("It was the gardener")),
+                    hints = emptyList(),
+                )
+            val case = CaseMother.random(ownerId = owner, characters = listOf(ada), stages = listOf(stage), phoneEvents = emptyList())
+            repository.save(case)
+
+            assertEquals(
+                StageContentOutlineMother.random(
+                    id = StageIdMother.of("accusation"),
+                    number = StageNumberMother.of(1),
+                    title = StageTitleMother.of("The accusation"),
+                    challenge = ChallengeOutlineMother.culpritSelection(WalkthroughTextMother.of("It was the gardener")),
+                    hints = emptyList(),
+                ),
+                rules.stageContent(case.id, owner, StageIdMother.of("accusation")),
+            )
+        }
+
+    @Test
+    fun `a stage the case does not have has no content`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner, phoneEvents = emptyList())
+            repository.save(case)
+
+            assertNull(rules.stageContent(case.id, owner, StageIdMother.of("missing-stage")))
+        }
+
+    @Test
+    fun `a case of another user has no stage content`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertNull(rules.stageContent(case.id, owner, case.stages.first().id))
+        }
+
+    @Test
+    fun `a stored case without stages fails its outline with CaseWithoutStages`() =
+        runTest {
+            val valid = CaseMother.random(ownerId = owner, phoneEvents = emptyList())
+            val corrupt =
+                Case.restore(valid.id, valid.caseReference, owner, valid.purchaseId, valid.purchasedAt, valid.title, emptyList(), valid.characters, emptyList())
+            repository.save(corrupt)
+
+            assertFailsWith<CaseWithoutStages> { rules.outline(corrupt.id, owner) }
         }
 
     @Test

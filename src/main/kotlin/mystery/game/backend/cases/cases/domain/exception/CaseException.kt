@@ -67,3 +67,6 @@ class CaseWithoutCulpritSelection : CaseException("The last stage of a case must
 class CaseNotFound(caseId: CaseId) : CaseException("Case not found: ${caseId.value}")
 
 class InvalidCaseId(caseId: String) : CaseException("Invalid case id: $caseId")
+
+class DocumentTargetNotFound(caseId: CaseId, target: String) :
+    CaseException("Case ${caseId.value} has no $target to attach a document to")

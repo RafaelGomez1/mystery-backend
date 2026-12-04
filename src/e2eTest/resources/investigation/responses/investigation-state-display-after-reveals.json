@@ -1,0 +1,15 @@
+{
+  "id": "{{investigationId}}",
+  "caseId": "{{caseId}}",
+  "status": "ONGOING",
+  "hintsUsed": 1,
+  "currentStage": {
+    "id": "s1",
+    "number": 1,
+    "title": "The arrival",
+    "totalStages": 2,
+    "challenge": { "type": "question", "text": "Who rang the bell?" },
+    "revealedHints": [{ "id": "{{hintId}}", "text": "Look at the guest list" }],
+    "solution": "The butler"
+  }
+}

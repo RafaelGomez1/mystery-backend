@@ -10,6 +10,7 @@ import mystery.game.backend.cases.cases.domain.exception.CaseWithoutCulpritSelec
 import mystery.game.backend.cases.cases.domain.exception.CaseWithoutStages
 import mystery.game.backend.cases.cases.domain.exception.CulpritNotACharacter
 import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLastStage
+import mystery.game.backend.cases.cases.domain.exception.DocumentTargetNotFound
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
@@ -55,6 +56,8 @@ class CaseExceptionHandler(
             is InvalidPurchasedAt -> respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_PURCHASED_AT, "Invalid purchase date")
             is InvalidCaseContent -> respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_CASE_CONTENT, "Invalid case content")
             is CaseNotFound -> respond(HttpStatus.NOT_FOUND, CaseErrorCode.CASE_NOT_FOUND, "Case not found")
+            is DocumentTargetNotFound ->
+                respond(HttpStatus.NOT_FOUND, CaseErrorCode.DOCUMENT_TARGET_NOT_FOUND, "Document target not found")
             is CasePurchaseConflict ->
                 respond(HttpStatus.CONFLICT, CaseErrorCode.CASE_PURCHASE_CONFLICT, "Purchase already belongs to another user")
             is PurchaseDateInTheFuture ->

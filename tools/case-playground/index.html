@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Case playground</title>
+<link rel="stylesheet" href="playground.css">
+<h1>Case playground</h1>
+<p class="sub">Page origin <code id="origin"></code>, API <code id="api"></code>. The create case and document endpoints are public for now: no sign in.</p>
+<section>
+  <h2>Case</h2>
+  <label>Request body of POST /v1/api/cases</label>
+  <textarea id="caseJson" rows="14" spellcheck="false"></textarea>
+  <div class="row"><button id="newCase">New ids</button><button id="create">Create case</button></div>
+  <label>Case id (filled after creating, or paste an existing one)</label>
+  <input id="caseId" spellcheck="false" autocomplete="off">
+</section>
+<section>
+  <h2>Document</h2>
+  <p class="hint">Cover, character and evidence are images (up to 10 MB), phone is an audio recording (up to 25 MB). Documents belong to the catalog case, so every copy of it shares them. The targets come from the request body above.</p>
+  <div class="row">
+    <select id="kind"><option>cover</option><option>character</option><option>evidence</option><option>phone</option></select>
+    <select id="target"></select>
+    <input id="file" type="file">
+  </div>
+  <div class="row"><button id="store">Upload</button><button id="delete">Delete</button></div>
+</section>
+<section><h2>Last response</h2><pre id="response">-</pre></section>
+<script>document.getElementById("origin").textContent = location.origin;</script>
+<script src="playground.js"></script>

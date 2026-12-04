@@ -26,6 +26,7 @@ class FindCaseOutlineQueryHandler(
                 is FindCaseOutlineQuery.Stages -> OutlineToFind.Stages
                 is FindCaseOutlineQuery.Culprit -> OutlineToFind.Culprit
                 is FindCaseOutlineQuery.Characters -> OutlineToFind.Characters
+                is FindCaseOutlineQuery.StageContent -> OutlineToFind.StageContent(stage(query.stageId))
                 is FindCaseOutlineQuery.EvidencesUpToStage ->
                     OutlineToFind.EvidencesUpTo(
                         StageNumber.createOrElse(query.stageNumber) { InvalidCaseContent("stageNumber") },

@@ -36,6 +36,7 @@ class FakeCaseRepository :
         willFailWith {
             when (criteria) {
                 is FindCaseCriteria.ByPurchaseId -> elements.values.firstOrNull { it.purchaseId == criteria.purchaseId }
+                is FindCaseCriteria.ById -> elements[criteria.id]
                 is FindCaseCriteria.ByIdAndOwner -> elements[criteria.id]?.takeIf { it.ownerId == criteria.ownerId }
             }
         }
