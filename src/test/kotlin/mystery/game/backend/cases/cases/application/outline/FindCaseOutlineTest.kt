@@ -670,4 +670,105 @@ class FindCaseOutlineTest {
 
             assertFailsWith<IllegalStateException> { handler.handle(stageContentQuery(CaseMother.random(), "arrival")) }
         }
+
+    private fun phoneDocumentsQuery(
+        case: Case,
+        ids: List<String>,
+        ownerId: String = owner.value.toString(),
+    ) = FindCaseOutlineQuery.PhoneDocuments(case.id.value.toString(), ownerId, ids)
+
+    private fun urlOf(
+        case: Case,
+        id: String,
+    ) = FakeDocumentClient.urlFor(DocumentReference.Phone(case.caseReference, PhoneEventIdMother.of(id))).value
+
+    @Test
+    fun `the phone documents carry the url of each requested phone event of the case`() =
+        runTest {
+            val case =
+                storedCase(
+                    listOf(
+                        phoneEvent("call-1", TriggerMother.stageUnlocked(dinner), action = PhoneActionMother.call(SenderMother.known(ada.id))),
+                        phoneEvent("voice-1", TriggerMother.stageUnlocked(dinner), action = PhoneActionMother.textMessage(SenderMother.known(ada.id), MessageContentMother.voiceNote())),
+                    ),
+                )
+
+            val documents = handler.handle(phoneDocumentsQuery(case, listOf("call-1", "voice-1")))
+
+            assertEquals(
+                CaseOutlineView.PhoneDocuments(
+                    listOf(PhoneDocumentView("call-1", urlOf(case, "call-1")), PhoneDocumentView("voice-1", urlOf(case, "voice-1"))),
+                ),
+                documents,
+            )
+        }
+
+    @Test
+    fun `the phone documents are the requested ones only`() =
+        runTest {
+            val case = storedCase(listOf(phoneEvent("call-1", TriggerMother.stageUnlocked(dinner)), phoneEvent("call-2", TriggerMother.stageUnlocked(dinner))))
+
+            val documents = handler.handle(phoneDocumentsQuery(case, listOf("call-2")))
+
+            assertEquals(listOf("call-2"), documents?.documents?.map { it.phoneEventId })
+        }
+
+    @Test
+    fun `an unknown phone event id is omitted from the phone documents`() =
+        runTest {
+            val case = storedCase(listOf(phoneEvent("call-1", TriggerMother.stageUnlocked(dinner))))
+
+            val documents = handler.handle(phoneDocumentsQuery(case, listOf("call-1", "ghost")))
+
+            assertEquals(listOf("call-1"), documents?.documents?.map { it.phoneEventId })
+        }
+
+    @Test
+    fun `no requested phone event gives empty phone documents`() =
+        runTest {
+            val case = storedCase(listOf(phoneEvent("call-1", TriggerMother.stageUnlocked(dinner))))
+
+            assertEquals(CaseOutlineView.PhoneDocuments(emptyList()), handler.handle(phoneDocumentsQuery(case, emptyList())))
+        }
+
+    @Test
+    fun `a case of another user has no phone documents`() =
+        runTest {
+            val case = storedCase(listOf(phoneEvent("call-1", TriggerMother.stageUnlocked(dinner))))
+
+            assertNull(handler.handle(phoneDocumentsQuery(case, listOf("call-1"), ownerId = UserIdMother.random().value.toString())))
+        }
+
+    @Test
+    fun `an unknown case has no phone documents`() =
+        runTest {
+            assertNull(handler.handle(phoneDocumentsQuery(CaseMother.random(), listOf("call-1"))))
+        }
+
+    @Test
+    fun `invalid ids are rejected for the phone documents`() =
+        runTest {
+            val case = storedCase(listOf(phoneEvent("call-1", TriggerMother.stageUnlocked(dinner))))
+
+            assertFailsWith<InvalidCaseId> { handler.handle(FindCaseOutlineQuery.PhoneDocuments("nope", owner.value.toString(), listOf("call-1"))) }
+            assertFailsWith<InvalidUserId> { handler.handle(phoneDocumentsQuery(case, listOf("call-1"), ownerId = "nope")) }
+            assertFailsWith<InvalidCaseContent> { handler.handle(phoneDocumentsQuery(case, listOf("call-1", " "))) }
+        }
+
+    @Test
+    fun `a repository failure propagates for the phone documents`() =
+        runTest {
+            repository.shouldFailWith(IllegalStateException("database down"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(phoneDocumentsQuery(CaseMother.random(), listOf("call-1"))) }
+        }
+
+    @Test
+    fun `a document client failure propagates for the phone documents`() =
+        runTest {
+            val case = storedCase(listOf(phoneEvent("call-1", TriggerMother.stageUnlocked(dinner))))
+            documentClient.shouldFailWith(IllegalStateException("spaces down"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(phoneDocumentsQuery(case, listOf("call-1"))) }
+        }
 }

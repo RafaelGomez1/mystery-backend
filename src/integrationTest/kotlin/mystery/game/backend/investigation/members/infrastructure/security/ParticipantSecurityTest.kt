@@ -40,6 +40,7 @@ import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
 import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
 import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.investigation.phone.application.search.PhoneEntriesPage
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQuery
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQueryHandler
 import mystery.game.backend.investigation.phone.infrastructure.rest.PhoneExceptionHandler
@@ -240,7 +241,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     @Test
     fun `a valid seat cookie of the investigation reaches the phone as the lead, the display and a detective`() =
         runTest {
-            Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100))).thenReturn(emptyList())
+            Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, CASE_ID, OWNER_ID, 0, 100))).thenReturn(PhoneEntriesPage(emptyList(), emptyMap()))
             listOf(
                 MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
                 MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
@@ -316,7 +317,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     fun `the phone reads the cookie of the investigation in an uppercase path`() =
         runTest {
             stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
-            Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100))).thenReturn(emptyList())
+            Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, CASE_ID, OWNER_ID, 0, 100))).thenReturn(PhoneEntriesPage(emptyList(), emptyMap()))
 
             client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/phone")
                 .cookie(COOKIE_NAME, TOKEN)

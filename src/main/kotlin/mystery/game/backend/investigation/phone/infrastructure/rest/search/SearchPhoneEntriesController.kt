@@ -22,6 +22,6 @@ class SearchPhoneEntriesController(
         check(participant.investigationId == canonicalUuid(investigationId)) {
             "The authenticated seat belongs to another investigation than the requested one"
         }
-        return mapper.toResponse(handler.handle(mapper.toQuery(participant.investigationId, after, limit)))
+        return mapper.toResponse(handler.handle(mapper.toQuery(participant, after, limit)))
     }
 }

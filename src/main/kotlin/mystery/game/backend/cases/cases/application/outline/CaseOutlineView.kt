@@ -11,6 +11,8 @@ sealed interface CaseOutlineView {
 
     data class Characters(val characters: List<CharacterOutlineView>) : CaseOutlineView
 
+    data class PhoneDocuments(val documents: List<PhoneDocumentView>) : CaseOutlineView
+
     data class StageContent(
         val id: String,
         val number: Int,
@@ -19,6 +21,11 @@ sealed interface CaseOutlineView {
         val hints: List<HintView>,
     ) : CaseOutlineView
 }
+
+data class PhoneDocumentView(
+    val phoneEventId: String,
+    val url: String,
+)
 
 sealed interface ChallengeView {
     data class Question(val text: String, val solution: String) : ChallengeView

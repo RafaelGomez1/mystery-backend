@@ -2,6 +2,7 @@ package mystery.game.backend.cases.cases.application.outline
 
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.DocumentClient
+import mystery.game.backend.cases.cases.domain.PhoneEventId
 import mystery.game.backend.cases.cases.domain.Trigger
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
@@ -26,6 +27,10 @@ class FindCaseOutlineQueryHandler(
                 is FindCaseOutlineQuery.Stages -> OutlineToFind.Stages
                 is FindCaseOutlineQuery.Culprit -> OutlineToFind.Culprit
                 is FindCaseOutlineQuery.Characters -> OutlineToFind.Characters
+                is FindCaseOutlineQuery.PhoneDocuments ->
+                    OutlineToFind.PhoneDocuments(
+                        query.phoneEventIds.map { PhoneEventId.createOrElse(it) { InvalidCaseContent("phoneEventId") } }.toSet(),
+                    )
                 is FindCaseOutlineQuery.StageContent -> OutlineToFind.StageContent(stage(query.stageId))
                 is FindCaseOutlineQuery.EvidencesUpToStage ->
                     OutlineToFind.EvidencesUpTo(

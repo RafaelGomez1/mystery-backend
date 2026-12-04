@@ -29,6 +29,7 @@ class CaseOutlineFinder(
                 is OutlineToFind.Culprit -> CaseOutlineView.Culprit(case.culprit().value)
                 is OutlineToFind.Characters ->
                     CaseOutlineView.Characters(case.characters.map { CharacterOutlineView(it.id.value, it.name.value) })
+                is OutlineToFind.PhoneDocuments -> phoneDocuments(case, toFind)
                 is OutlineToFind.StageContent -> stageContent(case, toFind)
                 is OutlineToFind.EvidencesUpTo -> evidences(case, toFind)
                 is OutlineToFind.TriggeredPhoneEvents -> phoneEvents(case, toFind)
@@ -38,6 +39,17 @@ class CaseOutlineFinder(
     private fun stages(case: Case): CaseOutlineView.Stages =
         CaseOutlineView.Stages(
             case.stages.map { StageOutlineView(it.id.value, it.number.value, it.hints.map { hint -> hint.id.value.toString() }) },
+        )
+
+    private suspend fun phoneDocuments(
+        case: Case,
+        toFind: OutlineToFind.PhoneDocuments,
+    ): CaseOutlineView.PhoneDocuments =
+        CaseOutlineView.PhoneDocuments(
+            case.phoneEvents.map { it.id }.filter { it in toFind.ids }.mapInParallel {
+                val url = documentClient.urlOf(DocumentReference.Phone(case.caseReference, it))
+                PhoneDocumentView(it.value, url.value)
+            },
         )
 
     private fun stageContent(

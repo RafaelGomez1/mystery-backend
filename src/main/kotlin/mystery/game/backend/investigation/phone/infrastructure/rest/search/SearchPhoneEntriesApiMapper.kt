@@ -11,23 +11,33 @@ import mystery.game.backend.infrastructure.contract.PhoneSenderPayload
 import mystery.game.backend.infrastructure.contract.TextPhoneContentPayload
 import mystery.game.backend.infrastructure.contract.UnknownPhoneSenderPayload
 import mystery.game.backend.infrastructure.contract.VoiceNotePhoneContentPayload
+import mystery.game.backend.investigation.phone.application.search.PhoneEntriesPage
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQuery
 import mystery.game.backend.investigation.phone.domain.MessageContent
 import mystery.game.backend.investigation.phone.domain.PageSize
 import mystery.game.backend.investigation.phone.domain.PhoneEntry
 import mystery.game.backend.investigation.phone.domain.PhoneEntryContent
 import mystery.game.backend.investigation.phone.domain.PhoneSender
+import mystery.game.backend.shared.security.ParticipantAuthentication
 
 class SearchPhoneEntriesApiMapper {
     fun toQuery(
-        investigationId: String,
+        participant: ParticipantAuthentication,
         after: Int?,
         limit: Int?,
-    ): SearchPhoneEntriesQuery = SearchPhoneEntriesQuery(investigationId, after ?: 0, limit ?: PageSize.MAX)
+    ): SearchPhoneEntriesQuery =
+        SearchPhoneEntriesQuery(
+            investigationId = participant.investigationId,
+            caseId = participant.caseId,
+            ownerId = participant.ownerId,
+            afterEntry = after ?: 0,
+            limit = limit ?: PageSize.MAX,
+        )
 
-    fun toResponse(entries: List<PhoneEntry>): PhoneEntriesResponse = PhoneEntriesResponse(entries.map { it.toApi() })
+    fun toResponse(page: PhoneEntriesPage): PhoneEntriesResponse =
+        PhoneEntriesResponse(page.entries.map { entry -> entry.toApi(audioUrlOf = { page.audioUrls.getValue(entry.phoneEventId).value }) })
 
-    private fun PhoneEntry.toApi(): PhoneEntryResponse =
+    private fun PhoneEntry.toApi(audioUrlOf: () -> String): PhoneEntryResponse =
         when (val entry = content) {
             is PhoneEntryContent.Message ->
                 PhoneMessageEntryResponse(
@@ -35,7 +45,7 @@ class SearchPhoneEntriesApiMapper {
                     phoneEventId = phoneEventId.value,
                     receivedAt = receivedAt,
                     sender = entry.sender.toApi(),
-                    content = entry.content.toApi(),
+                    content = entry.content.toApi(audioUrlOf),
                 )
             is PhoneEntryContent.Call ->
                 PhoneCallEntryResponse(
@@ -44,6 +54,7 @@ class SearchPhoneEntriesApiMapper {
                     receivedAt = receivedAt,
                     caller = entry.caller.toApi(),
                     recording = entry.recording.value,
+                    audioUrl = audioUrlOf(),
                 )
         }
 
@@ -53,10 +64,10 @@ class SearchPhoneEntriesApiMapper {
             is PhoneSender.Unknown -> UnknownPhoneSenderPayload(label = label.value)
         }
 
-    private fun MessageContent.toApi(): PhoneMessageContentPayload =
+    private fun MessageContent.toApi(audioUrlOf: () -> String): PhoneMessageContentPayload =
         when (this) {
             is MessageContent.Text -> TextPhoneContentPayload(text = text.value)
             is MessageContent.Image -> ImagePhoneContentPayload(key = key.value)
-            is MessageContent.VoiceNote -> VoiceNotePhoneContentPayload(key = key.value)
+            is MessageContent.VoiceNote -> VoiceNotePhoneContentPayload(key = key.value, audioUrl = audioUrlOf())
         }
 }

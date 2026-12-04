@@ -812,8 +812,9 @@ paths:
         A phone that has received nothing yet answers an empty list. The next page starts after the `number` of the
         last entry returned. Entries are the full record of what the phone received: the phone events on the event
         stream only announce that a new entry exists, with its `phoneEventId`, so a client reads the entries after the
-        last `number` it holds and ignores the ones it already has. Media (`recording`, image and voice-note `key`) are object keys in the media
-        storage, never URLs. The caller is identified only by the per-investigation seat cookie
+        last `number` it holds and ignores the ones it already has. The audio of a call (`audioUrl` of the entry) and of a voice note (`audioUrl` of its content) is a signed
+        URL the audio can be downloaded from; it expires after 4 hours and is signed again on every read. `recording` and the
+        image and voice-note `key` are object keys in the media storage, never URLs, and an image has no URL yet. The caller is identified only by the per-investigation seat cookie
         `part-{investigationId}`, exactly as on the event stream; the `Authorization` header is ignored and any role
         of the seat may read the phone. A seat exists only for an active investigation, so a finished or unknown
         investigation is answered `401`.
@@ -845,8 +846,9 @@ paths:
         '400':
           description: >
             Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when `after` or `limit` is not a number;
-            `INVALID_INVESTIGATION_ID`, `INVALID_PHONE_ENTRY_NUMBER` or `INVALID_PAGE_SIZE` (`PhoneErrorResponse`) when a
-            value is rejected by the domain.
+            `INVALID_INVESTIGATION_ID`, `INVALID_PHONE_ENTRY_NUMBER`, `INVALID_PAGE_SIZE`, `INVALID_CASE_ID` or
+            `INVALID_USER_ID` (`PhoneErrorResponse`) when a value is rejected by the domain (the last two come from the seat,
+            so a client cannot cause them).
           content:
             application/json:
               schema:
@@ -863,8 +865,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: >
-            The investigation has no phone (`PHONE_NOT_FOUND`). Every investigation opens its phone when it is created,
-            so this reports a server-side inconsistency, not something the client can fix.
+            The investigation has no phone (`PHONE_NOT_FOUND`) or its owner no longer has its case (`CASE_NOT_FOUND`). Every
+            investigation opens its phone when it is created, so the first reports a server-side inconsistency, not
+            something the client can fix.
           content:
             application/json:
               schema:
@@ -2849,7 +2852,10 @@ components:
         - INVALID_INVESTIGATION_ID
         - INVALID_PHONE_ENTRY_NUMBER
         - INVALID_PAGE_SIZE
+        - INVALID_CASE_ID
+        - INVALID_USER_ID
         - PHONE_NOT_FOUND
+        - CASE_NOT_FOUND
     PhoneErrorResponse:
       type: object
       required:
@@ -2942,6 +2948,7 @@ components:
         - receivedAt
         - caller
         - recording
+        - audioUrl
       properties:
         type:
           type: string
@@ -2960,6 +2967,9 @@ components:
         recording:
           type: string
           description: Object key of the recorded call in the media storage.
+        audioUrl:
+          type: string
+          description: Signed URL of the recorded call (audio/mpeg). It expires after 4 hours.
     PhoneSenderPayload:
       type: object
       description: Who sent a message or called, discriminated by `type`.
@@ -3033,12 +3043,16 @@ components:
       required:
         - type
         - key
+        - audioUrl
       properties:
         type:
           type: string
         key:
           type: string
           description: Object key of the voice note in the media storage.
+        audioUrl:
+          type: string
+          description: Signed URL of the voice note (audio/mpeg). It expires after 4 hours.
     StreamedInvestigationEventSse:
       type: object
       description: >

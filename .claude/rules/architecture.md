@@ -210,8 +210,8 @@ class UserDependencies {
 - A hand-written API request/response DTO, or a controller that does not implement a generated interface.
 - A new endpoint or error code without the matching `openapi.yaml` change.
 - An `infrastructure` package named `web` or `persistence` (or a shared one), or any non-technical name: use `rest`,
-  `database`, `client`, `config` (and `generator` for the adapters of code-generation ports, `caserules` for the adapter
-  that answers `investigation`'s `CaseRules` port by calling the `cases` query handler).
+  `database`, `client`, `config` (and `generator` for the adapters of code-generation ports, `caserules` for the adapters
+  that answer `investigation`'s `CaseRules` port and `phone`'s `PhoneAudio` port by calling the `cases` query handler).
 - Any import of `mystery.game.backend.investigation` from `mystery.game.backend.cases`: the dependency runs only
   `investigation` -> `cases`, through application-level handlers.
 - A public function, property or class in `src/main` whose only callers are tests (check each behavior added to an

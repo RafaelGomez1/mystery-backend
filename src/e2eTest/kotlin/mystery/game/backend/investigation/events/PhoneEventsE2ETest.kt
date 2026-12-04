@@ -1,11 +1,14 @@
 package mystery.game.backend.investigation.events
 
+import com.jayway.jsonpath.Configuration
 import com.jayway.jsonpath.JsonPath
+import com.jayway.jsonpath.Option
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
+import java.net.URI
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -24,7 +27,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val leadCookie = registerLead(owner, investigationId)
         val seen = CompletableFuture<Unit>()
-        val stream = openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = seen, count = 3)
+        val stream = openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = seen, count = 4)
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal")
             .exchange()
@@ -33,8 +36,11 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
 
         val events = stream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-        assertEquals(listOf("1", "2", "3"), events.map { it.id() })
-        assertEquals(listOf("stage.hintRevealed", "phone.messageReceived", "phone.callReceived"), events.map { it.event() })
+        assertEquals(listOf("1", "2", "3", "4"), events.map { it.id() })
+        assertEquals(
+            listOf("stage.hintRevealed", "phone.messageReceived", "phone.messageReceived", "phone.callReceived"),
+            events.map { it.event() },
+        )
         JSONAssert.assertEquals(
             FileLoaderForTest.load("events/responses/streamed-phone-message-event.json", "investigationId" to investigationId),
             events[1].data(),
@@ -44,18 +50,25 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             FileLoaderForTest.load(
                 "events/responses/streamed-phone-call-event.json",
                 "investigationId" to investigationId,
-                "sequence" to "3",
+                "sequence" to "4",
                 "phoneEventId" to "p2",
             ),
-            events[2].data(),
+            events[3].data(),
             JSONCompareMode.LENIENT,
         )
         val entries = readPhone(investigationId, leadCookie)
-        JSONAssert.assertEquals(FileLoaderForTest.load("phone/responses/phone-entries-message-and-call.json"), entries, JSONCompareMode.LENIENT)
-        assertEquals(listOf(1, 2), JsonPath.read<List<Int>>(entries, "$.entries[*].number"))
+        assertAudioUrlsOnlyOnAudioEntries(entries)
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("phone/responses/phone-entries-message-and-call.json"),
+            withoutGeneratedValues(entries),
+            JSONCompareMode.STRICT,
+        )
+        assertEquals(listOf(1, 2, 3), JsonPath.read<List<Int>>(entries, "$.entries[*].number"))
+        assertSignedAudioUrl(JsonPath.read(entries, "$.entries[1].content.audioUrl"), "p3")
+        assertSignedAudioUrl(JsonPath.read(entries, "$.entries[2].audioUrl"), "p2")
         JsonPath.read<List<String>>(entries, "$.entries[*].receivedAt").forEach { OffsetDateTime.parse(it) }
         val hintRevealedAt = createdAt(events[0].data()!!)
-        val callReceivedAt = createdAt(events[2].data()!!)
+        val callReceivedAt = createdAt(events[3].data()!!)
         assertTrue(
             !callReceivedAt.isBefore(hintRevealedAt.plusSeconds(DELAY_SECONDS)),
             "the delayed call was recorded $hintRevealedAt -> $callReceivedAt, before its delay elapsed",
@@ -120,11 +133,13 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             all[4].data(),
             JSONCompareMode.LENIENT,
         )
+        val afterFirst = readPhone(investigationId, leadCookie, "?after=1&limit=10")
         JSONAssert.assertEquals(
             FileLoaderForTest.load("phone/responses/phone-entries-call-only.json", "phoneEventId" to "p3"),
-            readPhone(investigationId, leadCookie, "?after=1&limit=10"),
-            JSONCompareMode.LENIENT,
+            withoutGeneratedValues(afterFirst),
+            JSONCompareMode.STRICT,
         )
+        assertSignedAudioUrl(JsonPath.read(afterFirst, "$.entries[0].audioUrl"), "p3")
     }
 
     @Test
@@ -153,6 +168,36 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             .expectBody(String::class.java)
             .returnResult()
             .responseBody!!
+
+    private fun withoutGeneratedValues(entries: String): String =
+        JsonPath.using(Configuration.defaultConfiguration().addOptions(Option.SUPPRESS_EXCEPTIONS))
+            .parse(entries)
+            .delete("$.entries[*].audioUrl")
+            .delete("$.entries[*].content.audioUrl")
+            .delete("$.entries[*].receivedAt")
+            .jsonString()
+
+    private fun assertAudioUrlsOnlyOnAudioEntries(entries: String) {
+        val document = JsonPath.parse(entries)
+        assertEquals("text", document.read<String>("$.entries[0].content.type"))
+        assertEquals(emptyList(), document.read<List<Any>>("$.entries[0]..audioUrl"), "the text message carries an audioUrl")
+        assertEquals(listOf("$['entries'][1]['content']['audioUrl']", "$['entries'][2]['audioUrl']").sorted(), allAudioUrlPaths(entries).sorted())
+    }
+
+    private fun allAudioUrlPaths(entries: String): List<String> =
+        JsonPath.using(Configuration.defaultConfiguration().addOptions(Option.AS_PATH_LIST))
+            .parse(entries)
+            .read("$..audioUrl")
+
+    private fun assertSignedAudioUrl(
+        audioUrl: String,
+        phoneEventId: String,
+    ) {
+        val uri = URI.create(audioUrl)
+        assertTrue(uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank(), "not an absolute url: the audio url has scheme ${uri.scheme}")
+        assertTrue(uri.path.endsWith("/phone/$phoneEventId.mp3"), "unexpected audio url path ${uri.path}")
+        assertTrue(uri.rawQuery.orEmpty().split("&").any { it.substringBefore("=").contains("signature", ignoreCase = true) }, "the audio url carries no signature parameter")
+    }
 
     private fun createdAt(data: String): OffsetDateTime = OffsetDateTime.parse(JsonPath.read<String>(data, "$.createdAt"))
 

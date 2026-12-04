@@ -116,7 +116,7 @@ Both return `404 INVESTIGATION_NOT_JOINABLE` for every failure (wrong, expired o
 |---|---|---|
 | Investigation state | `GET /investigations/{id}` | Status and the current stage with its content, filtered by seat role. See section 4.4. |
 | Event stream | `GET /investigations/{id}/events` | SSE. Query `lastEventId` or header `Last-Event-ID` replays missed events. |
-| Phone entries | `GET /investigations/{id}/phone?after=<n>&limit=<=100>` | `{entries: [...]}`, oldest first. |
+| Phone entries | `GET /investigations/{id}/phone?after=<n>&limit=<=100>` | `{entries: [...]}`, oldest first. Calls and voice notes carry a signed `audioUrl` (4 hours, signed on every read). |
 | Evidences | `GET /investigations/{id}/evidences` | `[{id, name, stageId, stageNumber, documentUrl}]`, every stage up to the current one. `documentUrl` is signed, expires after 4 hours. |
 | Characters | `GET /cases/{caseId}/characters?investigationId={id}` | `[{id, name, imageUrl}]`. `imageUrl` is signed, expires after 4 hours. |
 | Board | `GET /investigations/{id}/board` | **Display seat only.** Lead and Detective get `403`. Returns `{generalNotes: [{id, text}], characterNotes: [{characterId, name, notes: [...]}]}`. |
@@ -268,7 +268,7 @@ Items 1 to 5 are blocking for a full experience.
 
 1. **No stage content endpoint.** The UI cannot read a stage's title, challenge text, hint text or solution text, or the number of stages. **Closed by `GET /investigations/{id}` (section 4.4), current stage only.**
 2. **No "get investigation" read.** `progress` and `status` come only from `POST /investigations`. **Closed by the same endpoint (section 4.4), for every role.**
-3. **Phone media are object keys, not URLs.** Images, voice notes and call recordings return `key` or `recording`, so the UI cannot render or play them. Evidences and portraits already return signed URLs.
+3. **Phone media: audio done, images open.** Calls (`audioUrl` on the entry) and voice notes (`audioUrl` on the content) now return a signed audio URL, valid 4 hours, signed again on every read. `recording` and `key` stay as object keys the UI should ignore. **Image messages still have no URL** (no stored document exists for them), so the UI cannot show them yet.
 4. **The case cover has no URL.** `CaseSummaryResponse` gives only `caseReference`, with a note that the cover is "derived from it".
 5. **The Lead cannot list board notes.** `GET .../board` is display-only, so after a refresh the Lead loses the `noteId`s it needs to edit or delete notes. The Lead UI would have to track its own notes locally.
 6. **The Display cannot find its investigation from the code.** `registerDisplay` needs `investigationId` in the path. The design needs a join link or QR that carries the id; the same applies to the Detective. Put the invite code in a URL fragment so it stays out of server logs.

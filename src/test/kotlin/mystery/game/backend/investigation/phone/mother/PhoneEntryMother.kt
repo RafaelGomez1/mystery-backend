@@ -14,4 +14,24 @@ object PhoneEntryMother {
         content: PhoneEntryContent = PhoneEntryContentMother.random(),
         receivedAt: OffsetDateTime = ClockMother.now(),
     ): PhoneEntry = PhoneEntry.restore(phoneEventId, number, content, receivedAt)
+
+    fun call(
+        phoneEventId: PhoneEventId = PhoneEventIdMother.random(),
+        number: PhoneEntryNumber = PhoneEntryNumberMother.random(),
+    ): PhoneEntry = random(phoneEventId, number, PhoneEntryContentMother.call())
+
+    fun voiceNote(
+        phoneEventId: PhoneEventId = PhoneEventIdMother.random(),
+        number: PhoneEntryNumber = PhoneEntryNumberMother.random(),
+    ): PhoneEntry = random(phoneEventId, number, PhoneEntryContentMother.message(content = MessageContentMother.voiceNote()))
+
+    fun text(
+        phoneEventId: PhoneEventId = PhoneEventIdMother.random(),
+        number: PhoneEntryNumber = PhoneEntryNumberMother.random(),
+    ): PhoneEntry = random(phoneEventId, number, PhoneEntryContentMother.message(content = MessageContentMother.text()))
+
+    fun image(
+        phoneEventId: PhoneEventId = PhoneEventIdMother.random(),
+        number: PhoneEntryNumber = PhoneEntryNumberMother.random(),
+    ): PhoneEntry = random(phoneEventId, number, PhoneEntryContentMother.message(content = MessageContentMother.image()))
 }

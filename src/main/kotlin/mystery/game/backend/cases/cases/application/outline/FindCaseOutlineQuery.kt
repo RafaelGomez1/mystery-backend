@@ -31,6 +31,12 @@ sealed interface FindCaseOutlineQuery<R : CaseOutlineView> {
         val stageId: String,
     ) : FindCaseOutlineQuery<CaseOutlineView.StageContent>
 
+    data class PhoneDocuments(
+        override val caseId: String,
+        override val ownerId: String,
+        val phoneEventIds: List<String>,
+    ) : FindCaseOutlineQuery<CaseOutlineView.PhoneDocuments>
+
     data class TriggeredPhoneEvents(
         override val caseId: String,
         override val ownerId: String,

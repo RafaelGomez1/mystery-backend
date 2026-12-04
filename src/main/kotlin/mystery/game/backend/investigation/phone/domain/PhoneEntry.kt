@@ -11,6 +11,12 @@ data class PhoneEntry private constructor(
     val receivedAt: OffsetDateTime,
     val content: PhoneEntryContent,
 ) {
+    fun hasAudio(): Boolean =
+        when (val entry = content) {
+            is PhoneEntryContent.Call -> true
+            is PhoneEntryContent.Message -> entry.content is MessageContent.VoiceNote
+        }
+
     companion object {
         fun receive(
             phoneEventId: PhoneEventId,

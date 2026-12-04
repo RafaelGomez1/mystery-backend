@@ -2,9 +2,12 @@ package mystery.game.backend.investigation.phone.infrastructure.rest
 
 import mystery.game.backend.infrastructure.contract.PhoneErrorCode
 import mystery.game.backend.infrastructure.contract.PhoneErrorResponse
+import mystery.game.backend.investigation.phone.domain.exception.CaseNotFound
+import mystery.game.backend.investigation.phone.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPhoneEntryNumber
+import mystery.game.backend.investigation.phone.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.phone.domain.exception.PhoneException
 import mystery.game.backend.investigation.phone.domain.exception.PhoneNotFound
 import mystery.game.backend.shared.clock.Clock
@@ -34,6 +37,9 @@ class PhoneExceptionHandler(
             is InvalidPhoneEntryNumber ->
                 respond(HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_PHONE_ENTRY_NUMBER, "Invalid phone entry number")
             is InvalidPageSize -> respond(HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_PAGE_SIZE, "Invalid page size")
+            is InvalidCaseId -> respond(HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_CASE_ID, "Invalid case id")
+            is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, PhoneErrorCode.INVALID_USER_ID, "Invalid user id")
+            is CaseNotFound -> respond(HttpStatus.NOT_FOUND, PhoneErrorCode.CASE_NOT_FOUND, "Case not found")
         }
     }
 

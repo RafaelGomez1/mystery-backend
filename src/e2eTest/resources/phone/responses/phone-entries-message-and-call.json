@@ -8,8 +8,15 @@
       "content": {"type": "text", "text": "Did you see that?"}
     },
     {
-      "type": "call",
+      "type": "message",
       "number": 2,
+      "phoneEventId": "p3",
+      "sender": {"type": "known", "characterId": "c1", "name": "Ada"},
+      "content": {"type": "voiceNote", "key": "voice/whisper.mp3"}
+    },
+    {
+      "type": "call",
+      "number": 3,
       "phoneEventId": "p2",
       "caller": {"type": "unknown", "label": "Unknown number"},
       "recording": "calls/threat.mp3"

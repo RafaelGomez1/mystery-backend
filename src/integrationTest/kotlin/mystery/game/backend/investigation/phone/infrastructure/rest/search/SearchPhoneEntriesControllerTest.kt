@@ -1,16 +1,23 @@
 package mystery.game.backend.investigation.phone.infrastructure.rest.search
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.phone.application.search.PhoneEntriesPage
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQuery
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQueryHandler
+import mystery.game.backend.investigation.phone.domain.AudioUrl
 import mystery.game.backend.investigation.phone.domain.PhoneEntry
 import mystery.game.backend.investigation.phone.domain.PhoneEntryContent
+import mystery.game.backend.investigation.phone.domain.PhoneEventId
+import mystery.game.backend.investigation.phone.domain.exception.CaseNotFound
+import mystery.game.backend.investigation.phone.domain.exception.InvalidCaseId
+import mystery.game.backend.investigation.phone.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.phone.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.phone.domain.exception.InvalidPhoneEntryNumber
 import mystery.game.backend.investigation.phone.domain.exception.PhoneNotFound
 import mystery.game.backend.investigation.phone.domain.exception.PhoneException
 import mystery.game.backend.investigation.phone.infrastructure.rest.PhoneExceptionHandler
+import mystery.game.backend.investigation.phone.mother.AudioUrlMother
 import mystery.game.backend.investigation.phone.mother.CharacterIdMother
 import mystery.game.backend.investigation.phone.mother.CharacterNameMother
 import mystery.game.backend.investigation.phone.mother.MediaKeyMother
@@ -25,8 +32,11 @@ import mystery.game.backend.investigation.phone.mother.SenderLabelMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import mystery.game.backend.shared.security.ParticipantAuthentication
 import mystery.game.backend.shared.security.ParticipantRole
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
 import org.springframework.context.annotation.Import
@@ -48,7 +58,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
     @Test
     fun `listing the phone answers 200 with the whole payload of a text message, an image, a voice note and a call`() =
         runTest {
-            stub(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100), entries())
+            stub(query(0, 100), entries(), audioUrls())
 
             participant(ParticipantRole.DISPLAY).get().uri(PATH).exchange()
                 .expectStatus().isOk
@@ -79,7 +89,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
                           "phoneEventId": "voice-1",
                           "receivedAt": "2026-11-29T09:10:00Z",
                           "sender": {"type": "known", "characterId": "bob", "name": "Bob"},
-                          "content": {"type": "voiceNote", "key": "cases/a/note.mp3"}
+                          "content": {"type": "voiceNote", "key": "cases/a/note.mp3", "audioUrl": "https://audio.test/phone/voice-1.mp3?signature=voice-sig"}
                         },
                         {
                           "type": "call",
@@ -87,7 +97,8 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
                           "phoneEventId": "call-1",
                           "receivedAt": "2026-11-29T09:15:00Z",
                           "caller": {"type": "unknown", "label": "Blocked"},
-                          "recording": "cases/a/call.mp3"
+                          "recording": "cases/a/call.mp3",
+                          "audioUrl": "https://audio.test/phone/call-1.mp3?signature=call-sig"
                         }
                       ]
                     }
@@ -99,7 +110,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
     @Test
     fun `a phone without entries answers 200 with an empty list`() =
         runTest {
-            stub(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100), emptyList())
+            stub(query(0, 100), emptyList())
 
             participant(ParticipantRole.LEAD).get().uri(PATH).exchange()
                 .expectStatus().isOk
@@ -109,7 +120,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
     @Test
     fun `after and limit are passed to the query`() =
         runTest {
-            stub(SearchPhoneEntriesQuery(INVESTIGATION_ID, 7, 25), emptyList())
+            stub(query(7, 25), emptyList())
 
             participant(ParticipantRole.DETECTIVE).get().uri("$PATH?after=7&limit=25").exchange()
                 .expectStatus().isOk
@@ -119,39 +130,22 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
     @Test
     fun `a path spelled in uppercase reaches the investigation of the seat`() =
         runTest {
-            stub(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100), emptyList())
+            stub(query(0, 100), emptyList())
 
             participant(ParticipantRole.DISPLAY).get().uri(PATH.replace(INVESTIGATION_ID, INVESTIGATION_ID.uppercase())).exchange()
                 .expectStatus().isOk
         }
 
-    @Test
-    fun `an invalid investigation id answers 400 INVALID_INVESTIGATION_ID`() =
-        failure(InvalidInvestigationId("x"), SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100), "INVALID_INVESTIGATION_ID", "Invalid investigation id")
+    @ParameterizedTest
+    @MethodSource("failures")
+    fun `every phone failure answers its status, code and stable message`(scenario: FailureScenario) =
+        runTest {
+            Mockito.`when`(handler.handle(scenario.query)).thenThrow(scenario.exception)
 
-    @Test
-    fun `an investigation without a phone answers 404 PHONE_NOT_FOUND`() =
-        failure(
-            PhoneNotFound(InvestigationIdMother.of(INVESTIGATION_ID)),
-            SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100),
-            "PHONE_NOT_FOUND",
-            "Phone not found",
-            status = HttpStatus.NOT_FOUND,
-        )
-
-    @Test
-    fun `an invalid cursor answers 400 INVALID_PHONE_ENTRY_NUMBER`() =
-        failure(
-            InvalidPhoneEntryNumber(-1),
-            SearchPhoneEntriesQuery(INVESTIGATION_ID, -1, 100),
-            "INVALID_PHONE_ENTRY_NUMBER",
-            "Invalid phone entry number",
-            "$PATH?after=-1",
-        )
-
-    @Test
-    fun `an invalid limit answers 400 INVALID_PAGE_SIZE`() =
-        failure(InvalidPageSize(0), SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 0), "INVALID_PAGE_SIZE", "Invalid page size", "$PATH?limit=0")
+            participant(ParticipantRole.DISPLAY).get().uri(scenario.uri).exchange()
+                .expectStatus().isEqualTo(scenario.status)
+                .expectBody().json(errorJson(scenario.code, scenario.error), JsonCompareMode.STRICT)
+        }
 
     @Test
     fun `a non numeric after answers 400 INVALID_REQUEST`() {
@@ -193,7 +187,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
     @Test
     fun `an unexpected failure answers 500 without leaking its message`() =
         runTest {
-            Mockito.`when`(handler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, 0, 100))).thenThrow(IllegalStateException("database down"))
+            Mockito.`when`(handler.handle(query(0, 100))).thenThrow(IllegalStateException("database down"))
 
             participant(ParticipantRole.DISPLAY).get().uri(PATH).exchange()
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -202,32 +196,27 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
 
     @Test
     fun `every PhoneException subclass has a controller scenario`() {
-        val covered = setOf(InvalidInvestigationId::class, PhoneNotFound::class, InvalidPhoneEntryNumber::class, InvalidPageSize::class)
-
-        assertEquals(PhoneException::class.sealedSubclasses.toSet(), covered)
-    }
-
-    private fun failure(
-        exception: PhoneException,
-        query: SearchPhoneEntriesQuery,
-        code: String,
-        error: String,
-        uri: String = PATH,
-        status: HttpStatus = HttpStatus.BAD_REQUEST,
-    ) = runTest {
-        Mockito.`when`(handler.handle(query)).thenThrow(exception)
-
-        participant(ParticipantRole.DISPLAY).get().uri(uri).exchange()
-            .expectStatus().isEqualTo(status)
-            .expectBody().json(errorJson(code, error), JsonCompareMode.STRICT)
+        assertEquals(PhoneException::class.sealedSubclasses.toSet(), failures().map { it.exception::class }.toSet())
     }
 
     private suspend fun stub(
         query: SearchPhoneEntriesQuery,
         entries: List<PhoneEntry>,
+        audioUrls: Map<PhoneEventId, AudioUrl> = emptyMap(),
     ) {
-        Mockito.`when`(handler.handle(query)).thenReturn(entries)
+        Mockito.`when`(handler.handle(query)).thenReturn(PhoneEntriesPage(entries, audioUrls))
     }
+
+    private fun query(
+        after: Int,
+        limit: Int,
+    ) = seatQuery(after, limit)
+
+    private fun audioUrls() =
+        mapOf(
+            PhoneEventIdMother.of("voice-1") to AudioUrlMother.of("https://audio.test/phone/voice-1.mp3?signature=voice-sig"),
+            PhoneEventIdMother.of("call-1") to AudioUrlMother.of("https://audio.test/phone/call-1.mp3?signature=call-sig"),
+        )
 
     private fun entries(): List<PhoneEntry> =
         listOf(
@@ -283,11 +272,49 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
         error: String,
     ) = """{"timestamp": "$NOW_JSON", "code": "$code", "error": "$error"}"""
 
-    private companion object {
-        const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
-        const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
-        const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
-        const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
+    data class FailureScenario(
+        val exception: PhoneException,
+        val query: SearchPhoneEntriesQuery,
+        val code: String,
+        val error: String,
+        val uri: String = PATH,
+        val status: HttpStatus = HttpStatus.BAD_REQUEST,
+    )
+
+    companion object {
+        @JvmStatic
+        fun failures(): List<FailureScenario> =
+            listOf(
+                FailureScenario(InvalidInvestigationId("x"), seatQuery(0, 100), "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
+                FailureScenario(
+                    PhoneNotFound(InvestigationIdMother.of(INVESTIGATION_ID)),
+                    seatQuery(0, 100),
+                    "PHONE_NOT_FOUND",
+                    "Phone not found",
+                    status = HttpStatus.NOT_FOUND,
+                ),
+                FailureScenario(InvalidPhoneEntryNumber(-1), seatQuery(-1, 100), "INVALID_PHONE_ENTRY_NUMBER", "Invalid phone entry number", "$PATH?after=-1"),
+                FailureScenario(InvalidPageSize(0), seatQuery(0, 0), "INVALID_PAGE_SIZE", "Invalid page size", "$PATH?limit=0"),
+                FailureScenario(InvalidCaseId("x"), seatQuery(0, 100), "INVALID_CASE_ID", "Invalid case id"),
+                FailureScenario(InvalidUserId("x"), seatQuery(0, 100), "INVALID_USER_ID", "Invalid user id"),
+                FailureScenario(
+                    CaseNotFound(CaseIdMother.of(SEAT_CASE_ID)),
+                    seatQuery(0, 100),
+                    "CASE_NOT_FOUND",
+                    "Case not found",
+                    status = HttpStatus.NOT_FOUND,
+                ),
+            )
+
+        private fun seatQuery(
+            after: Int,
+            limit: Int,
+        ) = SearchPhoneEntriesQuery(INVESTIGATION_ID, SEAT_CASE_ID, SEAT_OWNER_ID, after, limit)
+
+        private const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
+        private const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
+        private const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
+        private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
     }
 }

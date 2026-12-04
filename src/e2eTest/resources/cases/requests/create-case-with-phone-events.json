@@ -36,6 +36,12 @@
       "trigger": {"type": "hintRevealed", "stage": "s1", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001"},
       "delaySeconds": 3,
       "action": {"type": "call", "caller": {"type": "unknown", "label": "Unknown number"}, "recording": "calls/threat.mp3"}
+    },
+    {
+      "id": "p3",
+      "trigger": {"type": "hintRevealed", "stage": "s1", "hint": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001"},
+      "delaySeconds": 0,
+      "action": {"type": "message", "sender": {"type": "known", "character": "c1"}, "content": {"type": "voiceNote", "key": "voice/whisper.mp3"}}
     }
   ]
 }
