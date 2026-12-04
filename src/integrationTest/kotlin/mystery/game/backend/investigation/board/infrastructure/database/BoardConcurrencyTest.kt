@@ -21,7 +21,10 @@ import mystery.game.backend.investigation.board.mother.BoardNoteMother
 import mystery.game.backend.investigation.board.mother.NoteContentMother
 import mystery.game.backend.investigation.board.mother.NoteIdMother
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
-import mystery.game.backend.investigation.events.domain.BoardUpdated
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
+import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother as EventNoteIdMother
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
@@ -127,7 +130,11 @@ class BoardConcurrencyTest(
         inParallel(notes) { editor.handle(EditNoteCommand(investigation.id.text(), investigation.userId.text(), it.id.value.toString(), "edited ${it.id.value}")) }
 
         assertEquals(notes.map { it.id to "edited ${it.id.value}" }, find(investigation.id).notes.map { it.id to it.content.text.value })
-        assertEquals(notes.size, storedEvents(investigation.id).count { it.payload == BoardUpdated })
+        assertEquals(
+            notes.map { InvestigationEventPayloadMother.noteEditedOnBoard(EventNoteIdMother.of(it.id.value.toString())) }.toSet(),
+            storedEvents(investigation.id).map { it.payload }.toSet(),
+        )
+        assertEquals(notes.size, storedEvents(investigation.id).size)
     }
 
     @Test
@@ -146,6 +153,13 @@ class BoardConcurrencyTest(
 
         assertEquals(listOf(edited.id to "edited"), find(investigation.id).notes.map { it.id to it.content.text.value })
         assertEquals(listOf(1L, 2L), storedEvents(investigation.id).map { it.sequence.value })
+        assertEquals(
+            setOf(
+                NoteEditedOnBoard(EventNoteIdMother.of(edited.id.value.toString())),
+                NoteRemovedFromBoard(EventNoteIdMother.of(removed.id.value.toString())),
+            ),
+            storedEvents(investigation.id).map { it.payload }.toSet(),
+        )
     }
 
     private suspend fun <T> inParallel(

@@ -97,6 +97,55 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         assertStreamed(events[1], investigationId, sequence = 2, stage = unlockedStage, replayed = true)
     }
 
+    @Test
+    fun `the display with its stream open is told which note the lead added to the board`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
+        val investigationId = idOf(investigation)
+        val displayCookie = registerDisplay(investigationId, JsonPath.read(investigation, "$.displayCode"))
+        val noteId = UUID.randomUUID().toString()
+        val recordedStage = "stage-${UUID.randomUUID()}"
+        recordStageSolutionRevealed(owner, investigationId, recordedStage)
+
+        val backlogSeen = CompletableFuture<Unit>()
+        val received = openStream(client, investigationId, displayCookie, lastEventId = 0, firstEventSeen = backlogSeen, count = 2)
+        backlogSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
+        owner.post().uri("/v1/api/investigations/$investigationId/board/notes")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(FileLoaderForTest.load("investigation/requests/add-general-board-note.json", "noteId" to noteId))
+            .exchange()
+            .expectStatus().isNoContent
+        val events = received.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
+
+        assertEquals("2", events[1].id())
+        assertEquals("board.noteAdded", events[1].event())
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load(
+                "events/responses/streamed-board-note-added-event.json",
+                "investigationId" to investigationId,
+                "sequence" to "2",
+                "noteId" to noteId,
+                "replayed" to "false",
+            ),
+            events[1].data(),
+            JSONCompareMode.LENIENT,
+        )
+    }
+
+    private fun registerDisplay(
+        investigationId: String,
+        displayCode: String,
+    ): String =
+        client.post().uri("/v1/api/investigations/$investigationId/members/display")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode))
+            .exchange()
+            .expectStatus().isCreated
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseCookies.getFirst("part-$investigationId")!!.value
+
     private fun assertStreamed(
         event: ServerSentEvent<String>,
         investigationId: String,

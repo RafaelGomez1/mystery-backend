@@ -1,4 +1,4 @@
-# Change the text of a note on the board of an investigation (the display receives board.updated).
+# Change the text of a note on the board of an investigation (the display receives board.noteEdited).
 # Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
 # The token needs the board:edit-note scope. {{noteId}} is the note added by add-board-note.http.
 

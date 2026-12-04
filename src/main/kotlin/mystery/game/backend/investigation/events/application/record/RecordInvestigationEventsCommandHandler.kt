@@ -1,6 +1,5 @@
 package mystery.game.backend.investigation.events.application.record
 
-import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.CharacterName
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
@@ -11,6 +10,10 @@ import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.MediaKey
 import mystery.game.backend.investigation.events.domain.MessageText
+import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteId
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageContent
 import mystery.game.backend.investigation.events.domain.PhoneSender
@@ -63,7 +66,9 @@ class RecordInvestigationEventsCommandHandler(
     private fun RecordInvestigationEventCommand.toContent(): EventContent =
         when (this) {
             is RecordInvestigationEnded -> EventContent.Notice(InvestigationEnded)
-            is RecordBoardUpdated -> EventContent.Notice(BoardUpdated)
+            is RecordNoteAddedToBoard -> EventContent.Notice(NoteAddedToBoard(noteId(noteId)))
+            is RecordNoteEditedOnBoard -> EventContent.Notice(NoteEditedOnBoard(noteId(noteId)))
+            is RecordNoteRemovedFromBoard -> EventContent.Notice(NoteRemovedFromBoard(noteId(noteId)))
             is RecordStageUnlocked -> EventContent.Notice(StageUnlocked(stageId(stage)))
             is RecordStageSolutionRevealed -> EventContent.Notice(StageSolutionRevealed(stageId(stage)))
             is RecordHintRevealed -> EventContent.Notice(HintRevealed(stageId(stage), hintId(hint)))
@@ -75,6 +80,8 @@ class RecordInvestigationEventsCommandHandler(
     private fun stageId(raw: String): StageId = StageId.createOrElse(raw) { InvalidStageId(raw) }
 
     private fun hintId(raw: String): HintId = HintId.createOrElse(raw) { InvalidHintId(raw) }
+
+    private fun noteId(raw: String): NoteId = NoteId.createOrElse(raw) { corrupt("noteId") }
 
     private fun phoneEventId(raw: String): PhoneEventId = PhoneEventId.createOrElse(raw) { corrupt("phoneEventId") }
 

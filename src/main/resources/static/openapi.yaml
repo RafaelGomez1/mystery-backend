@@ -1369,7 +1369,8 @@ paths:
       description: >
         Returns the notes of the board: the general notes, and the notes about characters grouped by character. Notes
         keep the order they were added in, and the character groups follow the order of their first note. The
-        `board.updated` event on the event stream tells the display that the board changed, so it reads the board again.
+        `board.noteAdded`, `board.noteEdited` and `board.noteRemoved` events on the event stream tell the display which note
+        changed (`payload.noteId`); it then reads the board again.
         The caller is identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the
         event stream; the `Authorization` header is ignored. Only the display seat can read the board: a seat of any
         other role is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
@@ -1430,7 +1431,7 @@ paths:
       operationId: addBoardNote
       summary: Add a note to the board.
       description: >
-        Adds a note to the board of the investigation and records the `board.updated` event for the display, both in one
+        Adds a note to the board of the investigation and records the `board.noteAdded` event for the display, both in one
         transaction. Without `characterId` the note is a general note; with it the note is about that character of the
         case, and the server resolves the character's name from the case: the client never sends it. The client chooses
         the `noteId`, so the call is idempotent: adding a `noteId` that is already on the board changes nothing, records
@@ -1507,7 +1508,7 @@ paths:
       operationId: editBoardNote
       summary: Change the text of a note on the board.
       description: >
-        Replaces the text of the note and records the `board.updated` event for the display, both in one transaction.
+        Replaces the text of the note and records the `board.noteEdited` event for the display, both in one transaction.
         Sending the text the note already has changes nothing and records no event. Only the user who owns the
         investigation (the lead) can edit notes, and only while the investigation is ongoing.
       x-required-scopes:
@@ -1579,7 +1580,7 @@ paths:
       operationId: removeBoardNote
       summary: Remove a note from the board.
       description: >
-        Removes the note and records the `board.updated` event for the display, both in one transaction. Removing a note
+        Removes the note and records the `board.noteRemoved` event for the display, both in one transaction. Removing a note
         that is not on the board changes nothing, records no event and answers `204` too. Only the user who owns the
         investigation (the lead) can remove notes, and only while the investigation is ongoing.
       x-required-scopes:
@@ -2365,6 +2366,13 @@ components:
         phoneEventId:
           type: string
           description: Identifier of the phone event in the case, stable across investigations.
+        noteId:
+          type: string
+          format: uuid
+          description: >
+            Note of the board that changed. Set only on `board.noteAdded`, `board.noteEdited` and `board.noteRemoved`,
+            so the display can animate that note before it reads the board again. After `board.noteRemoved` the note
+            is no longer on the board.
     PhoneErrorCode:
       type: string
       description: Stable codes for phone failures, one per business failure of the model.
@@ -2590,7 +2598,7 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `phone.messageReceived`, `phone.callReceived` or `board.updated`.
+            `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:
@@ -2622,7 +2630,7 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `phone.messageReceived`, `phone.callReceived` or `board.updated`.
+            `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:

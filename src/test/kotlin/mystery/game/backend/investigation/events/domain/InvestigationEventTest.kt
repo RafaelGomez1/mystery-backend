@@ -44,8 +44,26 @@ class InvestigationEventTest {
     }
 
     @Test
-    fun `a board updated event is visible only to the display`() {
-        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.boardUpdated())
+    fun `a note added event is visible only to the display`() {
+        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.noteAddedToBoard())
+
+        assertEquals(true, event.isVisibleTo(ParticipantRole.DISPLAY))
+        assertEquals(false, event.isVisibleTo(ParticipantRole.LEAD))
+        assertEquals(false, event.isVisibleTo(ParticipantRole.DETECTIVE))
+    }
+
+    @Test
+    fun `a note edited event is visible only to the display`() {
+        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.noteEditedOnBoard())
+
+        assertEquals(true, event.isVisibleTo(ParticipantRole.DISPLAY))
+        assertEquals(false, event.isVisibleTo(ParticipantRole.LEAD))
+        assertEquals(false, event.isVisibleTo(ParticipantRole.DETECTIVE))
+    }
+
+    @Test
+    fun `a note removed event is visible only to the display`() {
+        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.noteRemovedFromBoard())
 
         assertEquals(true, event.isVisibleTo(ParticipantRole.DISPLAY))
         assertEquals(false, event.isVisibleTo(ParticipantRole.LEAD))

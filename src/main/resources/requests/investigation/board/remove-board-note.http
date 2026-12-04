@@ -1,4 +1,4 @@
-# Remove a note from the board of an investigation (the display receives board.updated). Removing a note that is not on the board answers 204 too.
+# Remove a note from the board of an investigation (the display receives board.noteRemoved). Removing a note that is not on the board answers 204 too.
 # Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
 # The token needs the board:remove-note scope. {{noteId}} is the note added by add-board-note.http.
 

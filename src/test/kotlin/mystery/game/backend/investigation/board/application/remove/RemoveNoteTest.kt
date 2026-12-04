@@ -19,6 +19,7 @@ import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRep
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother as EventNoteIdMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -89,11 +90,11 @@ class RemoveNoteTest {
         note: String = noteId.value.toString(),
     ) = RemoveNoteCommand(investigation, user, note)
 
-    private fun boardUpdated(): InvestigationEvent =
-        InvestigationEventMother.of(InvestigationEventPayloadMother.boardUpdated(), investigationId, SequenceNumberMother.of(1), createdAt = now)
+    private fun noteRemovedFromBoard(): InvestigationEvent =
+        InvestigationEventMother.of(InvestigationEventPayloadMother.noteRemovedFromBoard(EventNoteIdMother.of(noteId.value.toString())), investigationId, SequenceNumberMother.of(1), createdAt = now)
 
     @Test
-    fun `removing a note takes it off the board and records one board updated event for the display`() =
+    fun `removing a note takes it off the board and records one note removed event for the display`() =
         runTest {
             clock.willReturn(now, now)
 
@@ -101,7 +102,7 @@ class RemoveNoteTest {
 
             boards.assertContains(BoardMother.random(investigationId, listOf(first, last)))
             events.assertCount(1)
-            val expected = boardUpdated()
+            val expected = noteRemovedFromBoard()
             events.assertContains(expected)
             assertEquals(Audience.DisplayOnly, expected.audience())
         }

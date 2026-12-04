@@ -1,0 +1,8 @@
+{
+  "investigationId": "{{investigationId}}",
+  "sequence": {{sequence}},
+  "type": "board.noteAdded",
+  "audience": "DISPLAY_ONLY",
+  "payload": { "noteId": "{{noteId}}" },
+  "replayed": {{replayed}}
+}

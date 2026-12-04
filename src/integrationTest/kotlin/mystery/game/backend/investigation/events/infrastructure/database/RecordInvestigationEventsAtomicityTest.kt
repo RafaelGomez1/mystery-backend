@@ -20,7 +20,6 @@ import mystery.game.backend.investigation.events.application.record.RecordPhoneM
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
 import mystery.game.backend.investigation.events.domain.EventContent
-import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.DelayedEvent
@@ -29,6 +28,9 @@ import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCrite
 import mystery.game.backend.investigation.investigation.infrastructure.database.SavesThenFailsDelayedEventRepository
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
+import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
@@ -283,6 +285,6 @@ class RecordInvestigationEventsAtomicityTest(
             is HintRevealed -> payload.stage.value
             is InvestigationEnded -> error("An ended event has no stage")
             is PhoneMessageReceived, is PhoneCallReceived -> error("A phone event has no stage")
-            is BoardUpdated -> error("A board event has no stage")
+            is NoteAddedToBoard, is NoteEditedOnBoard, is NoteRemovedFromBoard -> error("A board event has no stage")
         }
 }

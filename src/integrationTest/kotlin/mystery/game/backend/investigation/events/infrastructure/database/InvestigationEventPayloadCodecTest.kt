@@ -1,11 +1,13 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
-import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -31,19 +33,35 @@ class InvestigationEventPayloadCodecTest {
         assertEquals(mapOf("phoneEventId" to "event-2"), fields)
     }
 
-    @Test
-    fun `a board updated event is encoded with no fields`() {
-        val (type, fields) = InvestigationEventPayloadCodec.encode(InvestigationEventPayloadMother.boardUpdated())
+    @ParameterizedTest
+    @MethodSource("boardPayloads")
+    fun `a board event is encoded with only its note id`(case: BoardCase) {
+        val (type, fields) = InvestigationEventPayloadCodec.encode(case.payload)
 
-        assertEquals(EventType.BoardUpdated, type)
-        assertEquals(emptyMap(), fields)
+        assertEquals(case.type, type)
+        assertEquals(mapOf("noteId" to case.noteId), fields)
     }
 
-    @Test
-    fun `a board updated event decodes from an empty payload and ignores leftover fields`() {
-        assertEquals(BoardUpdated, InvestigationEventPayloadCodec.decode(EventType.BoardUpdated, emptyMap<String, Any>()))
-        assertEquals(BoardUpdated, InvestigationEventPayloadCodec.decode(EventType.BoardUpdated, mapOf("extra" to 1)))
+    @ParameterizedTest
+    @MethodSource("boardPayloads")
+    fun `a board event decodes back from its note id and ignores leftover fields`(case: BoardCase) {
+        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, mapOf("noteId" to case.noteId)))
+        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, mapOf("noteId" to case.noteId, "extra" to 1)))
     }
+
+    @ParameterizedTest
+    @MethodSource("boardPayloads")
+    fun `a board event without a note id is corrupt`(case: BoardCase) = assertCorrupt(case.payload, without("noteId"))
+
+    @ParameterizedTest
+    @MethodSource("boardPayloads")
+    fun `a board event with a note id that is not a uuid is corrupt`(case: BoardCase) =
+        assertCorrupt(case.payload, replace("noteId", "not-a-uuid"))
+
+    @ParameterizedTest
+    @MethodSource("boardPayloads")
+    fun `a board event with a note id that is not a string is corrupt`(case: BoardCase) =
+        assertCorrupt(case.payload, replace("noteId", 12))
 
     @Test
     fun `every payload decodes back to what was encoded`() {
@@ -104,5 +122,25 @@ class InvestigationEventPayloadCodecTest {
     ) {
         val (type, fields) = InvestigationEventPayloadCodec.encode(payload)
         assertFailsWith<IllegalStateException> { InvestigationEventPayloadCodec.decode(type, corrupt(fields)) }
+    }
+
+    data class BoardCase(
+        val type: EventType,
+        val noteId: String,
+        val payload: InvestigationEventPayload,
+    )
+
+    companion object {
+        @JvmStatic
+        fun boardPayloads(): List<BoardCase> {
+            val added = "0b9d3a5e-6c1f-4e2a-8d47-1a2b3c4d5e61"
+            val edited = "5e8c7d1a-2f3b-4a96-b0c4-7d6e5f4a3b22"
+            val removed = "c4a1e9f0-8b27-4d53-9e61-3f2a1b0c9d83"
+            return listOf(
+                BoardCase(EventType.NoteAdded, added, InvestigationEventPayloadMother.noteAddedToBoard(NoteIdMother.of(added))),
+                BoardCase(EventType.NoteEdited, edited, InvestigationEventPayloadMother.noteEditedOnBoard(NoteIdMother.of(edited))),
+                BoardCase(EventType.NoteRemoved, removed, InvestigationEventPayloadMother.noteRemovedFromBoard(NoteIdMother.of(removed))),
+            )
+        }
     }
 }

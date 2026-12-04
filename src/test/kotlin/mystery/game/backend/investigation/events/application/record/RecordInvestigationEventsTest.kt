@@ -14,6 +14,7 @@ import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRep
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
@@ -66,6 +67,7 @@ class RecordInvestigationEventsTest {
     private val stage = StageIdMother.of("stage-a")
     private val otherStage = StageIdMother.of("stage-b")
     private val hint = HintIdMother.random()
+    private val note = NoteIdMother.random()
 
     private val commandFactories: Map<KClass<out RecordInvestigationEventCommand>, CommandFactory> =
         mapOf(
@@ -73,7 +75,9 @@ class RecordInvestigationEventsTest {
             RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString()) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
-            RecordBoardUpdated::class to { id -> RecordBoardUpdated(id) },
+            RecordNoteAddedToBoard::class to { id -> RecordNoteAddedToBoard(id, note.value.toString()) },
+            RecordNoteEditedOnBoard::class to { id -> RecordNoteEditedOnBoard(id, note.value.toString()) },
+            RecordNoteRemovedFromBoard::class to { id -> RecordNoteRemovedFromBoard(id, note.value.toString()) },
             RecordPhoneMessageReceived::class to { id ->
                 RecordPhoneMessageReceived(id, "phone-message", 0, PhoneSenderToRecord.Unknown("caller"), PhoneContentToRecord.Text("hello"))
             },
@@ -180,14 +184,40 @@ class RecordInvestigationEventsTest {
         }
 
     @Test
-    fun `one board updated command saves the board updated payload for the display only`() =
+    fun `one note added command saves the note added payload with its note for the display only`() =
         runTest {
             clock.willReturn(now)
 
-            handler.handle(listOf(RecordBoardUpdated(investigationId.value.toString())), ownerRaw)
+            handler.handle(listOf(RecordNoteAddedToBoard(investigationId.value.toString(), note.value.toString())), ownerRaw)
 
             repository.assertCount(1)
-            val expected = event(InvestigationEventPayloadMother.boardUpdated(), 1)
+            val expected = event(InvestigationEventPayloadMother.noteAddedToBoard(note), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.DisplayOnly, expected.audience())
+        }
+
+    @Test
+    fun `one note edited command saves the note edited payload with its note for the display only`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordNoteEditedOnBoard(investigationId.value.toString(), note.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            val expected = event(InvestigationEventPayloadMother.noteEditedOnBoard(note), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.DisplayOnly, expected.audience())
+        }
+
+    @Test
+    fun `one note removed command saves the note removed payload with its note for the display only`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordNoteRemovedFromBoard(investigationId.value.toString(), note.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            val expected = event(InvestigationEventPayloadMother.noteRemovedFromBoard(note), 1)
             repository.assertContains(expected)
             assertEquals(Audience.DisplayOnly, expected.audience())
         }

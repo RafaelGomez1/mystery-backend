@@ -27,6 +27,7 @@ import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRep
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother as EventNoteIdMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -102,11 +103,11 @@ class EditNoteTest {
         text: String = newText.value,
     ) = EditNoteCommand(investigation, user, note, text)
 
-    private fun boardUpdated(): InvestigationEvent =
-        InvestigationEventMother.of(InvestigationEventPayloadMother.boardUpdated(), investigationId, SequenceNumberMother.of(1), createdAt = now)
+    private fun noteEditedOnBoard(): InvestigationEvent =
+        InvestigationEventMother.of(InvestigationEventPayloadMother.noteEditedOnBoard(EventNoteIdMother.of(noteId.value.toString())), investigationId, SequenceNumberMother.of(1), createdAt = now)
 
     @Test
-    fun `editing a note changes only its text and records one board updated event for the display`() =
+    fun `editing a note changes only its text and records one note edited event for the display`() =
         runTest {
             clock.willReturn(now, now)
 
@@ -114,7 +115,7 @@ class EditNoteTest {
 
             boards.assertContains(boardWith(NoteContentMother.general(newText)))
             events.assertCount(1)
-            val expected = boardUpdated()
+            val expected = noteEditedOnBoard()
             events.assertContains(expected)
             assertEquals(Audience.DisplayOnly, expected.audience())
         }

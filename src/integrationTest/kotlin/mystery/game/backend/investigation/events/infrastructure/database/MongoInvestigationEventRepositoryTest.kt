@@ -3,7 +3,6 @@ package mystery.game.backend.investigation.events.infrastructure.database
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
-import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.FindInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
@@ -15,6 +14,7 @@ import mystery.game.backend.investigation.events.domain.SearchInvestigationEvent
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.shared.id.InvestigationId
@@ -22,6 +22,8 @@ import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
 import org.springframework.context.annotation.Import
@@ -250,28 +252,30 @@ class MongoInvestigationEventRepositoryTest(
         assertEquals(emptyMap(), document.payload)
     }
 
-    @Test
-    fun `a board updated event round-trips through the store`() = runTest {
+    @ParameterizedTest
+    @MethodSource("boardPayloads")
+    fun `a board event round-trips through the store`(case: BoardPayloadCase) = runTest {
         val investigationId = InvestigationIdMother.random()
-        val saved = event(investigationId, 1, InvestigationEventPayloadMother.boardUpdated())
+        val saved = event(investigationId, 1, case.payload)
         repository.save(saved)
 
         val found = searchAll(investigationId).single()
 
         assertEquals(saved, found)
-        assertEquals(BoardUpdated, found.payload)
+        assertEquals(case.payload, found.payload)
     }
 
-    @Test
-    fun `a stored board updated event has an empty payload and only the display audience`() = runTest {
+    @ParameterizedTest
+    @MethodSource("boardPayloads")
+    fun `a stored board event has its note id and only the display audience`(case: BoardPayloadCase) = runTest {
         val investigationId = InvestigationIdMother.random()
-        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.boardUpdated()))
+        repository.save(event(investigationId, 1, case.payload))
 
         val document = stored(investigationId, 1)
 
-        assertEquals("board.updated", document.type)
+        assertEquals(case.type, document.type)
         assertEquals(setOf("DISPLAY"), document.audience.toSet())
-        assertEquals(emptyMap(), document.payload)
+        assertEquals(mapOf("noteId" to case.noteId), document.payload)
     }
 
     @Test
@@ -418,4 +422,24 @@ class MongoInvestigationEventRepositoryTest(
             jpaRepository.findById("${investigationId.value}:$sequence"),
             "nothing stored for $investigationId:$sequence",
         )
+
+    data class BoardPayloadCase(
+        val type: String,
+        val noteId: String,
+        val payload: InvestigationEventPayload,
+    )
+
+    companion object {
+        @JvmStatic
+        fun boardPayloads(): List<BoardPayloadCase> {
+            val added = "0b9d3a5e-6c1f-4e2a-8d47-1a2b3c4d5e61"
+            val edited = "5e8c7d1a-2f3b-4a96-b0c4-7d6e5f4a3b22"
+            val removed = "c4a1e9f0-8b27-4d53-9e61-3f2a1b0c9d83"
+            return listOf(
+                BoardPayloadCase("board.noteAdded", added, InvestigationEventPayloadMother.noteAddedToBoard(NoteIdMother.of(added))),
+                BoardPayloadCase("board.noteEdited", edited, InvestigationEventPayloadMother.noteEditedOnBoard(NoteIdMother.of(edited))),
+                BoardPayloadCase("board.noteRemoved", removed, InvestigationEventPayloadMother.noteRemovedFromBoard(NoteIdMother.of(removed))),
+            )
+        }
+    }
 }

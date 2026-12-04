@@ -1,10 +1,13 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
-import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteId
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
@@ -17,11 +20,14 @@ object InvestigationEventPayloadCodec {
     private const val STAGE = "stage"
     private const val HINT = "hint"
     private const val PHONE_EVENT = "phoneEventId"
+    private const val NOTE = "noteId"
 
     private val decoders: Map<EventType, (Map<*, *>) -> InvestigationEventPayload> =
         mapOf(
             EventType.InvestigationEnded to { _ -> InvestigationEnded },
-            EventType.BoardUpdated to { _ -> BoardUpdated },
+            EventType.NoteAdded to { fields -> NoteAddedToBoard(note(fields)) },
+            EventType.NoteEdited to { fields -> NoteEditedOnBoard(note(fields)) },
+            EventType.NoteRemoved to { fields -> NoteRemovedFromBoard(note(fields)) },
             EventType.StageUnlocked to { fields -> StageUnlocked(stage(fields)) },
             EventType.StageSolutionRevealed to { fields -> StageSolutionRevealed(stage(fields)) },
             EventType.HintRevealed to { fields -> HintRevealed(stage(fields), hint(fields)) },
@@ -32,7 +38,9 @@ object InvestigationEventPayloadCodec {
     fun encode(payload: InvestigationEventPayload): Pair<EventType, Map<String, Any>> =
         when (payload) {
             is InvestigationEnded -> payload.type() to emptyMap()
-            is BoardUpdated -> payload.type() to emptyMap()
+            is NoteAddedToBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
+            is NoteEditedOnBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
+            is NoteRemovedFromBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
             is StageUnlocked -> payload.type() to mapOf(STAGE to payload.stage.value)
             is StageSolutionRevealed -> payload.type() to mapOf(STAGE to payload.stage.value)
             is HintRevealed ->
@@ -57,6 +65,11 @@ object InvestigationEventPayloadCodec {
     private fun hint(fields: Map<*, *>): HintId {
         val raw = string(fields, HINT)
         return HintId.createOrElse(raw) { IllegalStateException("Stored event payload has an invalid $HINT: $raw") }
+    }
+
+    private fun note(fields: Map<*, *>): NoteId {
+        val raw = string(fields, NOTE)
+        return NoteId.createOrElse(raw) { IllegalStateException("Stored event payload has an invalid $NOTE: $raw") }
     }
 
     private fun phoneEventId(fields: Map<*, *>): PhoneEventId =

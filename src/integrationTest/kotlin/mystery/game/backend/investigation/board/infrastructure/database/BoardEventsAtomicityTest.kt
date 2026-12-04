@@ -19,7 +19,9 @@ import mystery.game.backend.investigation.board.mother.NoteContentMother
 import mystery.game.backend.investigation.board.mother.NoteIdMother
 import mystery.game.backend.investigation.board.mother.NoteTextMother
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
-import mystery.game.backend.investigation.events.domain.BoardUpdated
+import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
@@ -32,6 +34,7 @@ import mystery.game.backend.investigation.events.infrastructure.database.MongoIn
 import mystery.game.backend.investigation.events.infrastructure.database.MongoSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother as EventNoteIdMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.domain.Investigation
@@ -75,7 +78,7 @@ import kotlin.test.assertFailsWith
     MongoDelayedEventRepository::class,
     MongoPhoneRepository::class,
 )
-class BoardUpdatedAtomicityTest(
+class BoardEventsAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val boards: BoardRepository,
     @Autowired private val events: InvestigationEventRepository,
@@ -103,7 +106,7 @@ class BoardUpdatedAtomicityTest(
     private val remover = RemoveNoteCommandHandler(boards, investigations, recordEvents, transactions)
 
     @Test
-    fun `adding a note stores it and its board updated event together`() = runTest {
+    fun `adding a note stores it and its note added event together`() = runTest {
         val investigation = ongoingInvestigation()
         val noteId = NoteIdMother.random()
 
@@ -111,7 +114,33 @@ class BoardUpdatedAtomicityTest(
 
         assertEquals(listOf(noteId), find(investigation.id).notes.map { it.id })
         assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
-        assertEquals(BoardUpdated, storedEvents(investigation.id).single().payload)
+        assertEquals(NoteAddedToBoard(eventNoteId(noteId)), storedEvents(investigation.id).single().payload)
+    }
+
+    @Test
+    fun `editing a note stores the new text and its note edited event together`() = runTest {
+        val investigation = ongoingInvestigation()
+        val note = BoardNoteMother.random(content = NoteContentMother.general())
+        boards.save(BoardMother.random(investigation.id, listOf(note)))
+
+        editor.handle(EditNoteCommand(investigation.id.value.toString(), investigation.userId.value.toString(), note.id.value.toString(), "changed text"))
+
+        assertEquals(listOf("changed text"), find(investigation.id).notes.map { it.content.text.value })
+        assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
+        assertEquals(NoteEditedOnBoard(eventNoteId(note.id)), storedEvents(investigation.id).single().payload)
+    }
+
+    @Test
+    fun `removing a note deletes it and stores its note removed event together`() = runTest {
+        val investigation = ongoingInvestigation()
+        val note = BoardNoteMother.random(content = NoteContentMother.general())
+        boards.save(BoardMother.random(investigation.id, listOf(note)))
+
+        remover.handle(RemoveNoteCommand(investigation.id.value.toString(), investigation.userId.value.toString(), note.id.value.toString()))
+
+        assertEquals(emptyList(), find(investigation.id).notes)
+        assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
+        assertEquals(NoteRemovedFromBoard(eventNoteId(note.id)), storedEvents(investigation.id).single().payload)
     }
 
     @Test
@@ -204,6 +233,8 @@ class BoardUpdatedAtomicityTest(
         assertEquals(BoardMother.open(investigation.id), find(investigation.id))
         assertEquals(emptyList(), storedEvents(investigation.id))
     }
+
+    private fun eventNoteId(noteId: NoteId) = EventNoteIdMother.of(noteId.value.toString())
 
     private suspend fun ongoingInvestigation(): Investigation {
         val startedAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1).truncatedTo(ChronoUnit.MILLIS)

@@ -1,8 +1,11 @@
 package mystery.game.backend.investigation.events.mother
 
-import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteId
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
@@ -25,7 +28,9 @@ object InvestigationEventPayloadMother {
             InvestigationEnded::class to { investigationEnded() },
             PhoneMessageReceived::class to { phoneMessageReceived() },
             PhoneCallReceived::class to { phoneCallReceived() },
-            BoardUpdated::class to { boardUpdated() },
+            NoteAddedToBoard::class to { noteAddedToBoard() },
+            NoteEditedOnBoard::class to { noteEditedOnBoard() },
+            NoteRemovedFromBoard::class to { noteRemovedFromBoard() },
         )
 
     fun all(): List<InvestigationEventPayload> = factories.values.map { it() }
@@ -37,7 +42,17 @@ object InvestigationEventPayloadMother {
 
     fun investigationEnded(): InvestigationEnded = InvestigationEnded
 
-    fun boardUpdated(): BoardUpdated = BoardUpdated
+    fun noteAddedToBoard(
+        note: NoteId = NoteIdMother.random(),
+    ): NoteAddedToBoard = NoteAddedToBoard(note)
+
+    fun noteEditedOnBoard(
+        note: NoteId = NoteIdMother.random(),
+    ): NoteEditedOnBoard = NoteEditedOnBoard(note)
+
+    fun noteRemovedFromBoard(
+        note: NoteId = NoteIdMother.random(),
+    ): NoteRemovedFromBoard = NoteRemovedFromBoard(note)
 
     fun stageUnlocked(
         stage: StageId = StageIdMother.random(),

@@ -29,6 +29,7 @@ import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRep
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother as EventNoteIdMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
@@ -106,11 +107,11 @@ class AddNoteTest {
         character: String? = null,
     ) = AddNoteCommand(investigation, user, note, noteText, character)
 
-    private fun boardUpdated(id: InvestigationId = investigationId): InvestigationEvent =
-        InvestigationEventMother.of(InvestigationEventPayloadMother.boardUpdated(), id, SequenceNumberMother.of(1), createdAt = now)
+    private fun noteAddedToBoard(id: InvestigationId = investigationId): InvestigationEvent =
+        InvestigationEventMother.of(InvestigationEventPayloadMother.noteAddedToBoard(EventNoteIdMother.of(noteId.value.toString())), id, SequenceNumberMother.of(1), createdAt = now)
 
     @Test
-    fun `adding a general note puts it on the board and records one board updated event for the display`() =
+    fun `adding a general note puts it on the board and records one note added event for the display`() =
         runTest {
             clock.willReturn(now, now, now)
 
@@ -118,7 +119,7 @@ class AddNoteTest {
 
             boards.assertContains(BoardMother.random(investigationId, listOf(BoardNoteMother.random(noteId, NoteContentMother.general(text), now))))
             events.assertCount(1)
-            val expected = boardUpdated()
+            val expected = noteAddedToBoard()
             events.assertContains(expected)
             assertEquals(Audience.DisplayOnly, expected.audience())
             transactions.assertRanTimes(2)
@@ -148,7 +149,7 @@ class AddNoteTest {
                 ),
             )
             events.assertCount(1)
-            events.assertContains(boardUpdated())
+            events.assertContains(noteAddedToBoard())
         }
 
     @Test
@@ -188,7 +189,7 @@ class AddNoteTest {
             handler.handle(command())
 
             events.assertCount(1)
-            events.assertContains(boardUpdated())
+            events.assertContains(noteAddedToBoard())
         }
 
     @Test

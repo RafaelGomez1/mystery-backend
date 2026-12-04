@@ -1,4 +1,4 @@
-# Add a note to the board of an investigation (the display receives board.updated). Without characterId the note is general; with it the
+# Add a note to the board of an investigation (the display receives board.noteAdded). Without characterId the note is general; with it the
 # note is about that character of the case and the server resolves the name from the case.
 # Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
 # The token needs the board:add-note scope. noteId is chosen by the client; adding an id already on the board changes nothing and answers 204.

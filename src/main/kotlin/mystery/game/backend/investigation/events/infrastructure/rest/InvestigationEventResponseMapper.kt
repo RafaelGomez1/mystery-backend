@@ -3,11 +3,13 @@ package mystery.game.backend.investigation.events.infrastructure.rest
 import mystery.game.backend.infrastructure.contract.InvestigationEventAudience
 import mystery.game.backend.infrastructure.contract.InvestigationEventResponse
 import mystery.game.backend.investigation.events.domain.Audience
-import mystery.game.backend.investigation.events.domain.BoardUpdated
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
@@ -28,7 +30,9 @@ class InvestigationEventResponseMapper {
     private fun InvestigationEventPayload.toApi(): ApiPayload =
         when (this) {
             is InvestigationEnded -> ApiPayload()
-            is BoardUpdated -> ApiPayload()
+            is NoteAddedToBoard -> ApiPayload(noteId = note.value)
+            is NoteEditedOnBoard -> ApiPayload(noteId = note.value)
+            is NoteRemovedFromBoard -> ApiPayload(noteId = note.value)
             is StageUnlocked -> ApiPayload(stage = stage.value)
             is StageSolutionRevealed -> ApiPayload(stage = stage.value)
             is HintRevealed -> ApiPayload(stage = stage.value, hint = hint.value)

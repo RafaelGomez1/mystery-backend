@@ -4,7 +4,7 @@ import mystery.game.backend.investigation.board.application.ActiveBoardFinder
 import mystery.game.backend.investigation.board.domain.BoardRepository
 import mystery.game.backend.investigation.board.domain.NoteId
 import mystery.game.backend.investigation.board.domain.NoteText
-import mystery.game.backend.investigation.events.application.record.RecordBoardUpdated
+import mystery.game.backend.investigation.events.application.record.RecordNoteEditedOnBoard
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.shared.id.InvestigationId
@@ -30,7 +30,7 @@ class NoteEditor(
             val edited = board.editNote(noteId, text)
             if (edited != board) {
                 boards.save(edited)
-                recordEvents.handle(listOf(RecordBoardUpdated(investigationId.value.toString())), ownerId.value.toString())
+                recordEvents.handle(listOf(RecordNoteEditedOnBoard(investigationId.value.toString(), noteId.value.toString())), ownerId.value.toString())
             }
         }
     }

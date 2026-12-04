@@ -9,7 +9,7 @@ import mystery.game.backend.investigation.board.domain.NoteId
 import mystery.game.backend.investigation.board.domain.NoteText
 import mystery.game.backend.investigation.board.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.board.domain.exception.CharacterNotInCase
-import mystery.game.backend.investigation.events.application.record.RecordBoardUpdated
+import mystery.game.backend.investigation.events.application.record.RecordNoteAddedToBoard
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
@@ -42,7 +42,7 @@ class NoteAdder(
             val added = board.addNote(noteId, content, clock.now())
             if (added != board) {
                 boards.save(added)
-                recordEvents.handle(listOf(RecordBoardUpdated(investigationId.value.toString())), ownerId.value.toString())
+                recordEvents.handle(listOf(RecordNoteAddedToBoard(investigationId.value.toString(), noteId.value.toString())), ownerId.value.toString())
             }
         }
     }

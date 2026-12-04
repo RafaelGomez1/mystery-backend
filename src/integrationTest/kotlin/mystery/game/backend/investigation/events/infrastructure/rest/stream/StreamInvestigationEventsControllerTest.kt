@@ -14,6 +14,7 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidSequenc
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
@@ -75,7 +76,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T09:00:00Z",
-                  "payload": {"stage": "2", "hint": null, "phoneEventId": null},
+                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "noteId": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -103,7 +104,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T10:30:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -170,7 +171,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
                   "createdAt": "2026-11-29T09:30:00Z",
-                  "payload": {"stage": "3", "hint": null, "phoneEventId": null},
+                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "noteId": null},
                   "replayed": true
                 }
                 """.trimIndent(),
@@ -304,11 +305,11 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     fun `a phone message event is streamed with only its phone event id and entry number`() =
         runTest {
             val event =
-                phoneEvent(
+                event(
                     InvestigationEventPayloadMother.phoneMessageReceived(PhoneEventIdMother.of("message-1")),
                 )
 
-            assertStreamedPhoneEvent(
+            assertStreamedEvent(
                 event,
                 "phone.messageReceived",
                 """
@@ -318,7 +319,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.messageReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1"},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1", "noteId": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -329,11 +330,11 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     fun `a phone call event is streamed with only its phone event id and entry number`() =
         runTest {
             val event =
-                phoneEvent(
+                event(
                     InvestigationEventPayloadMother.phoneCallReceived(PhoneEventIdMother.of("call-1")),
                 )
 
-            assertStreamedPhoneEvent(
+            assertStreamedEvent(
                 event,
                 "phone.callReceived",
                 """
@@ -343,7 +344,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.callReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1"},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1", "noteId": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -354,7 +355,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     fun `a detective is sent phone events because their audience is everyone`() =
         runTest {
             stubLatest(0)
-            stubSearch(after = 0, limit = 100, revealed(1), phoneEvent(InvestigationEventPayloadMother.phoneCallReceived()))
+            stubSearch(after = 0, limit = 100, revealed(1), event(InvestigationEventPayloadMother.phoneCallReceived()))
             stubSearch(after = 1, limit = 100)
 
             val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
@@ -362,7 +363,62 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             assertEquals("phone.callReceived", event.event())
         }
 
-    private suspend fun assertStreamedPhoneEvent(
+    @ParameterizedTest
+    @MethodSource("boardEvents")
+    fun `a board event is streamed to the display with only its note id`(case: BoardEventCase) =
+        runTest {
+            assertStreamedEvent(
+                event(case.payload),
+                case.type,
+                boardEventJson(case, replayed = false),
+            )
+        }
+
+    @ParameterizedTest
+    @MethodSource("boardEvents")
+    fun `a replayed board event keeps its note id and is flagged as replayed`(case: BoardEventCase) =
+        runTest {
+            stubLatest(1)
+            stubSearch(after = 0, limit = 1)
+            stubSearch(after = 0, limit = 100, event(case.payload))
+            stubSearch(after = 1, limit = 100)
+
+            val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY, lastEventIdHeader = "0"))
+
+            assertEquals("1", streamed.id())
+            assertEquals(case.type, streamed.event())
+            JSONAssert.assertEquals(boardEventJson(case, replayed = true), streamed.data(), JSONCompareMode.STRICT)
+        }
+
+    @ParameterizedTest
+    @MethodSource("boardEvents")
+    fun `a lead and a detective are not sent board events`(case: BoardEventCase) =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(case.payload), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.LEAD)).id())
+            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.DETECTIVE)).id())
+        }
+
+    private fun boardEventJson(
+        case: BoardEventCase,
+        replayed: Boolean,
+    ) =
+        """
+        {
+          "investigationId": "$INVESTIGATION_ID",
+          "sequence": 1,
+          "type": "${case.type}",
+          "audience": "DISPLAY_ONLY",
+          "createdAt": "2026-11-29T11:00:00Z",
+          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": "${case.noteId}"},
+          "replayed": $replayed
+        }
+        """.trimIndent()
+
+    private suspend fun assertStreamedEvent(
         event: InvestigationEvent,
         type: String,
         expectedJson: String,
@@ -378,7 +434,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         JSONAssert.assertEquals(expectedJson, streamed.data(), JSONCompareMode.STRICT)
     }
 
-    private fun phoneEvent(payload: InvestigationEventPayload) =
+    private fun event(payload: InvestigationEventPayload) =
         InvestigationEventMother.of(
             payload = payload,
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
@@ -452,6 +508,12 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),
         )
 
+    data class BoardEventCase(
+        val type: String,
+        val noteId: String,
+        val payload: InvestigationEventPayload,
+    )
+
     data class Scenario(
         val exception: InvestigationEventException,
         val lastEventId: Long?,
@@ -461,6 +523,18 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     )
 
     companion object {
+        @JvmStatic
+        fun boardEvents(): List<BoardEventCase> {
+            val added = "0b9d3a5e-6c1f-4e2a-8d47-1a2b3c4d5e61"
+            val edited = "5e8c7d1a-2f3b-4a96-b0c4-7d6e5f4a3b22"
+            val removed = "c4a1e9f0-8b27-4d53-9e61-3f2a1b0c9d83"
+            return listOf(
+                BoardEventCase("board.noteAdded", added, InvestigationEventPayloadMother.noteAddedToBoard(NoteIdMother.of(added))),
+                BoardEventCase("board.noteEdited", edited, InvestigationEventPayloadMother.noteEditedOnBoard(NoteIdMother.of(edited))),
+                BoardEventCase("board.noteRemoved", removed, InvestigationEventPayloadMother.noteRemovedFromBoard(NoteIdMother.of(removed))),
+            )
+        }
+
         private const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
  const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
  const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"

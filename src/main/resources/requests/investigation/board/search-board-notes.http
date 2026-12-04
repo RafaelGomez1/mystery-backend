@@ -3,7 +3,7 @@
 # to the same host. The Authorization header is ignored here, and the lead and detective seats are answered 403 FORBIDDEN. Run the API
 # locally with COOKIE_SECURE=false, otherwise the jar will not send the cookie back over http.
 #
-# The board.updated event on the event stream tells the display the board changed; it then reads the board again here. Notes keep the order
+# The board.noteAdded, board.noteEdited and board.noteRemoved events on the event stream tell the display which note changed; it then reads the board again here. Notes keep the order
 # they were added in and the character groups follow the order of their first note.
 
 ### The board (200)

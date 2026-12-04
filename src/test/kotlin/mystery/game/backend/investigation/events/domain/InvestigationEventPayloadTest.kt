@@ -18,7 +18,9 @@ class InvestigationEventPayloadTest {
             Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
             Triple(PhoneMessageReceived::class, "phone.messageReceived", Audience.Everyone),
             Triple(PhoneCallReceived::class, "phone.callReceived", Audience.Everyone),
-            Triple(BoardUpdated::class, "board.updated", Audience.DisplayOnly),
+            Triple(NoteAddedToBoard::class, "board.noteAdded", Audience.DisplayOnly),
+            Triple(NoteEditedOnBoard::class, "board.noteEdited", Audience.DisplayOnly),
+            Triple(NoteRemovedFromBoard::class, "board.noteRemoved", Audience.DisplayOnly),
         )
 
     private fun payloadTypes(type: KClass<*> = InvestigationEventPayload::class): Set<KClass<*>> =
@@ -65,7 +67,9 @@ class InvestigationEventPayloadTest {
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.hintRevealed()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.phoneMessageReceived()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.phoneCallReceived()).isTerminal())
-        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.boardUpdated()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.noteAddedToBoard()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.noteEditedOnBoard()).isTerminal())
+        assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.noteRemovedFromBoard()).isTerminal())
     }
 
     @Test
