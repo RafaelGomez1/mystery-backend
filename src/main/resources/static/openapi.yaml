@@ -275,6 +275,7 @@ paths:
       description: >
         Returns a summary of every case owned by the user identified by the access token, newest purchase first.
         A user without cases gets an empty list.
+        Each summary carries `coverUrl`, a signed URL the cover can be downloaded from; it expires after 4 hours.
       x-required-scopes:
         - cases:search
       security:
@@ -2189,6 +2190,7 @@ components:
         - caseReference
         - title
         - purchasedAt
+        - coverUrl
       properties:
         id:
           type: string
@@ -2196,12 +2198,15 @@ components:
         caseReference:
           type: string
           format: uuid
-          description: Catalog case this one is a copy of; the cover image is derived from it.
+          description: Catalog case this one is a copy of.
         title:
           type: string
         purchasedAt:
           type: string
           format: date-time
+        coverUrl:
+          type: string
+          description: Signed URL of the cover image (image/png). It expires after 4 hours and is signed again on every read.
     CaseCharacterResponse:
       type: object
       required:

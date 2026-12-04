@@ -11,8 +11,10 @@ import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.http.MediaType
+import java.net.URI
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CreateCaseE2ETest : AbstractE2ETest() {
     @Test
@@ -53,9 +55,13 @@ class CreateCaseE2ETest : AbstractE2ETest() {
                 .expectBody(String::class.java)
                 .returnResult()
                 .responseBody!!
+        val summaries = JsonPath.read<List<Map<String, Any>>>(listed, "$")
+        assertTrue(summaries.isNotEmpty())
+        summaries.forEach { assertTrue(it.containsKey("coverUrl"), "Case summary without coverUrl") }
+        JsonPath.read<List<String>>(listed, "$[*].coverUrl").forEach { assertSignedCoverUrl(it, caseReference) }
         JSONAssert.assertEquals(
             FileLoaderForTest.load("cases/responses/cases-listed.json", "id" to id, "caseReference" to caseReference),
-            listed,
+            JsonPath.parse(listed).delete("$[*].coverUrl").jsonString(),
             JSONCompareMode.STRICT,
         )
     }
@@ -105,5 +111,15 @@ class CreateCaseE2ETest : AbstractE2ETest() {
                 .responseBody!!
 
         JSONAssert.assertEquals(FileLoaderForTest.load("cases/responses/characters-listed.json"), withSignedUrlsAsKeys(characters), JSONCompareMode.STRICT)
+    }
+
+    private fun assertSignedCoverUrl(
+        coverUrl: String,
+        caseReference: String,
+    ) {
+        val uri = URI.create(coverUrl)
+        assertTrue(uri.isAbsolute && uri.scheme in setOf("http", "https"), "Cover url is not an absolute http(s) url")
+        assertTrue(uri.path.endsWith("/$caseReference/cover/cover.png"), "Unexpected cover url path: ${uri.path}")
+        assertTrue(uri.query.orEmpty().contains("X-Amz-Signature="), "Cover url carries no signature")
     }
 }

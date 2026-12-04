@@ -38,7 +38,10 @@ class CaseDependencies {
     }
 
     @Bean
-    fun searchCasesQueryHandler(repository: CaseRepository): SearchCasesQueryHandler = SearchCasesQueryHandler(repository)
+    fun searchCasesQueryHandler(
+        repository: CaseRepository,
+        documentClient: DocumentClient,
+    ): SearchCasesQueryHandler = SearchCasesQueryHandler(repository, documentClient)
 
     @Bean
     fun findCaseOutlineQueryHandler(
