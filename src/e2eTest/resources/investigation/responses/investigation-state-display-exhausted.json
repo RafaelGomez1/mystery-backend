@@ -1,0 +1,14 @@
+{
+  "id": "{{investigationId}}",
+  "caseId": "{{caseId}}",
+  "status": "SOLVED",
+  "hintsUsed": 0,
+  "accusationAttemptsLeft": 0,
+  "currentStage": {
+    "id": "s2",
+    "number": 2,
+    "title": "The accusation",
+    "totalStages": 2,
+    "challenge": { "type": "culpritSelection" }
+  }
+}

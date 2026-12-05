@@ -1,0 +1,5 @@
+{
+  "investigationId": "{{investigationId}}",
+  "type": "accusation.attemptsExhausted",
+  "audience": "DISPLAY_ONLY"
+}
