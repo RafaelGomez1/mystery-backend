@@ -30,6 +30,8 @@ import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCrite
 import mystery.game.backend.investigation.investigation.infrastructure.database.SavesThenFailsDelayedEventRepository
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
+import mystery.game.backend.investigation.events.domain.MemberJoined
+import mystery.game.backend.investigation.events.domain.MemberRemoved
 import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
 import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
 import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
@@ -289,5 +291,6 @@ class RecordInvestigationEventsAtomicityTest(
             is PhoneMessageReceived, is PhoneCallReceived -> error("A phone event has no stage")
             is NoteAddedToBoard, is NoteEditedOnBoard, is NoteRemovedFromBoard -> error("A board event has no stage")
             is AccusationSucceeded, is AccusationFailed -> error("An accusation event has no stage")
+            is MemberJoined, is MemberRemoved -> error("A member event has no stage")
         }
 }

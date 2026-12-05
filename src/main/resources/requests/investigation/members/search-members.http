@@ -1,10 +1,13 @@
 # List the members of an investigation, ordered by registration time.
-# Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# The caller is identified only by the HttpOnly seat cookie `part-<investigationId>` that register-lead.http or register-display.http sets: the
+# IntelliJ HTTP client keeps it in its cookie jar and sends it on the next calls to the same host. The Authorization header is ignored here, and a
+# detective seat is answered 403 FORBIDDEN. Run the API locally with COOKIE_SECURE=false, otherwise the jar will not send the cookie back over http.
+#
+# The member.joined and member.removed events on the event stream tell the display and the lead when the list changed; they then read it again here.
 
 ### Members (200)
 GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/members
 Accept: application/json
-Authorization: Bearer {{accessToken}}
 
 > {%
     client.test("200 with a list", function () {
@@ -13,14 +16,13 @@ Authorization: Bearer {{accessToken}}
     });
 %}
 
-### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
-GET {{baseUrl}}/v1/api/investigations/not-a-uuid/members
+### Without a seat cookie for this investigation (401 UNAUTHORIZED)
+GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/members
 Accept: application/json
-Authorization: Bearer {{accessToken}}
 
 > {%
-    client.test("400 INVALID_INVESTIGATION_ID", function () {
-        client.assert(response.status === 400, "Expected 400, got " + response.status);
-        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    client.test("401 UNAUTHORIZED", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+        client.assert(response.body.code === "UNAUTHORIZED", "Got " + response.body.code);
     });
 %}

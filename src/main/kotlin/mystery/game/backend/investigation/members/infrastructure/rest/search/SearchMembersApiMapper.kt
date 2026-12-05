@@ -10,8 +10,8 @@ class SearchMembersApiMapper {
 
     fun toQuery(
         investigationId: String,
-        userId: String,
-    ): SearchMembersQuery = SearchMembersQuery(investigationId, userId)
+        ownerId: String,
+    ): SearchMembersQuery = SearchMembersQuery(investigationId, ownerId)
 
     fun toResponse(member: Member): MemberResponse = responses.toResponse(member)
 }

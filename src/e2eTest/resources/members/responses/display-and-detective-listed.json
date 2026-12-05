@@ -1,4 +1,5 @@
 [
+  { "id": "{{leadId}}", "investigationId": "{{investigationId}}", "role": "LEAD", "name": null },
   { "id": "{{displayId}}", "investigationId": "{{investigationId}}", "role": "DISPLAY", "name": null },
   { "id": "{{detectiveId}}", "investigationId": "{{investigationId}}", "role": "DETECTIVE", "name": "{{detectiveName}}" }
 ]

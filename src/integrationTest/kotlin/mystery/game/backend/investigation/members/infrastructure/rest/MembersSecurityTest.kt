@@ -7,13 +7,11 @@ import mystery.game.backend.investigation.members.application.registerdisplay.Re
 import mystery.game.backend.investigation.members.application.registerdisplay.RegisterDisplayCommandHandler
 import mystery.game.backend.investigation.members.application.registerlead.RegisterLeadCommandHandler
 import mystery.game.backend.investigation.members.application.remove.RemoveMemberCommandHandler
-import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
 import mystery.game.backend.investigation.members.domain.MemberRegistration
 import mystery.game.backend.investigation.members.infrastructure.rest.registerdetective.RegisterDetectiveController
 import mystery.game.backend.investigation.members.infrastructure.rest.registerdisplay.RegisterDisplayController
 import mystery.game.backend.investigation.members.infrastructure.rest.registerlead.RegisterLeadController
 import mystery.game.backend.investigation.members.infrastructure.rest.remove.RemoveMemberController
-import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
 import mystery.game.backend.investigation.members.mother.MemberMother
 import mystery.game.backend.investigation.members.mother.MemberTokenMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
@@ -29,7 +27,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
         RegisterDisplayController::class,
         RegisterDetectiveController::class,
         RegisterLeadController::class,
-        SearchMembersController::class,
         RemoveMemberController::class,
     ],
 )
@@ -43,9 +40,6 @@ class MembersSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var registerLeadHandler: RegisterLeadCommandHandler
-
-    @MockitoBean
-    private lateinit var searchHandler: SearchMembersQueryHandler
 
     @MockitoBean
     private lateinit var removeHandler: RemoveMemberCommandHandler
@@ -96,13 +90,6 @@ class MembersSecurityTest : AbstractControllerTest() {
             .expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(registerDisplayHandler, registerDetectiveHandler)
-    }
-
-    @Test
-    fun `listing members without a token is unauthorized`() {
-        client.get().uri(MEMBERS_PATH).exchange().expectStatus().isUnauthorized
-
-        Mockito.verifyNoInteractions(searchHandler)
     }
 
     @Test

@@ -1,17 +1,23 @@
 package mystery.game.backend.investigation.members.infrastructure.rest.search
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQuery
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
+import mystery.game.backend.investigation.members.application.authenticate.AuthenticatedMember
 import mystery.game.backend.investigation.members.application.search.SearchMembersQuery
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
 import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
-import mystery.game.backend.investigation.members.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.members.domain.exception.MemberException
+import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
+import mystery.game.backend.investigation.members.infrastructure.security.MembersSecurityConfiguration
 import mystery.game.backend.investigation.members.mother.DetectiveNameMother
 import mystery.game.backend.investigation.members.mother.MemberIdMother
 import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
+import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -26,14 +32,18 @@ import org.springframework.test.json.JsonCompareMode
 import java.time.OffsetDateTime
 
 @WebFluxTest(controllers = [SearchMembersController::class])
-@Import(MemberExceptionHandler::class)
+@Import(MembersSecurityConfiguration::class, MemberExceptionHandler::class)
 class SearchMembersControllerTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var handler: SearchMembersQueryHandler
 
+    @MockitoBean
+    private lateinit var authenticateHandler: AuthenticateMemberQueryHandler
+
     @Test
     fun `listing members is answered with 200 and the whole members in order`() =
         runTest {
+            stubSeat(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(handler.handle(QUERY)).thenReturn(listOf(display(), detective()))
 
             get()
@@ -65,6 +75,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
     @Test
     fun `listing members of an investigation without members is answered with 200 and an empty list`() =
         runTest {
+            stubSeat(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(handler.handle(QUERY)).thenReturn(emptyList())
 
             get()
@@ -76,6 +87,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
     @MethodSource("scenarios")
     fun `a member failure is answered by the member handler`(scenario: Scenario) =
         runTest {
+            stubSeat(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(handler.handle(QUERY)).thenThrow(scenario.exception)
 
             get()
@@ -86,6 +98,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
     @Test
     fun `an unexpected failure is answered with 500 without leaking its message`() =
         runTest {
+            stubSeat(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(handler.handle(QUERY)).thenThrow(IllegalStateException("database down"))
 
             get()
@@ -94,7 +107,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `listing members without a token is answered with 401 and the handler is not called`() {
+    fun `listing members without the seat cookie is answered with 401 and the handler is not called`() {
         client.get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
@@ -103,17 +116,24 @@ class SearchMembersControllerTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `listing members without the scope is answered with 403 and the handler is not called`() {
-        client.mutateWith(jwtWithScopes(USER_ID)).get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
-            .expectStatus().isForbidden
-            .expectHeader().contentType(MediaType.APPLICATION_JSON)
-            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+    fun `listing members with a detective seat is answered with 403 and the handler is not called`() =
+        runTest {
+            stubSeat(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-        Mockito.verifyNoInteractions(handler)
+            get()
+                .expectStatus().isForbidden
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody().json(errorJson("FORBIDDEN", "Forbidden"), JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(handler)
+        }
+
+    private suspend fun stubSeat(member: Member) {
+        Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN)))
+            .thenReturn(AuthenticatedMember(member, CaseIdMother.of(CASE_ID), UserIdMother.of(USER_ID)))
     }
 
-    private fun get() =
-        client.mutateWith(jwtWithScopes(USER_ID, "members:search")).get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
+    private fun get() = client.get().uri(PATH).cookie(COOKIE_NAME, TOKEN).accept(MediaType.APPLICATION_JSON).exchange()
 
     private fun display() =
         MemberMother.display(
@@ -142,6 +162,9 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         private const val DISPLAY_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         private const val DETECTIVE_ID = "8e2a4c91-6b3d-4f50-a7c8-1d9e0b5f3a62"
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/members"
+        private const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
+        private const val TOKEN = "seat-token-value"
+        private const val COOKIE_NAME = "part-$INVESTIGATION_ID"
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private val QUERY = SearchMembersQuery(INVESTIGATION_ID, USER_ID)
 
@@ -154,7 +177,6 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         fun scenarios(): List<Scenario> =
             listOf(
                 Scenario(InvalidInvestigationId("x"), HttpStatus.BAD_REQUEST, "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
-                Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
                 Scenario(
                     InvestigationNotFound(InvestigationIdMother.random()),
                     HttpStatus.NOT_FOUND,

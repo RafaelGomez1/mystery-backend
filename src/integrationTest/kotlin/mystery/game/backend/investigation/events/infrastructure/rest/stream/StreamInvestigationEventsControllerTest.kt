@@ -15,7 +15,10 @@ import mystery.game.backend.investigation.events.domain.exception.InvestigationE
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
 import mystery.game.backend.investigation.events.mother.CharacterIdMother
 import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
+import mystery.game.backend.investigation.events.mother.DetectiveNameMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.JoinedRoleMother
+import mystery.game.backend.investigation.events.mother.MemberIdMother
 import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
@@ -81,7 +84,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T09:00:00Z",
-                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null},
+                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -109,7 +112,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T10:30:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -176,7 +179,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
                   "createdAt": "2026-11-29T09:30:00Z",
-                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null},
+                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
                   "replayed": true
                 }
                 """.trimIndent(),
@@ -324,7 +327,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.messageReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1", "noteId": null, "characterId": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -349,7 +352,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.callReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1", "noteId": null, "characterId": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -408,6 +411,49 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @ParameterizedTest
+    @MethodSource("memberEvents")
+    fun `a member event is streamed to the display and the lead with its member facts`(case: MemberEventCase) =
+        runTest {
+            listOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD).forEach { role ->
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, event(case.payload))
+                stubSearch(after = 1, limit = 100)
+
+                val streamed = firstEvent(stream(PATH, role))
+
+                assertEquals("1", streamed.id())
+                assertEquals(case.type, streamed.event())
+                JSONAssert.assertEquals(memberEventJson(case, replayed = false), streamed.data(), JSONCompareMode.STRICT)
+            }
+        }
+
+    @ParameterizedTest
+    @MethodSource("memberEvents")
+    fun `a replayed member event keeps its member facts and is flagged as replayed`(case: MemberEventCase) =
+        runTest {
+            stubLatest(1)
+            stubSearch(after = 0, limit = 1)
+            stubSearch(after = 0, limit = 100, event(case.payload))
+            stubSearch(after = 1, limit = 100)
+
+            val streamed = firstEvent(stream(PATH, ParticipantRole.LEAD, lastEventIdHeader = "0"))
+
+            assertEquals(case.type, streamed.event())
+            JSONAssert.assertEquals(memberEventJson(case, replayed = true), streamed.data(), JSONCompareMode.STRICT)
+        }
+
+    @ParameterizedTest
+    @MethodSource("memberEvents")
+    fun `a detective is not sent member events`(case: MemberEventCase) =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(case.payload), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.DETECTIVE)).id())
+        }
+
+    @ParameterizedTest
     @MethodSource("accusationEvents")
     fun `an accusation event is streamed with the accused character and does not end the stream`(case: AccusationEventCase) =
         runTest {
@@ -424,6 +470,22 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             }
         }
 
+    private fun memberEventJson(
+        case: MemberEventCase,
+        replayed: Boolean,
+    ) =
+        """
+        {
+          "investigationId": "$INVESTIGATION_ID",
+          "sequence": 1,
+          "type": "${case.type}",
+          "audience": "DISPLAY_AND_LEAD",
+          "createdAt": "2026-11-29T11:00:00Z",
+          "payload": ${case.payloadJson},
+          "replayed": $replayed
+        }
+        """.trimIndent()
+
     private fun accusationEventJson(case: AccusationEventCase) =
         """
         {
@@ -432,7 +494,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
           "type": "${case.type}",
           "audience": "EVERYONE",
           "createdAt": "2026-11-29T11:00:00Z",
-          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": "ada"},
+          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": "ada", "memberId": null, "role": null, "detectiveName": null},
           "replayed": false
         }
         """.trimIndent()
@@ -448,7 +510,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
           "type": "${case.type}",
           "audience": "DISPLAY_ONLY",
           "createdAt": "2026-11-29T11:00:00Z",
-          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": "${case.noteId}", "characterId": null},
+          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": "${case.noteId}", "characterId": null, "memberId": null, "role": null, "detectiveName": null},
           "replayed": $replayed
         }
         """.trimIndent()
@@ -543,6 +605,12 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),
         )
 
+    data class MemberEventCase(
+        val type: String,
+        val payload: InvestigationEventPayload,
+        val payloadJson: String,
+    )
+
     data class BoardEventCase(
         val type: String,
         val noteId: String,
@@ -575,6 +643,34 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                     InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada")),
                 ),
             )
+
+        @JvmStatic
+        fun memberEvents(): List<MemberEventCase> {
+            val member = "8e2a4c91-6b3d-4f50-a7c8-1d9e0b5f3a62"
+            val facts = """"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": null"""
+            return listOf(
+                MemberEventCase(
+                    "member.joined",
+                    InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(member), JoinedRoleMother.lead()),
+                    """{$facts, "memberId": "$member", "role": "lead", "detectiveName": null}""",
+                ),
+                MemberEventCase(
+                    "member.joined",
+                    InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(member), JoinedRoleMother.display()),
+                    """{$facts, "memberId": "$member", "role": "display", "detectiveName": null}""",
+                ),
+                MemberEventCase(
+                    "member.joined",
+                    InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(member), JoinedRoleMother.detective(DetectiveNameMother.of("Bold Fox"))),
+                    """{$facts, "memberId": "$member", "role": "detective", "detectiveName": "Bold Fox"}""",
+                ),
+                MemberEventCase(
+                    "member.removed",
+                    InvestigationEventPayloadMother.memberRemoved(MemberIdMother.of(member)),
+                    """{$facts, "memberId": "$member", "role": null, "detectiveName": null}""",
+                ),
+            )
+        }
 
         @JvmStatic
         fun boardEvents(): List<BoardEventCase> {

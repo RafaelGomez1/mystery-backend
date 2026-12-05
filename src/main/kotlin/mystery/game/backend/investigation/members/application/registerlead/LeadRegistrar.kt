@@ -1,7 +1,9 @@
 package mystery.game.backend.investigation.members.application.registerlead
 
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.members.application.joinedEvent
 import mystery.game.backend.investigation.members.domain.FindMemberCriteria.ByTokenHash
 import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.domain.MemberId
@@ -15,6 +17,7 @@ import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.transaction.TransactionRunner
 
 class LeadRegistrar(
     private val members: MemberRepository,
@@ -22,6 +25,8 @@ class LeadRegistrar(
     private val tokenGenerator: MemberTokenGenerator,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
+    private val transactionRunner: TransactionRunner,
+    private val recordEvents: RecordInvestigationEventsCommandHandler,
 ) {
     suspend operator fun invoke(
         investigationId: InvestigationId,
@@ -37,7 +42,10 @@ class LeadRegistrar(
 
         val token = tokenGenerator.generate()
         val lead = Member.registerLead(MemberId.from(idGenerator.generateId()), investigationId, token, clock.now())
-        members.save(lead)
+        transactionRunner.inTransaction {
+            members.save(lead)
+            recordEvents.handle(listOf(lead.joinedEvent()), ownerId.value.toString())
+        }
         return MemberRegistration.Created(lead, token)
     }
 }

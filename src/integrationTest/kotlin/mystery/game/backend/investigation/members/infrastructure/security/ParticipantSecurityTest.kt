@@ -35,6 +35,7 @@ import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationStateMother
 import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticatedMember
+import mystery.game.backend.investigation.members.application.search.SearchMembersQuery
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
 import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.members.domain.Member
@@ -360,8 +361,68 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie alone does not open the other paths of the investigation`() {
-        client.get().uri("/v1/api/investigations/$INVESTIGATION_ID/members")
+        client.delete().uri("/v1/api/investigations/$INVESTIGATION_ID/members/$MEMBER_ID")
             .cookie(COOKIE_NAME, TOKEN)
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchMembersHandler)
+    }
+
+    @Test
+    fun `the display seat and the lead seat list the members`() =
+        runTest {
+            Mockito.`when`(searchMembersHandler.handle(SearchMembersQuery(INVESTIGATION_ID, OWNER_ID))).thenReturn(emptyList())
+
+            listOf(
+                MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+            ).forEach { member ->
+                stubAuthentication(member)
+
+                members(cookie = COOKIE_NAME to TOKEN)
+                    .expectStatus().isOk
+                    .expectBody().json("[]", JsonCompareMode.STRICT)
+            }
+        }
+
+    @Test
+    fun `a detective seat is forbidden to list the members with the shared error body`() =
+        runTest {
+            stubAuthentication(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            members(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isForbidden
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody().json(
+                    """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
+                    JsonCompareMode.STRICT,
+                )
+
+            Mockito.verifyNoInteractions(searchMembersHandler)
+        }
+
+    @Test
+    fun `a members request without the seat cookie is unauthorized`() {
+        members(cookie = null).expectStatus().isUnauthorized.expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchMembersHandler)
+    }
+
+    @Test
+    fun `the seat cookie of another investigation does not open the members`() {
+        members(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchMembersHandler)
+    }
+
+    @Test
+    fun `a bearer token alone does not open the members`() {
+        client.get().uri(MEMBERS_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
@@ -631,6 +692,11 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             totalStages = 1,
         )
 
+    private fun members(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
+        client.get().uri(MEMBERS_PATH)
+            .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
+            .exchange()
+
     private fun board(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
         client.get().uri(BOARD_PATH)
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
@@ -693,6 +759,8 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val INVESTIGATION_PATH = "/v1/api/investigations/$INVESTIGATION_ID"
         const val EVENTS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
         const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
+        const val MEMBERS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/members"
+        const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         const val BOARD_PATH = "/v1/api/investigations/$INVESTIGATION_ID/board"
         const val BOARD_NOTES_PATH = "$BOARD_PATH/notes"
         const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"

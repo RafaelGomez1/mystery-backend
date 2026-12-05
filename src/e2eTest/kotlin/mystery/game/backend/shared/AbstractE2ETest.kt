@@ -121,7 +121,6 @@ abstract class AbstractE2ETest {
                 "investigations:solve",
                 "investigations:unlock-next-stage",
                 "members:register-lead",
-                "members:search",
                 "members:remove",
             )
         private val signingKey: RSAKey = RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyID("e2e-key").generate()

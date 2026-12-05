@@ -27,7 +27,6 @@ val SCOPE_RULES =
         ScopeRule(HttpMethod.POST, "$INVESTIGATIONS_PATH/*/stages/*/unlock", "investigations:unlock-next-stage"),
         ScopeRule(HttpMethod.POST, "$INVESTIGATIONS_PATH/*/invite-code", "investigations:issue-invite-code"),
         ScopeRule(HttpMethod.POST, "$MEMBERS_PATH/lead", "members:register-lead"),
-        ScopeRule(HttpMethod.GET, MEMBERS_PATH, "members:search"),
         ScopeRule(HttpMethod.DELETE, "$MEMBERS_PATH/*", "members:remove"),
         ScopeRule(HttpMethod.POST, BOARD_NOTES_PATH, "board:add-note"),
         ScopeRule(HttpMethod.PATCH, "$BOARD_NOTES_PATH/*", "board:edit-note"),

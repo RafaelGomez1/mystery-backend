@@ -14,6 +14,8 @@ value class EventType private constructor(val value: String) {
         val NoteAdded = EventType("board.noteAdded")
         val NoteEdited = EventType("board.noteEdited")
         val NoteRemoved = EventType("board.noteRemoved")
+        val MemberJoined = EventType("member.joined")
+        val MemberRemoved = EventType("member.removed")
 
         fun createOrElse(
             raw: String,

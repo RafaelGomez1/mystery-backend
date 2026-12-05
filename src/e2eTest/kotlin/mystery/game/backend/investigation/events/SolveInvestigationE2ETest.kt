@@ -126,7 +126,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
     private companion object {
         val TIMEOUT: Duration = Duration.ofSeconds(15)
         const val POLL_MILLIS = 50L
-        const val LAST_STAGE_EVENT = 3L
+        const val LAST_STAGE_EVENT = 4L
         const val WRONG_CHARACTER = "c2"
         const val RIGHT_CHARACTER = "c1"
     }

@@ -27,14 +27,14 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         recordStageUnlocked(owner, investigationId, missedStage)
 
         val replayedSeen = CompletableFuture<Unit>()
-        val received = openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = replayedSeen, count = 2)
+        val received = openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = replayedSeen, count = 2)
 
         replayedSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
         recordStageUnlocked(owner, investigationId, liveStage)
         val events = received.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-        assertStreamed(events[0], investigationId, sequence = 1, stage = missedStage, replayed = true)
-        assertStreamed(events[1], investigationId, sequence = 2, stage = liveStage, replayed = false)
+        assertStreamed(events[0], investigationId, sequence = 2, stage = missedStage, replayed = true)
+        assertStreamed(events[1], investigationId, sequence = 3, stage = liveStage, replayed = false)
     }
 
     @Test
@@ -47,10 +47,10 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         recordStageUnlocked(owner, investigationId, stage)
 
         val events =
-            openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 1)
+            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 1)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-        assertStreamed(events.single(), investigationId, sequence = 1, stage = stage, replayed = true)
+        assertStreamed(events.single(), investigationId, sequence = 2, stage = stage, replayed = true)
         val data = events.single().data()!!
         assertEquals(investigationId, JsonPath.read<String>(data, "$.investigationId"))
         OffsetDateTime.parse(JsonPath.read<String>(data, "$.createdAt"))
@@ -109,7 +109,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         recordStageSolutionRevealed(owner, investigationId, recordedStage)
 
         val backlogSeen = CompletableFuture<Unit>()
-        val received = openStream(client, investigationId, displayCookie, lastEventId = 0, firstEventSeen = backlogSeen, count = 2)
+        val received = openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = backlogSeen, count = 2)
         backlogSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
         owner.post().uri("/v1/api/investigations/$investigationId/board/notes")
             .contentType(MediaType.APPLICATION_JSON)
@@ -118,13 +118,13 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isNoContent
         val events = received.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-        assertEquals("2", events[1].id())
+        assertEquals("3", events[1].id())
         assertEquals("board.noteAdded", events[1].event())
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "events/responses/streamed-board-note-added-event.json",
                 "investigationId" to investigationId,
-                "sequence" to "2",
+                "sequence" to "3",
                 "noteId" to noteId,
                 "replayed" to "false",
             ),

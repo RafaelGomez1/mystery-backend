@@ -5,6 +5,10 @@ import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.JoinedRole
+import mystery.game.backend.investigation.events.domain.MemberId
+import mystery.game.backend.investigation.events.domain.MemberJoined
+import mystery.game.backend.investigation.events.domain.MemberRemoved
 import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
 import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
 import mystery.game.backend.investigation.events.domain.NoteId
@@ -36,6 +40,8 @@ object InvestigationEventPayloadMother {
             NoteAddedToBoard::class to { noteAddedToBoard() },
             NoteEditedOnBoard::class to { noteEditedOnBoard() },
             NoteRemovedFromBoard::class to { noteRemovedFromBoard() },
+            MemberJoined::class to { memberJoined() },
+            MemberRemoved::class to { memberRemoved() },
         )
 
     fun all(): List<InvestigationEventPayload> = factories.values.map { it() }
@@ -66,6 +72,15 @@ object InvestigationEventPayloadMother {
     fun noteRemovedFromBoard(
         note: NoteId = NoteIdMother.random(),
     ): NoteRemovedFromBoard = NoteRemovedFromBoard(note)
+
+    fun memberJoined(
+        member: MemberId = MemberIdMother.random(),
+        role: JoinedRole = JoinedRoleMother.random(),
+    ): MemberJoined = MemberJoined(member, role)
+
+    fun memberRemoved(
+        member: MemberId = MemberIdMother.random(),
+    ): MemberRemoved = MemberRemoved(member)
 
     fun stageUnlocked(
         stage: StageId = StageIdMother.random(),

@@ -1,6 +1,20 @@
 package mystery.game.backend.investigation.members.application.registerdetective
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.events.domain.Audience
+import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.JoinedRoleMother
+import mystery.game.backend.investigation.events.mother.SequenceNumberMother
+import mystery.game.backend.investigation.events.mother.MemberIdMother as EventMemberIdMother
+import mystery.game.backend.investigation.events.mother.DetectiveNameMother as EventDetectiveNameMother
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
+import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
+import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
+import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.fakes.FakeInviteCodeSigner
@@ -34,7 +48,23 @@ class RegisterDetectiveTest {
     private val tokenGenerator = FakeMemberTokenGenerator()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
-    private val handler = RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, tokenGenerator, idGenerator, clock)
+    private val transactionRunner = FakeTransactionRunner()
+    private val events = FakeInvestigationEventRepository()
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val allocator = FakeSequenceNumberAllocator()
+    private val phones = FakePhoneRepository()
+    private val recordEvents =
+        RecordInvestigationEventsCommandHandler(
+            events,
+            delayedEvents,
+            investigations,
+            allocator,
+            idGenerator,
+            clock,
+            transactionRunner,
+            ReceivePhoneEntryCommandHandler(phones, clock),
+        )
+    private val handler = RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents)
 
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
     private val validUntil = now.plusMinutes(10)
@@ -45,6 +75,11 @@ class RegisterDetectiveTest {
     fun setUp() {
         members.resetFake()
         investigations.resetFake()
+        events.resetFake()
+        delayedEvents.resetFake()
+        allocator.resetFake()
+        phones.resetFake()
+        transactionRunner.resetFake()
         signer.resetFake()
         nameGenerator.resetFake()
         tokenGenerator.resetFake()
@@ -60,7 +95,7 @@ class RegisterDetectiveTest {
     private fun declareRegistration(vararg ids: UUID) {
         idGenerator.generateIds(*ids)
         tokenGenerator.willReturn(List(ids.size) { MemberTokenMother.random() })
-        clock.willReturn(*Array(ids.size) { now })
+        clock.willReturn(*Array(ids.size * 2) { now })
     }
 
     @Test
@@ -73,7 +108,7 @@ class RegisterDetectiveTest {
             val token = MemberTokenMother.random()
             tokenGenerator.willReturn(token)
             idGenerator.generateIds(firstId)
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             val registration = handler.handle(RegisterDetectiveCommand(code.value))
             val detective = registration.member
@@ -166,7 +201,7 @@ class RegisterDetectiveTest {
         runTest {
             val investigation = stored(InvestigationMother.ongoing())
             val code = signer.sign(investigation.id, now.minusMinutes(1))
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
@@ -176,7 +211,7 @@ class RegisterDetectiveTest {
     fun `an unsigned invite code is not joinable`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing())
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(signer.unsignedCode().value)) }
             members.assertEmpty()
@@ -187,7 +222,7 @@ class RegisterDetectiveTest {
         runTest {
             val investigation = stored(InvestigationMother.ongoing())
             val code = signer.sign(investigation.id, validUntil)
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value + "x")) }
             members.assertEmpty()
@@ -208,7 +243,7 @@ class RegisterDetectiveTest {
         runTest {
             val investigation = stored(InvestigationMother.canceled())
             val code = signer.sign(investigation.id, validUntil)
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
@@ -219,7 +254,7 @@ class RegisterDetectiveTest {
         runTest {
             val investigation = stored(InvestigationMother.solved())
             val code = signer.sign(investigation.id, validUntil)
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
@@ -230,7 +265,7 @@ class RegisterDetectiveTest {
         runTest {
             val investigation = stored(InvestigationMother.finished())
             val code = signer.sign(investigation.id, validUntil)
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
@@ -241,7 +276,7 @@ class RegisterDetectiveTest {
         runTest {
             val missingId = InvestigationIdMother.random()
             val code = signer.sign(missingId, validUntil)
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
@@ -263,7 +298,7 @@ class RegisterDetectiveTest {
     @Test
     fun `a random syntactically valid code that was never signed is not joinable`() =
         runTest {
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<InvestigationNotJoinable> {
                 handler.handle(RegisterDetectiveCommand(InviteCodeMother.random().value))
@@ -284,5 +319,58 @@ class RegisterDetectiveTest {
             assertEquals(target.id, detective.investigationId)
             assertNotEquals(other.id, detective.investigationId)
             members.assertCount(1)
+        }
+
+    @Test
+    fun `registering a detective records a member joined event carrying the generated name for the display and lead`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing())
+            val code = signer.sign(investigation.id, validUntil)
+            nameGenerator.willReturn(listOf(DetectiveNameMother.of("Sherlock")))
+            declareRegistration(firstId)
+
+            handler.handle(RegisterDetectiveCommand(code.value))
+
+            events.assertCount(1)
+            val expected =
+                InvestigationEventMother.of(
+                    InvestigationEventPayloadMother.memberJoined(
+                        EventMemberIdMother.of(firstId.toString()),
+                        JoinedRoleMother.detective(EventDetectiveNameMother.of("Sherlock")),
+                    ),
+                    investigation.id,
+                    SequenceNumberMother.of(1),
+                    createdAt = now,
+                )
+            events.assertContains(expected)
+            assertEquals(Audience.DisplayAndLead, expected.audience())
+        }
+
+    @Test
+    fun `a rejected detective registration records nothing`() =
+        runTest {
+            val investigation = stored(InvestigationMother.canceled())
+            val code = signer.sign(investigation.id, validUntil)
+            declareRegistration(firstId)
+
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
+
+            events.assertEmpty()
+        }
+
+    @Test
+    fun `a failure recording the event rolls the detective back`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing())
+            val code = signer.sign(investigation.id, validUntil)
+            nameGenerator.willReturn(listOf(DetectiveNameMother.random()))
+            transactionRunner.rollBack(members, events)
+            events.shouldFailOnSaveWith(IllegalStateException("events down"))
+            declareRegistration(firstId)
+
+            assertFailsWith<IllegalStateException> { handler.handle(RegisterDetectiveCommand(code.value)) }
+
+            members.assertEmpty()
+            events.assertEmpty()
         }
 }

@@ -12,6 +12,11 @@ import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.MediaKey
 import mystery.game.backend.investigation.events.domain.MessageText
+import mystery.game.backend.investigation.events.domain.DetectiveName
+import mystery.game.backend.investigation.events.domain.JoinedRole
+import mystery.game.backend.investigation.events.domain.MemberId
+import mystery.game.backend.investigation.events.domain.MemberJoined
+import mystery.game.backend.investigation.events.domain.MemberRemoved
 import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
 import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
 import mystery.game.backend.investigation.events.domain.NoteId
@@ -73,6 +78,8 @@ class RecordInvestigationEventsCommandHandler(
             is RecordNoteAddedToBoard -> EventContent.Notice(NoteAddedToBoard(noteId(noteId)))
             is RecordNoteEditedOnBoard -> EventContent.Notice(NoteEditedOnBoard(noteId(noteId)))
             is RecordNoteRemovedFromBoard -> EventContent.Notice(NoteRemovedFromBoard(noteId(noteId)))
+            is RecordMemberJoined -> EventContent.Notice(MemberJoined(memberId(memberId), role.toDomain()))
+            is RecordMemberRemoved -> EventContent.Notice(MemberRemoved(memberId(memberId)))
             is RecordStageUnlocked -> EventContent.Notice(StageUnlocked(stageId(stage)))
             is RecordStageSolutionRevealed -> EventContent.Notice(StageSolutionRevealed(stageId(stage)))
             is RecordHintRevealed -> EventContent.Notice(HintRevealed(stageId(stage), hintId(hint)))
@@ -88,6 +95,15 @@ class RecordInvestigationEventsCommandHandler(
     private fun characterId(raw: String): CharacterId = CharacterId.createOrElse(raw) { corrupt("characterId") }
 
     private fun noteId(raw: String): NoteId = NoteId.createOrElse(raw) { corrupt("noteId") }
+
+    private fun memberId(raw: String): MemberId = MemberId.createOrElse(raw) { corrupt("memberId") }
+
+    private fun MemberRoleToRecord.toDomain(): JoinedRole =
+        when (this) {
+            is MemberRoleToRecord.Lead -> JoinedRole.Lead
+            is MemberRoleToRecord.Display -> JoinedRole.Display
+            is MemberRoleToRecord.Detective -> JoinedRole.Detective(DetectiveName.createOrElse(name) { corrupt("detectiveName") })
+        }
 
     private fun phoneEventId(raw: String): PhoneEventId = PhoneEventId.createOrElse(raw) { corrupt("phoneEventId") }
 

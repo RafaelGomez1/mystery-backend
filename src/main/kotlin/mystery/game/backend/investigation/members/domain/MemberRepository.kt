@@ -17,6 +17,8 @@ interface MemberRepository {
 sealed interface FindMemberCriteria {
     data class ByTokenHash(val tokenHash: MemberTokenHash) : FindMemberCriteria
 
+    data class DisplayOfInvestigation(val investigationId: InvestigationId) : FindMemberCriteria
+
     data class ByInvestigationAndId(val investigationId: InvestigationId, val id: MemberId) : FindMemberCriteria
 }
 

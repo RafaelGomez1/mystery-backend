@@ -14,6 +14,9 @@ import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRep
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.DetectiveNameMother
+import mystery.game.backend.investigation.events.mother.JoinedRoleMother
+import mystery.game.backend.investigation.events.mother.MemberIdMother
 import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
@@ -68,6 +71,7 @@ class RecordInvestigationEventsTest {
     private val otherStage = StageIdMother.of("stage-b")
     private val hint = HintIdMother.random()
     private val note = NoteIdMother.random()
+    private val member = MemberIdMother.random()
 
     private val commandFactories: Map<KClass<out RecordInvestigationEventCommand>, CommandFactory> =
         mapOf(
@@ -80,6 +84,8 @@ class RecordInvestigationEventsTest {
             RecordNoteAddedToBoard::class to { id -> RecordNoteAddedToBoard(id, note.value.toString()) },
             RecordNoteEditedOnBoard::class to { id -> RecordNoteEditedOnBoard(id, note.value.toString()) },
             RecordNoteRemovedFromBoard::class to { id -> RecordNoteRemovedFromBoard(id, note.value.toString()) },
+            RecordMemberJoined::class to { id -> RecordMemberJoined(id, member.value.toString(), MemberRoleToRecord.Lead) },
+            RecordMemberRemoved::class to { id -> RecordMemberRemoved(id, member.value.toString()) },
             RecordPhoneMessageReceived::class to { id ->
                 RecordPhoneMessageReceived(id, "phone-message", 0, PhoneSenderToRecord.Unknown("caller"), PhoneContentToRecord.Text("hello"))
             },
@@ -222,6 +228,69 @@ class RecordInvestigationEventsTest {
             val expected = event(InvestigationEventPayloadMother.noteRemovedFromBoard(note), 1)
             repository.assertContains(expected)
             assertEquals(Audience.DisplayOnly, expected.audience())
+        }
+
+    @Test
+    fun `member joined commands save the joined payload with each role for the display and lead`() =
+        runTest {
+            val name = DetectiveNameMother.of("Sherlock")
+            clock.willReturn(now)
+
+            handler.handle(
+                listOf(
+                    RecordMemberJoined(investigationId.value.toString(), member.value.toString(), MemberRoleToRecord.Lead),
+                    RecordMemberJoined(investigationId.value.toString(), member.value.toString(), MemberRoleToRecord.Display),
+                    RecordMemberJoined(investigationId.value.toString(), member.value.toString(), MemberRoleToRecord.Detective("Sherlock")),
+                ),
+                ownerRaw,
+            )
+
+            repository.assertCount(3)
+            val lead = event(InvestigationEventPayloadMother.memberJoined(member, JoinedRoleMother.lead()), 1)
+            repository.assertContains(lead)
+            repository.assertContains(event(InvestigationEventPayloadMother.memberJoined(member, JoinedRoleMother.display()), 2))
+            repository.assertContains(event(InvestigationEventPayloadMother.memberJoined(member, JoinedRoleMother.detective(name)), 3))
+            assertEquals(Audience.DisplayAndLead, lead.audience())
+        }
+
+    @Test
+    fun `a member removed command saves the removed payload for the display and lead`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordMemberRemoved(investigationId.value.toString(), member.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            val expected = event(InvestigationEventPayloadMother.memberRemoved(member), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.DisplayAndLead, expected.audience())
+        }
+
+    @Test
+    fun `a blank detective name is a corrupt command and nothing is saved`() =
+        runTest {
+            clock.willReturn(now)
+
+            assertFailsWith<IllegalStateException> {
+                handler.handle(
+                    listOf(RecordMemberJoined(investigationId.value.toString(), member.value.toString(), MemberRoleToRecord.Detective(" "))),
+                    ownerRaw,
+                )
+            }
+
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `a malformed member id is a corrupt command and nothing is saved`() =
+        runTest {
+            clock.willReturn(now)
+
+            assertFailsWith<IllegalStateException> {
+                handler.handle(listOf(RecordMemberRemoved(investigationId.value.toString(), "not-a-uuid")), ownerRaw)
+            }
+
+            repository.assertEmpty()
         }
 
     @Test

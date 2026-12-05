@@ -1,6 +1,6 @@
 {
   "investigationId": "{{investigationId}}",
-  "sequence": 2,
+  "sequence": {{sequence}},
   "type": "phone.messageReceived",
   "audience": "EVERYONE",
   "payload": {

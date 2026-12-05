@@ -27,8 +27,8 @@ class FinishInvestigationE2ETest : AbstractE2ETest() {
 
         val leadSeen = CompletableFuture<Unit>()
         val displaySeen = CompletableFuture<Unit>()
-        val leadStream = openStreamUntilClosed(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = leadSeen)
-        val displayStream = openStreamUntilClosed(client, investigationId, displayCookie, lastEventId = 0, firstEventSeen = displaySeen)
+        val leadStream = openStreamUntilClosed(client, investigationId, leadCookie, lastEventId = 2, firstEventSeen = leadSeen)
+        val displayStream = openStreamUntilClosed(client, investigationId, displayCookie, lastEventId = 2, firstEventSeen = displaySeen)
         leadSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
         displaySeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
 
@@ -38,12 +38,12 @@ class FinishInvestigationE2ETest : AbstractE2ETest() {
             val events = stream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
             assertEquals(listOf("stage.unlocked", "investigation.ended"), events.map { it.event() })
             val ended = events.last()
-            assertEquals("2", ended.id())
+            assertEquals("4", ended.id())
             JSONAssert.assertEquals(
                 FileLoaderForTest.load(
                     "events/responses/streamed-investigation-ended-event.json",
                     "investigationId" to investigationId,
-                    "sequence" to "2",
+                    "sequence" to "4",
                     "replayed" to "false",
                 ),
                 ended.data(),

@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.members
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.createCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -23,6 +24,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         val investigation = startInvestigation(owner, ownerId)
         val investigationId = JsonPath.read<String>(investigation, "$.id")
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
+        val leadCookie = registerLead(owner, investigationId)
 
         val invite = issueInviteCode(owner, investigationId)
         val inviteCode = JsonPath.read<String>(invite, "$.code")
@@ -61,11 +63,13 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         val displayId = UUID.fromString(JsonPath.read<String>(display, "$.id")).toString()
         OffsetDateTime.parse(JsonPath.read<String>(display, "$.registeredAt"))
 
-        val both = listMembers(owner, investigationId)
+        val both = listMembers(investigationId, leadCookie)
+        val leadId = JsonPath.read<String>(both, "$[0].id")
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "members/responses/display-and-detective-listed.json",
                 "investigationId" to investigationId,
+                "leadId" to leadId,
                 "displayId" to displayId,
                 "detectiveId" to detectiveId,
                 "detectiveName" to detectiveName,
@@ -73,7 +77,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
             both,
             JSONCompareMode.LENIENT,
         )
-        assertEquals(2, JsonPath.read<List<Any>>(both, "$").size)
+        assertEquals(3, JsonPath.read<List<Any>>(both, "$").size)
 
         owner.delete().uri("/v1/api/investigations/$investigationId/members/$detectiveId")
             .exchange()
@@ -84,9 +88,10 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
             FileLoaderForTest.load(
                 "members/responses/display-listed.json",
                 "investigationId" to investigationId,
+                "leadId" to leadId,
                 "displayId" to displayId,
             ),
-            listMembers(owner, investigationId),
+            listMembers(investigationId, leadCookie),
             JSONCompareMode.LENIENT,
         )
     }
@@ -133,11 +138,12 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
             .returnResult()
 
     private fun listMembers(
-        owner: WebTestClient,
         investigationId: String,
+        leadCookie: String,
     ): String =
-        owner.get().uri("/v1/api/investigations/$investigationId/members")
+        client.get().uri("/v1/api/investigations/$investigationId/members")
             .accept(MediaType.APPLICATION_JSON)
+            .cookie("part-$investigationId", leadCookie)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)

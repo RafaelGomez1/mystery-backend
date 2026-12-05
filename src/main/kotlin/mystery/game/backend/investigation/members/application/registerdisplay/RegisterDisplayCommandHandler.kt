@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.members.application.registerdisplay
 
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.members.domain.MemberRegistration
@@ -17,8 +18,9 @@ class RegisterDisplayCommandHandler(
     idGenerator: IdGenerator,
     clock: Clock,
     transactionRunner: TransactionRunner,
+    recordEvents: RecordInvestigationEventsCommandHandler,
 ) {
-    private val registrar = DisplayRegistrar(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner)
+    private val registrar = DisplayRegistrar(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents)
 
     suspend fun handle(command: RegisterDisplayCommand): MemberRegistration.Created {
         val displayCode = DisplayCode.createOrElse(command.displayCode) { InvestigationNotJoinable("display code") }

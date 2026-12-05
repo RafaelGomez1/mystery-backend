@@ -3,7 +3,10 @@ package mystery.game.backend.investigation.events.infrastructure.database
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.mother.CharacterIdMother
+import mystery.game.backend.investigation.events.mother.DetectiveNameMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.JoinedRoleMother
+import mystery.game.backend.investigation.events.mother.MemberIdMother
 import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import org.junit.jupiter.api.Test
@@ -96,6 +99,81 @@ class InvestigationEventPayloadCodecTest {
         assertCorrupt(case.payload, replace("characterId", 12))
 
     @Test
+    fun `a member joined as lead or display is encoded with its member id and role only`() {
+        assertEquals(
+            EventType.MemberJoined to mapOf("memberId" to MEMBER, "role" to "lead"),
+            InvestigationEventPayloadCodec.encode(InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(MEMBER), JoinedRoleMother.lead())),
+        )
+        assertEquals(
+            EventType.MemberJoined to mapOf("memberId" to MEMBER, "role" to "display"),
+            InvestigationEventPayloadCodec.encode(InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(MEMBER), JoinedRoleMother.display())),
+        )
+    }
+
+    @Test
+    fun `a member joined as detective is encoded with its detective name`() {
+        val payload =
+            InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(MEMBER), JoinedRoleMother.detective(DetectiveNameMother.of("Bold Fox")))
+
+        assertEquals(
+            EventType.MemberJoined to mapOf("memberId" to MEMBER, "role" to "detective", "detectiveName" to "Bold Fox"),
+            InvestigationEventPayloadCodec.encode(payload),
+        )
+    }
+
+    @Test
+    fun `a member removed is encoded with only its member id`() {
+        assertEquals(
+            EventType.MemberRemoved to mapOf("memberId" to MEMBER),
+            InvestigationEventPayloadCodec.encode(InvestigationEventPayloadMother.memberRemoved(MemberIdMother.of(MEMBER))),
+        )
+    }
+
+    @Test
+    fun `a member joined decodes back for every role and ignores a detective name on lead and display`() {
+        listOf(JoinedRoleMother.lead(), JoinedRoleMother.display(), JoinedRoleMother.detective()).forEach { role ->
+            val payload = InvestigationEventPayloadMother.memberJoined(role = role)
+            val (type, fields) = InvestigationEventPayloadCodec.encode(payload)
+
+            assertEquals(payload, InvestigationEventPayloadCodec.decode(type, fields + ("extra" to 1)))
+        }
+        val lead = InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(MEMBER), JoinedRoleMother.lead())
+        assertEquals(
+            lead,
+            InvestigationEventPayloadCodec.decode(EventType.MemberJoined, mapOf("memberId" to MEMBER, "role" to "lead", "detectiveName" to "Bold Fox")),
+        )
+    }
+
+    @Test
+    fun `a member joined without a member id, with an invalid one or without a role is corrupt`() {
+        val joined = InvestigationEventPayloadMother.memberJoined(role = JoinedRoleMother.lead())
+
+        assertCorrupt(joined, without("memberId"))
+        assertCorrupt(joined, replace("memberId", "not-a-uuid"))
+        assertCorrupt(joined, replace("memberId", 12))
+        assertCorrupt(joined, without("role"))
+        assertCorrupt(joined, replace("role", "owner"))
+        assertCorrupt(joined, replace("role", 3))
+    }
+
+    @Test
+    fun `a detective that joined without a valid name is corrupt`() {
+        val joined = InvestigationEventPayloadMother.memberJoined(role = JoinedRoleMother.detective())
+
+        assertCorrupt(joined, without("detectiveName"))
+        assertCorrupt(joined, replace("detectiveName", " "))
+        assertCorrupt(joined, replace("detectiveName", 12))
+    }
+
+    @Test
+    fun `a member removed without a valid member id is corrupt`() {
+        val removed = InvestigationEventPayloadMother.memberRemoved()
+
+        assertCorrupt(removed, without("memberId"))
+        assertCorrupt(removed, replace("memberId", "not-a-uuid"))
+    }
+
+    @Test
     fun `every payload decodes back to what was encoded`() {
         (InvestigationEventPayloadMother.all() + listOf(message, call)).forEach { payload ->
             val (type, fields) = InvestigationEventPayloadCodec.encode(payload)
@@ -168,6 +246,8 @@ class InvestigationEventPayloadCodecTest {
     )
 
     companion object {
+        private const val MEMBER = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
+
         @JvmStatic
         fun accusationPayloads(): List<AccusationCase> =
             listOf(

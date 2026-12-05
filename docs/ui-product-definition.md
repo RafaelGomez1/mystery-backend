@@ -30,8 +30,8 @@ There are two credentials. Each endpoint accepts exactly one.
 Consequences for the UI:
 
 1. **The Lead uses both credentials.**
-   - Bearer: start the investigation, issue invite codes, reveal hints, unlock stages, accuse, add or edit board notes, finish, list or remove members.
-   - Cookie: read the stream, phone, evidences and characters.
+   - Bearer: start the investigation, issue invite codes, reveal hints, unlock stages, accuse, add or edit board notes, finish, remove members.
+   - Cookie: read the stream, phone, evidences, characters, board and the list of members.
    - The seat cookie comes from `POST .../members/lead`, which must be called once per browser, after the Bearer sign-in.
 2. **Display and Detective have no account.** They join with a code and get a cookie.
    - Display uses the 8-digit display code.
@@ -67,7 +67,6 @@ A missing scope returns `403 FORBIDDEN`. Hide or disable the matching UI when th
 | `investigations:solve` | accuse the culprit |
 | `investigations:finish` | finish the investigation |
 | `members:register-lead` | take the lead seat |
-| `members:search` | list members |
 | `members:remove` | remove a member |
 | `board:add-note` | add a board note |
 | `board:edit-note` | edit a board note |
@@ -87,7 +86,7 @@ All paths are under `/v1/api`. Errors share the shape `{timestamp, code, error}`
 | List my cases | `GET /cases` | `[{id, caseReference, title, purchasedAt, coverUrl}]`, newest first. `coverUrl` is signed and expires after 4 hours. |
 | Start investigation | `POST /investigations` | Body `{caseId}`. Returns `{id, caseId, userId, displayCode, status, startedAt, progress{stage, hintsUsed}}`. Idempotent: an existing active investigation of that case is returned. Errors: `404 CASE_NOT_FOUND`, `422 CASE_WITHOUT_STAGES`, `503 DISPLAY_CODE_GENERATION_EXHAUSTED` (retry). |
 | Issue invite code | `POST /investigations/{id}/invite-code` | Returns `{code, expiresAt}`. Valid 10 minutes. Each call issues a new code and old ones stay valid until they expire. Not available once the investigation is solved. |
-| List members | `GET /investigations/{id}/members` | `[MemberResponse]`, display and detectives only, by `registeredAt`. |
+| List members | `GET /investigations/{id}/members` | Seat cookie, **Display and Lead seats** (Detective gets `403`). `[MemberResponse]`: the lead, the display and the detectives, by `registeredAt`. |
 | Remove member | `DELETE /investigations/{id}/members/{memberId}` | `204`. The removed member's open stream is closed by the server within about 5 seconds, and a reconnect is refused. |
 | Reveal hint | `POST /investigations/{id}/stages/{stageId}/hints/{hintId}/reveal` | `204`. Idempotent. |
 | Reveal solution | `POST /investigations/{id}/stages/{stageId}/reveal` | `204`. A stale `stageId` is a silent no-op that still returns `204`. |
@@ -162,6 +161,8 @@ Each SSE message has `id` = sequence, `event` = type, `data` = `{investigationId
 | `board.noteAdded` | display only | `noteId` | Animate the note, then re-read the board. |
 | `board.noteEdited` | display only | `noteId` | Same. |
 | `board.noteRemoved` | display only | `noteId` | Remove the note, then re-read the board. |
+| `member.joined` | display and lead | `memberId`, `role` (`lead`, `display`, `detective`), `detectiveName` (detective only) | Re-read the list of members. |
+| `member.removed` | display and lead | `memberId` | Re-read the list of members. A removed display or lead seat may still receive its own removal until the server closes its stream (about 5 seconds). |
 | `accusation.failed` | everyone | `characterId` | "Wrong accusation". The Lead can try again. |
 | `accusation.succeeded` | everyone | `characterId` | "Case solved". The stream stays open. |
 | `investigation.ended` | everyone | none | Close the `EventSource` and do not reconnect (a reconnect gets `401`). Show the end screen. |

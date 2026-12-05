@@ -1,9 +1,11 @@
 package mystery.game.backend.investigation.members.application.registerdetective
 
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ById
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InviteCode
 import mystery.game.backend.investigation.investigation.domain.InviteCodeSigner
+import mystery.game.backend.investigation.members.application.joinedEvent
 import mystery.game.backend.investigation.members.domain.DetectiveName
 import mystery.game.backend.investigation.members.domain.ExistsMemberCriteria.DetectiveNameInInvestigation
 import mystery.game.backend.investigation.members.domain.Member
@@ -17,6 +19,7 @@ import mystery.game.backend.investigation.members.domain.exception.Investigation
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
+import mystery.game.backend.shared.transaction.TransactionRunner
 
 class DetectiveRegistrar(
     private val members: MemberRepository,
@@ -26,6 +29,8 @@ class DetectiveRegistrar(
     private val tokenGenerator: MemberTokenGenerator,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
+    private val transactionRunner: TransactionRunner,
+    private val recordEvents: RecordInvestigationEventsCommandHandler,
 ) {
     suspend operator fun invoke(inviteCode: InviteCode): MemberRegistration.Created {
         val now = clock.now()
@@ -41,7 +46,10 @@ class DetectiveRegistrar(
                 token = token,
                 at = now,
             )
-        members.save(detective)
+        transactionRunner.inTransaction {
+            members.save(detective)
+            recordEvents.handle(listOf(detective.joinedEvent()), investigation.userId.value.toString())
+        }
         return MemberRegistration.Created(detective, token)
     }
 

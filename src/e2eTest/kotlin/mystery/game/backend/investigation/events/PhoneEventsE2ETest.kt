@@ -27,7 +27,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val leadCookie = registerLead(owner, investigationId)
         val seen = CompletableFuture<Unit>()
-        val stream = openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = seen, count = 4)
+        val stream = openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = seen, count = 4)
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal")
             .exchange()
@@ -36,13 +36,13 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
 
         val events = stream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-        assertEquals(listOf("1", "2", "3", "4"), events.map { it.id() })
+        assertEquals(listOf("2", "3", "4", "5"), events.map { it.id() })
         assertEquals(
             listOf("stage.hintRevealed", "phone.messageReceived", "phone.messageReceived", "phone.callReceived"),
             events.map { it.event() },
         )
         JSONAssert.assertEquals(
-            FileLoaderForTest.load("events/responses/streamed-phone-message-event.json", "investigationId" to investigationId),
+            FileLoaderForTest.load("events/responses/streamed-phone-message-event.json", "investigationId" to investigationId, "sequence" to "3"),
             events[1].data(),
             JSONCompareMode.LENIENT,
         )
@@ -50,7 +50,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             FileLoaderForTest.load(
                 "events/responses/streamed-phone-call-event.json",
                 "investigationId" to investigationId,
-                "sequence" to "4",
+                "sequence" to "5",
                 "phoneEventId" to "p2",
             ),
             events[3].data(),
@@ -90,7 +90,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isNoContent
 
         val afterHint =
-            openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 2)
+            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(listOf("stage.hintRevealed", "phone.messageReceived"), afterHint.map { it.event() })
@@ -109,17 +109,17 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isNoContent
 
         val all =
-            openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 5)
+            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 5)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(
             listOf("stage.hintRevealed", "phone.messageReceived", "stage.solutionRevealed", "stage.unlocked", "phone.callReceived"),
             all.map { it.event() },
         )
-        assertEquals(listOf("1", "2", "3", "4", "5"), all.map { it.id() })
+        assertEquals(listOf("2", "3", "4", "5", "6"), all.map { it.id() })
         assertEquals(listOf("p1", "p3"), all.mapNotNull { JsonPath.read<String?>(it.data()!!, "$.payload.phoneEventId") })
         JSONAssert.assertEquals(
-            FileLoaderForTest.load("events/responses/streamed-phone-message-event.json", "investigationId" to investigationId),
+            FileLoaderForTest.load("events/responses/streamed-phone-message-event.json", "investigationId" to investigationId, "sequence" to "3"),
             all[1].data(),
             JSONCompareMode.LENIENT,
         )
@@ -127,7 +127,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             FileLoaderForTest.load(
                 "events/responses/streamed-phone-call-event.json",
                 "investigationId" to investigationId,
-                "sequence" to "5",
+                "sequence" to "6",
                 "phoneEventId" to "p3",
             ),
             all[4].data(),

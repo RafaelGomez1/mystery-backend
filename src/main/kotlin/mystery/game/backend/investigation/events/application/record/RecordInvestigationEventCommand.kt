@@ -39,6 +39,17 @@ data class RecordNoteRemovedFromBoard(
     val noteId: String,
 ) : RecordInvestigationEventCommand
 
+data class RecordMemberJoined(
+    override val investigationId: String,
+    val memberId: String,
+    val role: MemberRoleToRecord,
+) : RecordInvestigationEventCommand
+
+data class RecordMemberRemoved(
+    override val investigationId: String,
+    val memberId: String,
+) : RecordInvestigationEventCommand
+
 data class RecordStageSolutionRevealed(
     override val investigationId: String,
     val stage: String,
@@ -78,4 +89,12 @@ sealed interface PhoneContentToRecord {
     data class Image(val key: String) : PhoneContentToRecord
 
     data class VoiceNote(val key: String) : PhoneContentToRecord
+}
+
+sealed interface MemberRoleToRecord {
+    data object Lead : MemberRoleToRecord
+
+    data object Display : MemberRoleToRecord
+
+    data class Detective(val name: String) : MemberRoleToRecord
 }

@@ -3,10 +3,15 @@ package mystery.game.backend.investigation.events.infrastructure.database
 import mystery.game.backend.investigation.events.domain.AccusationFailed
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.CharacterId
+import mystery.game.backend.investigation.events.domain.DetectiveName
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.JoinedRole
+import mystery.game.backend.investigation.events.domain.MemberId
+import mystery.game.backend.investigation.events.domain.MemberJoined
+import mystery.game.backend.investigation.events.domain.MemberRemoved
 import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
 import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
 import mystery.game.backend.investigation.events.domain.NoteId
@@ -25,6 +30,12 @@ object InvestigationEventPayloadCodec {
     private const val PHONE_EVENT = "phoneEventId"
     private const val NOTE = "noteId"
     private const val CHARACTER = "characterId"
+    private const val MEMBER = "memberId"
+    private const val ROLE = "role"
+    private const val DETECTIVE_NAME = "detectiveName"
+    private const val LEAD = "lead"
+    private const val DISPLAY = "display"
+    private const val DETECTIVE = "detective"
 
     private val decoders: Map<EventType, (Map<*, *>) -> InvestigationEventPayload> =
         mapOf(
@@ -34,6 +45,8 @@ object InvestigationEventPayloadCodec {
             EventType.NoteAdded to { fields -> NoteAddedToBoard(note(fields)) },
             EventType.NoteEdited to { fields -> NoteEditedOnBoard(note(fields)) },
             EventType.NoteRemoved to { fields -> NoteRemovedFromBoard(note(fields)) },
+            EventType.MemberJoined to { fields -> MemberJoined(member(fields), role(fields)) },
+            EventType.MemberRemoved to { fields -> MemberRemoved(member(fields)) },
             EventType.StageUnlocked to { fields -> StageUnlocked(stage(fields)) },
             EventType.StageSolutionRevealed to { fields -> StageSolutionRevealed(stage(fields)) },
             EventType.HintRevealed to { fields -> HintRevealed(stage(fields), hint(fields)) },
@@ -49,6 +62,8 @@ object InvestigationEventPayloadCodec {
             is NoteAddedToBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
             is NoteEditedOnBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
             is NoteRemovedFromBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
+            is MemberJoined -> payload.type() to encodeJoined(payload)
+            is MemberRemoved -> payload.type() to mapOf(MEMBER to payload.member.value.toString())
             is StageUnlocked -> payload.type() to mapOf(STAGE to payload.stage.value)
             is StageSolutionRevealed -> payload.type() to mapOf(STAGE to payload.stage.value)
             is HintRevealed ->
@@ -56,6 +71,15 @@ object InvestigationEventPayloadCodec {
             is PhoneMessageReceived -> payload.type() to mapOf(PHONE_EVENT to payload.phoneEventId.value)
             is PhoneCallReceived -> payload.type() to mapOf(PHONE_EVENT to payload.phoneEventId.value)
         }
+
+    private fun encodeJoined(payload: MemberJoined): Map<String, Any> {
+        val member = MEMBER to payload.member.value.toString()
+        return when (val role = payload.role) {
+            is JoinedRole.Lead -> mapOf(member, ROLE to LEAD)
+            is JoinedRole.Display -> mapOf(member, ROLE to DISPLAY)
+            is JoinedRole.Detective -> mapOf(member, ROLE to DETECTIVE, DETECTIVE_NAME to role.name.value)
+        }
+    }
 
     fun decode(
         type: EventType,
@@ -84,6 +108,22 @@ object InvestigationEventPayloadCodec {
         val raw = string(fields, CHARACTER)
         return CharacterId.createOrElse(raw) { IllegalStateException("Stored event payload has an invalid $CHARACTER: $raw") }
     }
+
+    private fun member(fields: Map<*, *>): MemberId {
+        val raw = string(fields, MEMBER)
+        return MemberId.createOrElse(raw) { IllegalStateException("Stored event payload has an invalid $MEMBER: $raw") }
+    }
+
+    private fun role(fields: Map<*, *>): JoinedRole =
+        when (val raw = string(fields, ROLE)) {
+            LEAD -> JoinedRole.Lead
+            DISPLAY -> JoinedRole.Display
+            DETECTIVE -> JoinedRole.Detective(detectiveName(fields))
+            else -> throw IllegalStateException("Stored event payload has an invalid $ROLE: $raw")
+        }
+
+    private fun detectiveName(fields: Map<*, *>): DetectiveName =
+        DetectiveName.createOrElse(string(fields, DETECTIVE_NAME)) { invalid(DETECTIVE_NAME) }
 
     private fun phoneEventId(fields: Map<*, *>): PhoneEventId =
         PhoneEventId.createOrElse(string(fields, PHONE_EVENT)) { invalid(PHONE_EVENT) }

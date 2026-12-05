@@ -1,0 +1,8 @@
+{
+  "investigationId": "{{investigationId}}",
+  "sequence": {{sequence}},
+  "type": "member.joined",
+  "audience": "DISPLAY_AND_LEAD",
+  "payload": { "memberId": "{{memberId}}", "role": "lead" },
+  "replayed": {{replayed}}
+}

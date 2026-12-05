@@ -84,6 +84,37 @@ class MongoMemberRepositoryTest(
     }
 
     @Test
+    fun `find the display of an investigation returns only its display`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val display = MemberMother.display(investigationId = investigationId)
+        val otherDisplay = MemberMother.display()
+        listOf(display, MemberMother.lead(investigationId = investigationId), MemberMother.detective(investigationId = investigationId), otherDisplay)
+            .forEach { repository.save(it) }
+
+        assertEquals(display, repository.find(FindMemberCriteria.DisplayOfInvestigation(investigationId)))
+        assertEquals(otherDisplay, repository.find(FindMemberCriteria.DisplayOfInvestigation(otherDisplay.investigationId)))
+    }
+
+    @Test
+    fun `find the display of an investigation without one returns null`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(MemberMother.lead(investigationId = investigationId))
+        repository.save(MemberMother.detective(investigationId = investigationId))
+
+        assertNull(repository.find(FindMemberCriteria.DisplayOfInvestigation(investigationId)))
+        assertNull(repository.find(FindMemberCriteria.DisplayOfInvestigation(InvestigationIdMother.random())))
+    }
+
+    @Test
+    fun `find the display of an investigation returns null once it is deleted`() = runTest {
+        val display = MemberMother.display()
+        repository.save(display)
+        repository.delete(DeleteMemberCriteria.DisplayOfInvestigation(display.investigationId))
+
+        assertNull(repository.find(FindMemberCriteria.DisplayOfInvestigation(display.investigationId)))
+    }
+
+    @Test
     fun `saving the same id twice replaces the stored member`() = runTest {
         val id = MemberIdMother.random()
         val investigationId = InvestigationIdMother.random()

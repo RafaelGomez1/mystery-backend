@@ -1,6 +1,18 @@
 package mystery.game.backend.investigation.members.application.registerdisplay
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.events.domain.Audience
+import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.JoinedRoleMother
+import mystery.game.backend.investigation.events.mother.SequenceNumberMother
+import mystery.game.backend.investigation.events.mother.MemberIdMother as EventMemberIdMother
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
+import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
+import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
@@ -29,7 +41,22 @@ class RegisterDisplayTest {
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
     private val transactionRunner = FakeTransactionRunner()
-    private val handler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner)
+    private val events = FakeInvestigationEventRepository()
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val allocator = FakeSequenceNumberAllocator()
+    private val phones = FakePhoneRepository()
+    private val recordEvents =
+        RecordInvestigationEventsCommandHandler(
+            events,
+            delayedEvents,
+            investigations,
+            allocator,
+            idGenerator,
+            clock,
+            transactionRunner,
+            ReceivePhoneEntryCommandHandler(phones, clock),
+        )
+    private val handler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents)
 
     private val displayCode = DisplayCodeMother.random()
     private val firstId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
@@ -41,10 +68,14 @@ class RegisterDisplayTest {
     fun setUp() {
         members.resetFake()
         investigations.resetFake()
+        transactionRunner.resetFake()
+        events.resetFake()
+        delayedEvents.resetFake()
+        allocator.resetFake()
+        phones.resetFake()
         tokenGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
-        transactionRunner.resetFake()
     }
 
     private fun stored(investigation: Investigation): Investigation {
@@ -59,7 +90,7 @@ class RegisterDisplayTest {
             val token = MemberTokenMother.random()
             idGenerator.generateIds(firstId)
             tokenGenerator.willReturn(token)
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             val registration = handler.handle(RegisterDisplayCommand(displayCode.value))
             val display = registration.member
@@ -72,7 +103,7 @@ class RegisterDisplayTest {
             members.assertContains(display)
             members.assertTokenHash(display.id, token.hash())
             members.assertCount(1)
-            transactionRunner.assertRanTimes(1)
+            transactionRunner.assertRanTimes(2)
         }
 
     @Test
@@ -82,7 +113,7 @@ class RegisterDisplayTest {
             val command = RegisterDisplayCommand(displayCode.value)
             idGenerator.generateIds(firstId, secondId)
             tokenGenerator.willReturn(listOf(MemberTokenMother.random(), MemberTokenMother.random()))
-            clock.willReturn(now, later)
+            clock.willReturn(now, now, later, later)
 
             val first = handler.handle(command).member
             val second = handler.handle(command).member
@@ -91,7 +122,7 @@ class RegisterDisplayTest {
             members.assertDoesNotContain(first)
             members.assertContains(second)
             members.assertCount(1)
-            transactionRunner.assertRanTimes(2)
+            transactionRunner.assertRanTimes(4)
         }
 
     @Test
@@ -102,7 +133,7 @@ class RegisterDisplayTest {
             members.elements[detective.id] = detective
             idGenerator.generateIds(firstId)
             tokenGenerator.willReturn(MemberTokenMother.random())
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             val display = handler.handle(RegisterDisplayCommand(displayCode.value)).member
 
@@ -119,7 +150,7 @@ class RegisterDisplayTest {
             members.elements[otherDisplay.id] = otherDisplay
             idGenerator.generateIds(firstId)
             tokenGenerator.willReturn(MemberTokenMother.random())
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             val display = handler.handle(RegisterDisplayCommand(displayCode.value)).member
 
@@ -183,7 +214,7 @@ class RegisterDisplayTest {
             members.shouldFailWith(IllegalStateException("database down"))
             idGenerator.generateIds(firstId)
             tokenGenerator.willReturn(MemberTokenMother.random())
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             assertFailsWith<IllegalStateException> {
                 handler.handle(RegisterDisplayCommand(displayCode.value))
@@ -201,7 +232,7 @@ class RegisterDisplayTest {
             members.elements[otherDisplay.id] = otherDisplay
             idGenerator.generateIds(firstId)
             tokenGenerator.willReturn(MemberTokenMother.random())
-            clock.willReturn(now)
+            clock.willReturn(now, now)
 
             val display = handler.handle(RegisterDisplayCommand(displayCode.value)).member
 
@@ -209,5 +240,97 @@ class RegisterDisplayTest {
             members.assertContains(otherDisplay)
             members.assertContains(display)
             members.assertCount(2)
+        }
+
+    private fun joined(
+        displayId: String,
+        sequence: Long,
+    ) = InvestigationEventMother.of(
+        InvestigationEventPayloadMother.memberJoined(EventMemberIdMother.of(displayId), JoinedRoleMother.display()),
+        investigationOf(),
+        SequenceNumberMother.of(sequence),
+        createdAt = now,
+    )
+
+    private fun removed(
+        memberId: String,
+        sequence: Long,
+    ) = InvestigationEventMother.of(
+        InvestigationEventPayloadMother.memberRemoved(EventMemberIdMother.of(memberId)),
+        investigationOf(),
+        SequenceNumberMother.of(sequence),
+        createdAt = now,
+    )
+
+    private fun investigationOf() = investigations.elements.values.single().id
+
+    @Test
+    fun `the first registration of a display records only a member joined event for the display and lead`() =
+        runTest {
+            stored(InvestigationMother.ongoing(displayCode = displayCode))
+            idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
+            clock.willReturn(now, now)
+
+            handler.handle(RegisterDisplayCommand(displayCode.value))
+
+            events.assertCount(1)
+            val expected = joined(firstId.toString(), 1)
+            events.assertContains(expected)
+            assertEquals(Audience.DisplayAndLead, expected.audience())
+        }
+
+    @Test
+    fun `replacing a display records member removed for the old display then member joined for the new one`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
+            val old = MemberMother.display(investigationId = investigation.id)
+            members.elements[old.id] = old
+            idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
+            clock.willReturn(now, now)
+
+            handler.handle(RegisterDisplayCommand(displayCode.value))
+
+            events.assertCount(2)
+            events.assertContains(removed(old.id.value.toString(), 1))
+            events.assertContains(joined(firstId.toString(), 2))
+            allocator.assertLastAllocated(investigation.id, SequenceNumberMother.of(2))
+            assertEquals(Audience.DisplayAndLead, removed(old.id.value.toString(), 1).audience())
+        }
+
+    @Test
+    fun `a detective of the investigation is not reported as a removed display`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
+            val detective = MemberMother.detective(investigationId = investigation.id)
+            members.elements[detective.id] = detective
+            idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
+            clock.willReturn(now, now)
+
+            handler.handle(RegisterDisplayCommand(displayCode.value))
+
+            events.assertCount(1)
+            events.assertContains(joined(firstId.toString(), 1))
+        }
+
+    @Test
+    fun `a failure recording the events rolls the replacement back and keeps the previous display`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
+            val old = MemberMother.display(investigationId = investigation.id)
+            members.elements[old.id] = old
+            transactionRunner.rollBack(members, events)
+            events.shouldFailOnSaveWith(IllegalStateException("events down"), afterSuccessfulSaves = 1)
+            idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
+            clock.willReturn(now, now)
+
+            assertFailsWith<IllegalStateException> { handler.handle(RegisterDisplayCommand(displayCode.value)) }
+
+            members.assertContains(old)
+            members.assertCount(1)
+            events.assertEmpty()
         }
 }

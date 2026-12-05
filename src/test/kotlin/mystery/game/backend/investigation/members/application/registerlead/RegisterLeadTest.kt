@@ -1,6 +1,19 @@
 package mystery.game.backend.investigation.members.application.registerlead
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.investigation.events.domain.Audience
+import mystery.game.backend.investigation.events.mother.InvestigationEventMother
+import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.JoinedRoleMother
+import mystery.game.backend.investigation.events.mother.SequenceNumberMother
+import mystery.game.backend.investigation.events.mother.MemberIdMother as EventMemberIdMother
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
+import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
+import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
+import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -35,7 +48,23 @@ class RegisterLeadTest {
     private val tokenGenerator = FakeMemberTokenGenerator()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
-    private val handler = RegisterLeadCommandHandler(members, investigations, tokenGenerator, idGenerator, clock)
+    private val transactionRunner = FakeTransactionRunner()
+    private val events = FakeInvestigationEventRepository()
+    private val delayedEvents = FakeDelayedEventRepository()
+    private val allocator = FakeSequenceNumberAllocator()
+    private val phones = FakePhoneRepository()
+    private val recordEvents =
+        RecordInvestigationEventsCommandHandler(
+            events,
+            delayedEvents,
+            investigations,
+            allocator,
+            idGenerator,
+            clock,
+            transactionRunner,
+            ReceivePhoneEntryCommandHandler(phones, clock),
+        )
+    private val handler = RegisterLeadCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents)
 
     private val owner = UserIdMother.random()
     private val ownerRaw = owner.value.toString()
@@ -47,6 +76,11 @@ class RegisterLeadTest {
     fun setUp() {
         members.resetFake()
         investigations.resetFake()
+        events.resetFake()
+        delayedEvents.resetFake()
+        allocator.resetFake()
+        phones.resetFake()
+        transactionRunner.resetFake()
         tokenGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
@@ -74,7 +108,7 @@ class RegisterLeadTest {
     ) {
         tokenGenerator.willReturn(token)
         idGenerator.generateIds(id)
-        clock.willReturn(now)
+        clock.willReturn(now, now)
     }
 
     @Test
@@ -321,5 +355,68 @@ class RegisterLeadTest {
 
             assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
             members.assertEmpty()
+        }
+
+    private fun leadJoined(
+        investigation: Investigation,
+        memberId: UUID,
+    ) = InvestigationEventMother.of(
+        InvestigationEventPayloadMother.memberJoined(EventMemberIdMother.of(memberId.toString()), JoinedRoleMother.lead()),
+        investigation.id,
+        SequenceNumberMother.of(1),
+        createdAt = now,
+    )
+
+    @Test
+    fun `creating a lead seat records a member joined event with the lead role for the display and lead`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner))
+            declareNewSeat(MemberTokenMother.random())
+
+            handler.handle(command(investigation))
+
+            events.assertCount(1)
+            val expected = leadJoined(investigation, firstId)
+            events.assertContains(expected)
+            assertEquals(Audience.DisplayAndLead, expected.audience())
+        }
+
+    @Test
+    fun `returning an existing lead seat records nothing`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner))
+            val token = MemberTokenMother.random()
+            storedMember(MemberMother.lead(investigationId = investigation.id, tokenHash = token.hash()))
+            declareNewSeat(MemberTokenMother.random())
+
+            handler.handle(command(investigation, token.value))
+
+            events.assertEmpty()
+            allocator.assertNothingAllocated()
+        }
+
+    @Test
+    fun `a rejected lead registration records nothing`() =
+        runTest {
+            val investigation = stored(InvestigationMother.canceled(userId = owner))
+            declareNewSeat(MemberTokenMother.random())
+
+            assertFailsWith<InvestigationNotActive> { handler.handle(command(investigation)) }
+
+            events.assertEmpty()
+        }
+
+    @Test
+    fun `a failure recording the event rolls the lead seat back`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner))
+            transactionRunner.rollBack(members, events)
+            events.shouldFailOnSaveWith(IllegalStateException("events down"))
+            declareNewSeat(MemberTokenMother.random())
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
+
+            members.assertEmpty()
+            events.assertEmpty()
         }
 }

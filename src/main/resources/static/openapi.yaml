@@ -1574,12 +1574,18 @@ paths:
       operationId: searchMembers
       summary: List the members of an investigation.
       description: >
-        Returns the display and the detectives of the investigation ordered by `registeredAt` ascending. An investigation
-        without members answers an empty list. Only the user who owns the investigation can list its members.
-      x-required-scopes:
-        - members:search
+        Returns the lead, the display and the detectives of the investigation ordered by `registeredAt` ascending. An
+        investigation without members answers an empty list.
+        The caller is identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the
+        event stream; the `Authorization` header is ignored. Only the display and lead seats can list the members: a
+        detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
+        unknown investigation is answered `401`. The `member.joined` and `member.removed` events on the event stream tell
+        the display and the lead when the list changed; they then read it again.
+      x-seat-roles:
+        - DISPLAY
+        - LEAD
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
       responses:
@@ -1593,27 +1599,27 @@ paths:
                   $ref: '#/components/schemas/MemberResponse'
         '400':
           description: >
-            An id is not a UUID (`INVALID_INVESTIGATION_ID` or `INVALID_USER_ID`, `MemberErrorResponse`).
+            The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `MemberErrorResponse`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MemberErrorResponse'
         '401':
-          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          description: >
+            The seat cookie for this investigation is missing, unknown, belongs to another investigation or the
+            investigation is no longer active (`UNAUTHORIZED`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          description: The seat is a detective's (`FORBIDDEN`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: >
-            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`). One
-            answer covers both cases.
+          description: The investigation does not exist (`INVESTIGATION_NOT_FOUND`).
           content:
             application/json:
               schema:
@@ -2841,6 +2847,22 @@ components:
             Note of the board that changed. Set only on `board.noteAdded`, `board.noteEdited` and `board.noteRemoved`,
             so the display can animate that note before it reads the board again. After `board.noteRemoved` the note
             is no longer on the board.
+        memberId:
+          type: string
+          format: uuid
+          description: >
+            Member that joined or was removed. Set only on `member.joined` and `member.removed`; after
+            `member.removed` the member is no longer in the list of members.
+        role:
+          type: string
+          enum:
+            - lead
+            - display
+            - detective
+          description: Role the member joined as. Set only on `member.joined`.
+        detectiveName:
+          type: string
+          description: Name given to the detective. Set only on `member.joined` when `role` is `detective`.
     PhoneErrorCode:
       type: string
       description: Stable codes for phone failures, one per business failure of the model.
@@ -3077,7 +3099,10 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `accusation.succeeded`, `accusation.failed`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
+            `accusation.succeeded`, `accusation.failed`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
+            `member.joined` or `member.removed`. `member.joined` and `member.removed` are for the display and the lead
+            (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
+            feed's seat check (about 5 seconds) closes its stream.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:
@@ -3109,7 +3134,10 @@ components:
           example: stage.unlocked
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
-            `accusation.succeeded`, `accusation.failed`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited` or `board.noteRemoved`.
+            `accusation.succeeded`, `accusation.failed`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
+            `member.joined` or `member.removed`. `member.joined` and `member.removed` are for the display and the lead
+            (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
+            feed's seat check (about 5 seconds) closes its stream.
         audience:
           $ref: '#/components/schemas/InvestigationEventAudience'
         createdAt:

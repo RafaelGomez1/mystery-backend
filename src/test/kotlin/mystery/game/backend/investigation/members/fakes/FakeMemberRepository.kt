@@ -33,6 +33,8 @@ class FakeMemberRepository :
         willFailWith {
             when (criteria) {
                 is FindMemberCriteria.ByTokenHash -> elements.values.firstOrNull { it.tokenHash == criteria.tokenHash }
+                is FindMemberCriteria.DisplayOfInvestigation ->
+                    elements.values.firstOrNull { it.investigationId == criteria.investigationId && it.role is MemberRole.Display }
                 is FindMemberCriteria.ByInvestigationAndId ->
                     elements[criteria.id]?.takeIf { it.investigationId == criteria.investigationId }
             }

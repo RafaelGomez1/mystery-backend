@@ -16,7 +16,7 @@ class SearchMembersQueryHandler(
 
     suspend fun handle(query: SearchMembersQuery): List<Member> {
         val investigationId = InvestigationId.createOrElse(query.investigationId) { InvalidInvestigationId(query.investigationId) }
-        val userId = UserId.createOrElse(query.userId) { InvalidUserId(query.userId) }
-        return searcher(investigationId, userId)
+        val ownerId = UserId.createOrElse(query.ownerId) { InvalidUserId(query.ownerId) }
+        return searcher(investigationId, ownerId)
     }
 }

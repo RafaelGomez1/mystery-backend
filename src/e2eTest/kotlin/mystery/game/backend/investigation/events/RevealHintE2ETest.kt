@@ -29,17 +29,17 @@ class RevealHintE2ETest : AbstractE2ETest() {
             .expectBody().isEmpty
 
         val events =
-            openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 1)
+            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 1)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         val event = events.single()
-        assertEquals("1", event.id())
+        assertEquals("2", event.id())
         assertEquals("stage.hintRevealed", event.event())
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "events/responses/streamed-hint-revealed-event.json",
                 "investigationId" to investigationId,
-                "sequence" to "1",
+                "sequence" to "2",
                 "stage" to stage,
                 "hint" to HINT,
                 "replayed" to "true",

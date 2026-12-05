@@ -1,0 +1,8 @@
+{
+  "investigationId": "{{investigationId}}",
+  "sequence": {{sequence}},
+  "type": "member.removed",
+  "audience": "DISPLAY_AND_LEAD",
+  "payload": { "memberId": "{{memberId}}" },
+  "replayed": {{replayed}}
+}
