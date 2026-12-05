@@ -37,7 +37,6 @@ import kotlin.test.assertTrue
 class MongoInvestigationRepositoryTest(
     @Autowired private val repository: InvestigationRepository,
     @Autowired private val jpaRepository: JpaInvestigationRepository,
-    @Autowired private val legacyRepository: LegacyJpaInvestigationRepository,
 ) {
     @Test
     fun `save then find round-trips an ongoing investigation`() = runTest {
@@ -669,14 +668,6 @@ class MongoInvestigationRepositoryTest(
         repository.save(investigation)
 
         assertEquals(2, stored(investigation).progress.failedAccusations)
-    }
-
-    @Test
-    fun `an investigation stored before failed accusations existed reads as having none`() = runTest {
-        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.none()))
-        legacyRepository.save(investigation.toDocument().asStoredBeforeFailedAccusations())
-
-        assertEquals(investigation, repository.find(activeOf(investigation)))
     }
 
     @Test

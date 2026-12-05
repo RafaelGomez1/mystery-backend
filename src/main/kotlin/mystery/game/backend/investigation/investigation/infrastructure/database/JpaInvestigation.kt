@@ -37,7 +37,7 @@ data class JpaInvestigation(
 data class JpaProgress(
     val stage: String,
     val hintsUsed: Int,
-    val failedAccusations: Int = 0,
+    val failedAccusations: Int,
     val revealedHints: List<JpaRevealedHint>,
     val revealedSolutions: List<String>,
 )
