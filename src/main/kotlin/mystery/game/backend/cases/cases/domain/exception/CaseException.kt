@@ -4,6 +4,7 @@ import mystery.game.backend.cases.cases.domain.CharacterId
 import mystery.game.backend.cases.cases.domain.EvidenceId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.cases.cases.domain.PhoneEventId
 import mystery.game.backend.cases.cases.domain.PurchaseId
 import mystery.game.backend.shared.id.StageId
@@ -41,6 +42,12 @@ class DuplicateCharacterId(character: CharacterId) : CaseException("Duplicate ch
 
 class DuplicateHintId(stage: StageId, hint: HintId) :
     CaseException("Duplicate hint id ${hint.value} in stage ${stage.value}")
+
+class DuplicateHintNumber(stage: StageId, number: HintNumber) :
+    CaseException("Duplicate hint number ${number.value} in stage ${stage.value}")
+
+class HintNumbersNotConsecutive(stage: StageId) :
+    CaseException("The hint numbers of stage ${stage.value} must be consecutive, starting at 1")
 
 class DuplicateEvidenceId(evidence: EvidenceId, stage: StageId) :
     CaseException("Duplicate evidence id ${evidence.value} in stage ${stage.value}")

@@ -61,6 +61,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Transit
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -68,6 +69,7 @@ import mystery.game.backend.investigation.investigation.mother.FailedAccusations
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
+import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
@@ -80,6 +82,8 @@ import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 
 class UnlockNextStageTest {
     private val repository = FakeInvestigationRepository()
@@ -110,6 +114,7 @@ class UnlockNextStageTest {
     private val firstStage = StageIdMother.of("stage-1")
     private val secondStage = StageIdMother.of("stage-2")
     private val thirdStage = StageIdMother.of("stage-3")
+    private val outline = CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage, thirdStage))
     private val hintsUsed = HintCountMother.of(1)
     private val now = OffsetDateTime.parse("2030-03-01T10:00:00Z")
     private val startedAt = now.minusDays(1)
@@ -125,13 +130,17 @@ class UnlockNextStageTest {
         transactions.resetFake()
         delayedEvents.resetFake()
         ids.resetFake()
-        caseRules.ownedBy(owner, caseId, CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage, thirdStage)))
+        caseRules.ownedBy(owner, caseId, outline)
     }
+
+    private fun hintsOf(stage: StageId) = outline.stage(stage)?.hints ?: missingStageHints
+
+    private val missingStageHints = StageHintsMother.random()
 
     private fun progress(
         currentStage: StageId = firstStage,
         revealedSolutions: Set<StageId> = emptySet(),
-    ) = ProgressMother.random(currentStage, hintsUsed, revealedSolutions = revealedSolutions)
+    ) = ProgressMother.random(currentStage, hintsOf(currentStage), hintsUsed, revealedSolutions = revealedSolutions)
 
     private fun ongoing(progress: Progress = progress()): Investigation =
         stored(InvestigationMother.ongoing(userId = owner, caseId = caseId, startedAt = startedAt, since = startedAt, progress = progress))
@@ -181,8 +190,23 @@ class UnlockNextStageTest {
             revealHandler.handle(revealCommand(investigation))
             handler.handle(unlockCommand(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
             repository.assertCount(1)
+        }
+
+    @Test
+    fun `unlocking replaces the hint snapshot with the hints of the next stage`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            val stored = assertNotNull(repository.find(FindInvestigationCriteria.ById(investigation.id)))
+            assertEquals(secondStage, stored.progress.currentStage)
+            assertEquals(hintsOf(secondStage), stored.progress.stageHints)
+            assertNotEquals(hintsOf(firstStage), stored.progress.stageHints)
         }
 
     @Test
@@ -225,7 +249,7 @@ class UnlockNextStageTest {
             handler.handle(unlockCommand(investigation))
             handler.handle(unlockCommand(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
             events.assertCount(2)
             allocator.assertLastAllocated(investigation.id, SequenceNumber.first().next())
         }
@@ -240,7 +264,7 @@ class UnlockNextStageTest {
             handler.handle(unlockCommand(investigation))
             assertFailsWith<SolutionNotRevealed> { handler.handle(unlockCommand(investigation, stage = secondStage.value)) }
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
             events.assertCount(2)
         }
 
@@ -357,9 +381,9 @@ class UnlockNextStageTest {
             val unordered =
                 CaseOutlineMother.random(
                     listOf(
-                        StageOutlineMother.random(thirdStage, StageNumberMother.of(3)),
-                        StageOutlineMother.random(firstStage, StageNumberMother.of(1)),
-                        StageOutlineMother.random(secondStage, StageNumberMother.of(2)),
+                        StageOutlineMother.random(thirdStage, StageNumberMother.of(3), hintsOf(thirdStage)),
+                        StageOutlineMother.random(firstStage, StageNumberMother.of(1), hintsOf(firstStage)),
+                        StageOutlineMother.random(secondStage, StageNumberMother.of(2), hintsOf(secondStage)),
                     ),
                 )
             caseRules.ownedBy(owner, caseId, unordered)
@@ -369,7 +393,7 @@ class UnlockNextStageTest {
             revealHandler.handle(revealCommand(investigation))
             handler.handle(unlockCommand(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
             events.assertContains(event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage)))
         }
 
@@ -417,7 +441,7 @@ class UnlockNextStageTest {
             revealHandler.handle(revealCommand(investigation, secondStage))
             handler.handle(unlockCommand(investigation, stage = secondStage.value))
 
-            repository.assertContains(withProgress(investigation, Progress(thirdStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
+            repository.assertContains(withProgress(investigation, Progress(thirdStage, hintsOf(thirdStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
             events.assertCount(4)
             events.assertContains(event(investigation, SequenceNumber.first(), StageSolutionRevealed(firstStage)))
             events.assertContains(event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage)))

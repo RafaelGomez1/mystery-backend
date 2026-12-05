@@ -27,6 +27,7 @@ data class EvidenceDefinition(
 
 data class HintDefinition(
     val id: String,
+    val number: Int,
     val text: String,
 )
 

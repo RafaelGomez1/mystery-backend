@@ -123,7 +123,7 @@ class UserConfirmer(private val repository: UserRepository) {
   Controllers have no error handling and no business rules. The one allowed exception is **response field visibility by
   seat role**: a seat route whose answer differs per role (today `GET /v1/api/investigations/{id}`) passes the seat's role
   (`authenticatedParticipant().role`) to its operation's mapper, which leaves out the fields that role may not see. The
-  application layer still returns only what may ever be shown (never an unrevealed hint or solution, never the culprit, the
+  application layer still returns only what some role may see (every hint of the current stage with its `revealed` flag, narrowed by the mapper to the revealed ones for a detective; never an unrevealed solution, the culprit, the
   display code or the owner); the one exception is `GET /v1/api/investigations/{id}/culprit`, a display-seat-only route
   that returns the culprit and the walkthrough once the accusation attempts are exhausted (`Investigation.requireAttemptsExhausted()`).
   The mapper only narrows it per role (the `attemptsLeft` of an `accusation.failed` event is narrowed the same way in the

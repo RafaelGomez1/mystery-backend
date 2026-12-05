@@ -31,6 +31,7 @@ import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
 import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
+import mystery.game.backend.investigation.events.domain.exception.InvalidHintNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
@@ -38,6 +39,7 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationRepo
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.StageId
@@ -86,7 +88,7 @@ class RecordInvestigationEventsCommandHandler(
             is RecordMemberRemoved -> EventContent.Notice(MemberRemoved(memberId(memberId)))
             is RecordStageUnlocked -> EventContent.Notice(StageUnlocked(stageId(stage)))
             is RecordStageSolutionRevealed -> EventContent.Notice(StageSolutionRevealed(stageId(stage)))
-            is RecordHintRevealed -> EventContent.Notice(HintRevealed(stageId(stage), hintId(hint)))
+            is RecordHintRevealed -> EventContent.Notice(HintRevealed(stageId(stage), hintId(hint), hintNumber(hintNumber)))
             is RecordPhoneMessageReceived ->
                 EventContent.PhoneMessage(phoneEventId(phoneEventId), sender.toDomain(), content.toDomain())
             is RecordPhoneCallReceived -> EventContent.PhoneCall(phoneEventId(phoneEventId), caller.toDomain(), mediaKey(recording))
@@ -95,6 +97,8 @@ class RecordInvestigationEventsCommandHandler(
     private fun stageId(raw: String): StageId = StageId.createOrElse(raw) { InvalidStageId(raw) }
 
     private fun hintId(raw: String): HintId = HintId.createOrElse(raw) { InvalidHintId(raw) }
+
+    private fun hintNumber(raw: Int): HintNumber = HintNumber.createOrElse(raw) { InvalidHintNumber(raw) }
 
     private fun characterId(raw: String): CharacterId = CharacterId.createOrElse(raw) { corrupt("characterId") }
 

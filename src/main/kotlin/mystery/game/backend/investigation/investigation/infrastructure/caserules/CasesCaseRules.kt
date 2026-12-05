@@ -37,14 +37,15 @@ import mystery.game.backend.investigation.investigation.domain.QuestionText
 import mystery.game.backend.investigation.investigation.domain.SenderLabel
 import mystery.game.backend.investigation.investigation.domain.SolutionText
 import mystery.game.backend.investigation.investigation.domain.StageContentOutline
+import mystery.game.backend.investigation.investigation.domain.StageHints
 import mystery.game.backend.investigation.investigation.domain.StageOutline
 import mystery.game.backend.investigation.investigation.domain.StageTitle
 import mystery.game.backend.investigation.investigation.domain.WalkthroughText
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
-import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
@@ -112,7 +113,7 @@ class CasesCaseRules(
         StageOutline(
             id = StageId.createOrElse(id) { InvalidStageId(id) },
             number = StageNumber.createOrElse(number) { corrupt("stage number") },
-            hints = hints.map { hint -> HintId.createOrElse(hint) { InvalidHintId(hint) } },
+            hints = StageHints.createOrElse(hints.map { it.toOutline() }) { corrupt("hints of stage $id") },
         )
 
     private fun CaseOutlineView.StageContent.toOutline(): StageContentOutline =
@@ -130,11 +131,11 @@ class CasesCaseRules(
                     is ChallengeView.CulpritSelection ->
                         ChallengeOutline.CulpritSelection(WalkthroughText.createOrElse(view.walkthrough) { corrupt("walkthrough text") })
                 },
-            hints = hints.map { it.toOutline() },
         )
 
     private fun HintView.toOutline(): HintOutline =
         HintOutline(
+            number = HintNumber.createOrElse(number) { corrupt("hint number") },
             id = HintId.createOrElse(id) { corrupt("hint id") },
             text = HintText.createOrElse(text) { corrupt("hint text") },
         )

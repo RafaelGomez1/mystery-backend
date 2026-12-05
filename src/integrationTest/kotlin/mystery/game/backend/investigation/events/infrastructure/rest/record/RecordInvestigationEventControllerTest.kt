@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.events.domain.exception.EventSequenceA
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidPageSize
 import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
+import mystery.game.backend.investigation.events.domain.exception.InvalidHintNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
@@ -195,6 +196,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
                 ),
                 Scenario(InvalidStageId("x"), HttpStatus.BAD_REQUEST, "INVALID_STAGE_ID", "Invalid stage id"),
                 Scenario(InvalidHintId("x"), HttpStatus.BAD_REQUEST, "INVALID_HINT_ID", "Invalid hint id"),
+                Scenario(InvalidHintNumber(0), HttpStatus.BAD_REQUEST, "INVALID_HINT_NUMBER", "Invalid hint number"),
                 Scenario(InvalidSequenceNumber(-1), HttpStatus.BAD_REQUEST, "INVALID_SEQUENCE_NUMBER", "Invalid sequence number"),
                 Scenario(InvalidPageSize(0), HttpStatus.BAD_REQUEST, "INVALID_PAGE_SIZE", "Invalid page size"),
                 Scenario(

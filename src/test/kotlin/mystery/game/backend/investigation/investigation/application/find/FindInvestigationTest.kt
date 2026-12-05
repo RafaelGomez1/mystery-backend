@@ -2,7 +2,10 @@ package mystery.game.backend.investigation.investigation.application.find
 
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
+import mystery.game.backend.investigation.investigation.domain.DisclosedHint
+import mystery.game.backend.investigation.investigation.domain.HintOutline
 import mystery.game.backend.investigation.investigation.domain.Investigation
+import mystery.game.backend.investigation.investigation.domain.StageHints
 import mystery.game.backend.investigation.investigation.domain.RevealedHint
 import mystery.game.backend.investigation.investigation.domain.StageContentOutline
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
@@ -23,9 +26,11 @@ import mystery.game.backend.investigation.investigation.mother.InvestigationMoth
 import mystery.game.backend.investigation.investigation.mother.InvestigationStatusMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.StageContentOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.investigation.investigation.mother.StageTitleMother
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.StageNumberMother
@@ -45,10 +50,12 @@ class FindInvestigationTest {
     private val caseId = CaseIdMother.random()
     private val firstStage = StageIdMother.random()
     private val secondStage = StageIdMother.random()
-    private val hintA = HintOutlineMother.random()
-    private val hintB = HintOutlineMother.random()
-    private val hintC = HintOutlineMother.random()
-    private val otherStageHint = HintOutlineMother.random()
+    private val hintA = HintOutlineMother.random(number = HintNumberMother.of(1))
+    private val hintB = HintOutlineMother.random(number = HintNumberMother.of(2))
+    private val hintC = HintOutlineMother.random(number = HintNumberMother.of(3))
+    private val otherStageHint = HintOutlineMother.random(number = HintNumberMother.of(1))
+    private val firstHints = StageHintsMother.of(listOf(hintC, hintA, hintB))
+    private val secondHints = StageHintsMother.of(listOf(otherStageHint))
     private val question = ChallengeOutlineMother.question()
     private val culpritSelection = ChallengeOutlineMother.culpritSelection()
     private val now = OffsetDateTime.parse("2026-01-01T10:00:00Z")
@@ -59,7 +66,6 @@ class FindInvestigationTest {
             number = StageNumberMother.of(1),
             title = StageTitleMother.of("Arrival"),
             challenge = question,
-            hints = listOf(hintA, hintB, hintC),
         )
     private val secondContent =
         StageContentOutlineMother.random(
@@ -67,7 +73,6 @@ class FindInvestigationTest {
             number = StageNumberMother.of(2),
             title = StageTitleMother.of("Accusation"),
             challenge = culpritSelection,
-            hints = listOf(otherStageHint),
         )
 
     @BeforeEach
@@ -78,6 +83,7 @@ class FindInvestigationTest {
 
     private fun ongoingAt(
         stage: StageId,
+        stageHints: StageHints = firstHints,
         revealedHints: Set<RevealedHint> = emptySet(),
         revealedSolutions: Set<StageId> = emptySet(),
     ): Investigation =
@@ -86,7 +92,7 @@ class FindInvestigationTest {
             userId = owner,
             startedAt = now,
             since = now,
-            progress = ProgressMother.random(stage, HintCountMother.of(0), revealedHints, revealedSolutions),
+            progress = ProgressMother.random(stage, stageHints, HintCountMother.of(0), revealedHints, revealedSolutions),
         )
 
     private fun givenCase(vararg contents: StageContentOutline) {
@@ -99,11 +105,16 @@ class FindInvestigationTest {
         return investigation
     }
 
+    private fun disclosed(
+        hint: HintOutline,
+        revealed: Boolean,
+    ) = DisclosedHint(hint.number, hint.id, hint.text, revealed)
+
     private suspend fun find(investigation: Investigation) =
         handler.handle(FindInvestigationQuery(investigation.id.value.toString(), owner.value.toString()))
 
     @Test
-    fun `a fresh investigation shows the stage title challenge and total stages without hints or solution`() =
+    fun `a fresh investigation shows the stage title challenge and total stages with every hint unrevealed and no solution`() =
         runTest {
             givenCase(firstContent, secondContent)
             val investigation = store(ongoingAt(firstStage))
@@ -117,61 +128,61 @@ class FindInvestigationTest {
             assertEquals(StageNumberMother.of(1), state.stage.number)
             assertEquals(firstContent.title, state.stage.title)
             assertEquals(DisclosedChallengeMother.question(question.text), state.stage.challenge)
-            assertEquals(emptyList(), state.stage.revealedHints)
+            assertEquals(listOf(disclosed(hintA, false), disclosed(hintB, false), disclosed(hintC, false)), state.stage.hints)
             assertEquals(2, state.totalStages)
             assertEquals(HintCountMother.of(0), state.hintsUsed)
         }
 
     @Test
-    fun `a revealed hint appears with its text`() =
+    fun `a revealed hint is flagged revealed with its number and text`() =
         runTest {
             givenCase(firstContent, secondContent)
-            val investigation = store(ongoingAt(firstStage).revealHint(firstStage, hintB.id, now))
+            val investigation = store(ongoingAt(firstStage).revealHint(firstStage, hintA.id, now))
 
             val state = find(investigation)
 
-            assertEquals(listOf(hintB), state.stage.revealedHints)
+            assertEquals(disclosed(hintA, true), state.stage.hints.first())
             assertEquals(HintCountMother.of(1), state.hintsUsed)
         }
 
     @Test
-    fun `an unrevealed hint stays hidden while another is revealed`() =
+    fun `an unrevealed hint is still listed but not flagged while another is revealed`() =
         runTest {
             givenCase(firstContent)
             val investigation = store(ongoingAt(firstStage).revealHint(firstStage, hintA.id, now))
 
-            val hints = find(investigation).stage.revealedHints
+            val hints = find(investigation).stage.hints
 
-            assertEquals(listOf(hintA), hints)
-            assertEquals(false, hintB in hints || hintC in hints)
+            assertEquals(listOf(disclosed(hintA, true), disclosed(hintB, false), disclosed(hintC, false)), hints)
         }
 
     @Test
-    fun `revealed hints keep the case order whatever the reveal order`() =
+    fun `hints are listed in number order and every revealed one is flagged`() =
         runTest {
             givenCase(firstContent)
             val investigation =
                 store(
                     ongoingAt(firstStage)
-                        .revealHint(firstStage, hintC.id, now)
                         .revealHint(firstStage, hintA.id, now)
-                        .revealHint(firstStage, hintB.id, now),
+                        .revealHint(firstStage, hintB.id, now)
+                        .revealHint(firstStage, hintC.id, now),
                 )
 
             val state = find(investigation)
 
-            assertEquals(listOf(hintA, hintB, hintC), state.stage.revealedHints)
+            assertEquals(listOf(disclosed(hintA, true), disclosed(hintB, true), disclosed(hintC, true)), state.stage.hints)
             assertEquals(HintCountMother.of(3), state.hintsUsed)
         }
 
     @Test
-    fun `a hint revealed on another stage never appears`() =
+    fun `a hint revealed on another stage is never flagged on the current stage`() =
         runTest {
             givenCase(firstContent, secondContent)
             val investigation =
                 store(
                     ongoingAt(
                         secondStage,
+                        secondHints,
                         revealedHints = setOf(RevealedHint(firstStage, hintA.id), RevealedHint(firstStage, otherStageHint.id)),
                     ),
                 )
@@ -179,7 +190,7 @@ class FindInvestigationTest {
             val state = find(investigation)
 
             assertEquals(secondStage, state.stage.id)
-            assertEquals(emptyList(), state.stage.revealedHints)
+            assertEquals(listOf(disclosed(otherStageHint, false)), state.stage.hints)
         }
 
     @Test
@@ -197,8 +208,8 @@ class FindInvestigationTest {
     fun `the walkthrough of a culprit selection stage appears only after it is revealed`() =
         runTest {
             givenCase(secondContent)
-            val hidden = store(ongoingAt(secondStage))
-            val revealed = store(ongoingAt(secondStage, revealedSolutions = setOf(secondStage)))
+            val hidden = store(ongoingAt(secondStage, secondHints))
+            val revealed = store(ongoingAt(secondStage, secondHints, revealedSolutions = setOf(secondStage)))
 
             assertEquals(DisclosedChallengeMother.culpritSelection(), find(hidden).stage.challenge)
             assertEquals(DisclosedChallengeMother.culpritSelection(culpritSelection.walkthrough), find(revealed).stage.challenge)
@@ -208,7 +219,7 @@ class FindInvestigationTest {
     fun `a solution revealed on another stage does not show on the current stage`() =
         runTest {
             givenCase(firstContent, secondContent)
-            val investigation = store(ongoingAt(secondStage, revealedSolutions = setOf(firstStage)))
+            val investigation = store(ongoingAt(secondStage, secondHints, revealedSolutions = setOf(firstStage)))
 
             assertEquals(DisclosedChallengeMother.culpritSelection(), find(investigation).stage.challenge)
         }
@@ -233,7 +244,7 @@ class FindInvestigationTest {
                         userId = owner,
                         at = now,
                         startedAt = now,
-                        progress = ProgressMother.random(currentStage = secondStage),
+                        progress = ProgressMother.random(currentStage = secondStage, stageHints = secondHints),
                     ),
                 )
 
@@ -255,7 +266,7 @@ class FindInvestigationTest {
                         displayCode = displayCode,
                         startedAt = now,
                         since = now,
-                        progress = ProgressMother.random(secondStage, HintCountMother.of(0), emptySet(), setOf(secondStage)),
+                        progress = ProgressMother.random(secondStage, secondHints, HintCountMother.of(0), emptySet(), setOf(secondStage)),
                     ),
                 )
 

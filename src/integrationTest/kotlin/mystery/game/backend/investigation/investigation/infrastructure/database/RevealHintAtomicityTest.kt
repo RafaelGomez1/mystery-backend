@@ -38,18 +38,19 @@ import mystery.game.backend.investigation.investigation.domain.FindInvestigation
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
-import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.RevealedHintMother
-import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.config.SharedDependencies
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
@@ -99,7 +100,7 @@ class RevealHintAtomicityTest(
         val revealed = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
         assertEquals(setOf(RevealedHintMother.random(stage, hint)), revealed.progress.revealedHints)
         assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
-        assertEquals(HintRevealed(stage, hint), storedEvents(investigation.id).single().payload)
+        assertEquals(HintRevealed(stage, hint, HintNumberMother.of(1)), storedEvents(investigation.id).single().payload)
     }
 
     @Test
@@ -135,7 +136,7 @@ class RevealHintAtomicityTest(
 
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L, 2L), recorded.map { it.sequence.value })
-        assertEquals(HintRevealed(stage, hint), recorded.first().payload)
+        assertEquals(HintRevealed(stage, hint, HintNumberMother.of(1)), recorded.first().payload)
         assertTrue(recorded.last().payload is PhoneMessageReceived)
         val pending = pendingDelayedEvents(investigation.id)
         assertTrue(pending.single().payload is EventContent.PhoneCall)
@@ -175,15 +176,17 @@ class RevealHintAtomicityTest(
             InvestigationMother.ongoing(
                 startedAt = startedAt,
                 since = startedAt,
-                progress = ProgressMother.random(currentStage = stage, hintsUsed = HintCountMother.of(0), revealedHints = emptySet()),
+                progress =
+                    ProgressMother.random(
+                        currentStage = stage,
+                        stageHints = StageHintsMother.of(listOf(HintOutlineMother.random(HintNumberMother.of(1), hint))),
+                        hintsUsed = HintCountMother.of(0),
+                        revealedHints = emptySet(),
+                    ),
             )
         investigations.save(investigation)
         phones.save(PhoneMother.open(investigation.id))
-        caseRules.ownedBy(
-            investigation.userId,
-            investigation.caseId,
-            CaseOutlineMother.random(listOf(StageOutlineMother.random(stage, hints = listOf(hint)))),
-        )
+        caseRules.withPhoneEvents(investigation.userId, investigation.caseId, PhoneTrigger.HintRevealed(stage, hint), emptyList())
         return investigation
     }
 

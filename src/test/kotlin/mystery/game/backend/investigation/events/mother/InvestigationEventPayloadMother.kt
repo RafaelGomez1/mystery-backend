@@ -22,8 +22,10 @@ import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.TestFaker
 import kotlin.reflect.KClass
@@ -99,7 +101,8 @@ object InvestigationEventPayloadMother {
     fun hintRevealed(
         stage: StageId = StageIdMother.random(),
         hint: HintId = HintIdMother.random(),
-    ): HintRevealed = HintRevealed(stage, hint)
+        hintNumber: HintNumber = HintNumberMother.random(),
+    ): HintRevealed = HintRevealed(stage, hint, hintNumber)
 
     fun phoneMessageReceived(
         id: PhoneEventId = PhoneEventIdMother.random(),

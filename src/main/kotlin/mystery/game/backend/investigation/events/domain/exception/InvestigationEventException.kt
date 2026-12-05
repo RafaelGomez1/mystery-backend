@@ -17,6 +17,8 @@ class InvalidStageId(stageId: String) : InvestigationEventException("Invalid sta
 
 class InvalidHintId(hintId: String) : InvestigationEventException("Invalid hint id: $hintId")
 
+class InvalidHintNumber(hintNumber: Int) : InvestigationEventException("Invalid hint number: $hintNumber")
+
 class InvalidSequenceNumber(sequence: Long) : InvestigationEventException("Invalid sequence number: $sequence")
 
 class InvalidPageSize(pageSize: Int) : InvestigationEventException("Invalid page size: $pageSize")

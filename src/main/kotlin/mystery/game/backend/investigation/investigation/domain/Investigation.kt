@@ -9,6 +9,8 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Solved
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
@@ -88,12 +90,12 @@ data class Investigation private constructor(
         requireOngoing()
         checkNotBeforeCurrentStatus(at.utc())
         if (progress.currentStage != stage) throw StageNotCurrent(id, stage)
+        if (hint !in progress.stageHints) throw HintNotFound(stage, hint)
         val revealed = RevealedHint(stage, hint)
-        return if (revealed in progress.revealedHints) {
-            this
-        } else {
-            copy(progress = progress.copy(hintsUsed = progress.hintsUsed.next(), revealedHints = progress.revealedHints + revealed))
-        }
+        if (revealed in progress.revealedHints) return this
+        val previous = progress.stageHints.before(hint)
+        if (previous != null && RevealedHint(stage, previous.id) !in progress.revealedHints) throw HintOutOfOrder(id, hint)
+        return copy(progress = progress.copy(hintsUsed = progress.hintsUsed.next(), revealedHints = progress.revealedHints + revealed))
     }
 
     fun revealSolution(
@@ -119,7 +121,7 @@ data class Investigation private constructor(
         if (stage != progress.currentStage) return this
         val next = outline.requireStageAfter(caseId, progress.currentStage)
         if (progress.currentStage !in progress.revealedSolutions) throw SolutionNotRevealed(id, progress.currentStage)
-        return copy(progress = progress.copy(currentStage = next))
+        return copy(progress = progress.copy(currentStage = next.id, stageHints = next.hints))
     }
 
     fun disclose(content: StageContentOutline): DisclosedStage {
@@ -135,7 +137,10 @@ data class Investigation private constructor(
                     is ChallengeOutline.CulpritSelection ->
                         DisclosedChallenge.CulpritSelection(challenge.walkthrough.takeIf { solutionRevealed })
                 },
-            revealedHints = content.hints.filter { RevealedHint(content.id, it.id) in progress.revealedHints },
+            hints =
+                progress.stageHints.hints.map {
+                    DisclosedHint(it.number, it.id, it.text, revealed = RevealedHint(content.id, it.id) in progress.revealedHints)
+                },
         )
     }
 
@@ -169,11 +174,11 @@ data class Investigation private constructor(
             caseId: CaseId,
             userId: UserId,
             displayCode: DisplayCode,
-            firstStage: StageId,
+            firstStage: StageOutline,
             at: OffsetDateTime,
         ): Investigation {
             val now = at.utc()
-            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(firstStage, HintCount.zero(), FailedAccusations.none()))
+            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(firstStage.id, firstStage.hints, HintCount.zero(), FailedAccusations.none()))
         }
 
         fun restore(

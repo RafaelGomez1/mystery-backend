@@ -10,6 +10,9 @@
     "title": "The arrival",
     "totalStages": 2,
     "challenge": { "type": "question", "text": "Who rang the bell?" },
-    "revealedHints": []
+    "hints": [
+      { "id": "{{hintId}}", "number": 1, "text": "Look at the guest list", "revealed": false },
+      { "id": "{{secondHintId}}", "number": 2, "text": "Count the umbrellas", "revealed": false }
+    ]
   }
 }

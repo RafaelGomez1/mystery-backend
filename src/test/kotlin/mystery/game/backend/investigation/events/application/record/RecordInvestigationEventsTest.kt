@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidInvesti
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.events.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
+import mystery.game.backend.investigation.events.domain.exception.InvalidHintNumber
 import mystery.game.backend.investigation.events.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
@@ -32,6 +33,7 @@ import mystery.game.backend.shared.fakes.FakeIdGenerator
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -72,6 +74,7 @@ class RecordInvestigationEventsTest {
     private val stage = StageIdMother.of("stage-a")
     private val otherStage = StageIdMother.of("stage-b")
     private val hint = HintIdMother.random()
+    private val hintNumber = HintNumberMother.random()
     private val note = NoteIdMother.random()
     private val member = MemberIdMother.random()
 
@@ -79,7 +82,7 @@ class RecordInvestigationEventsTest {
         mapOf(
             RecordStageUnlocked::class to { id -> RecordStageUnlocked(id, stage.value) },
             RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
-            RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString()) },
+            RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString(), hintNumber.value) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
             RecordAccusationSucceeded::class to { id -> RecordAccusationSucceeded(id, "ada") },
             RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada", 2) },
@@ -177,10 +180,10 @@ class RecordInvestigationEventsTest {
         runTest {
             clock.willReturn(now)
 
-            handler.handle(listOf(RecordHintRevealed(investigationId.value.toString(), stage.value, hint.value.toString())), ownerRaw)
+            handler.handle(listOf(RecordHintRevealed(investigationId.value.toString(), stage.value, hint.value.toString(), hintNumber.value)), ownerRaw)
 
             repository.assertCount(1)
-            repository.assertContains(event(InvestigationEventPayloadMother.hintRevealed(stage, hint), 1))
+            repository.assertContains(event(InvestigationEventPayloadMother.hintRevealed(stage, hint, hintNumber), 1))
         }
 
     @Test
@@ -441,12 +444,28 @@ class RecordInvestigationEventsTest {
         }
 
     @Test
+    fun `a hint number below one is rejected and nothing is saved`() =
+        runTest {
+            clock.willReturn(now)
+
+            listOf(0, -1).forEach { raw ->
+                assertFailsWith<InvalidHintNumber>("raw=$raw") {
+                    handler.handle(listOf(unlocked(), RecordHintRevealed(investigationId.value.toString(), stage.value, hint.value.toString(), raw)), ownerRaw)
+                }
+            }
+
+            repository.assertEmpty()
+            allocator.assertNothingAllocated()
+            transactions.assertRanTimes(0)
+        }
+
+    @Test
     fun `an invalid hint is rejected and nothing is saved`() =
         runTest {
             clock.willReturn(now)
 
             assertFailsWith<InvalidHintId> {
-                handler.handle(listOf(unlocked(), RecordHintRevealed(investigationId.value.toString(), stage.value, "not-a-uuid")), ownerRaw)
+                handler.handle(listOf(unlocked(), RecordHintRevealed(investigationId.value.toString(), stage.value, "not-a-uuid", hintNumber.value)), ownerRaw)
             }
 
             repository.assertEmpty()

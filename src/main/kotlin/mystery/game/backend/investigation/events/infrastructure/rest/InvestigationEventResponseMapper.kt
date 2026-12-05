@@ -51,7 +51,7 @@ class InvestigationEventResponseMapper {
             is MemberRemoved -> ApiPayload(memberId = member.value)
             is StageUnlocked -> ApiPayload(stage = stage.value)
             is StageSolutionRevealed -> ApiPayload(stage = stage.value)
-            is HintRevealed -> ApiPayload(stage = stage.value, hint = hint.value)
+            is HintRevealed -> ApiPayload(stage = stage.value, hint = hint.value, hintNumber = hintNumber.value)
             is PhoneMessageReceived -> ApiPayload(phoneEventId = phoneEventId.value)
             is PhoneCallReceived -> ApiPayload(phoneEventId = phoneEventId.value)
         }

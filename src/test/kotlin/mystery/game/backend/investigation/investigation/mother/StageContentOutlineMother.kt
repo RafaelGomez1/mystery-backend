@@ -1,7 +1,6 @@
 package mystery.game.backend.investigation.investigation.mother
 
 import mystery.game.backend.investigation.investigation.domain.ChallengeOutline
-import mystery.game.backend.investigation.investigation.domain.HintOutline
 import mystery.game.backend.investigation.investigation.domain.StageContentOutline
 import mystery.game.backend.investigation.investigation.domain.StageTitle
 import mystery.game.backend.shared.id.StageId
@@ -15,6 +14,5 @@ object StageContentOutlineMother {
         number: StageNumber = StageNumberMother.of(1),
         title: StageTitle = StageTitleMother.random(),
         challenge: ChallengeOutline = ChallengeOutlineMother.question(),
-        hints: List<HintOutline> = listOf(HintOutlineMother.random(), HintOutlineMother.random()),
-    ): StageContentOutline = StageContentOutline(id, number, title, challenge, hints)
+    ): StageContentOutline = StageContentOutline(id, number, title, challenge)
 }

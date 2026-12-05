@@ -25,6 +25,8 @@ import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLa
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateHintNumber
+import mystery.game.backend.cases.cases.domain.exception.HintNumbersNotConsecutive
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
@@ -46,6 +48,7 @@ import mystery.game.backend.cases.cases.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.EvidenceIdMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.mother.StageIdMother
@@ -187,7 +190,10 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 {
                   "id": "s1", "number": 1, "title": "Stage s1",
                   "challenge": {"type": "question", "text": "Who?", "solution": "Nobody"},
-                  "hints": [{"id": "${HintIdMother.raw("h1")}", "text": "Look closer"}],
+                  "hints": [
+                    {"id": "${HintIdMother.raw("h1")}", "text": "Look closer", "number": 1},
+                    {"id": "${HintIdMother.raw("h2")}", "text": "Look again", "number": 2}
+                  ],
                   "evidences": [{"id": "$EVIDENCE_1", "name": "Torn letter"}, {"id": "$EVIDENCE_2", "name": "Muddy boots"}]
                 },
                 {
@@ -235,7 +241,10 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                             1,
                             "Stage s1",
                             ChallengeDefinition.Question("Who?", "Nobody"),
-                            listOf(HintDefinition(HintIdMother.raw("h1"), "Look closer")),
+                            listOf(
+                                HintDefinition(HintIdMother.raw("h1"), 1, "Look closer"),
+                                HintDefinition(HintIdMother.raw("h2"), 2, "Look again"),
+                            ),
                             listOf(EvidenceDefinition(EVIDENCE_1, "Torn letter"), EvidenceDefinition(EVIDENCE_2, "Muddy boots")),
                         ),
                         StageDefinition(
@@ -302,6 +311,10 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 REQUEST.replace("\"number\": 1, ", ""),
                 REQUEST.replace("\"number\": 1,", "\"number\": 0,"),
                 REQUEST.replace("\"number\": 1,", "\"number\": \"one\","),
+                REQUEST.replace(", \"number\": 2}", "}"),
+                REQUEST.replace("\"number\": 2}", "\"number\": 0}"),
+                REQUEST.replace("\"number\": 2}", "\"number\": -3}"),
+                REQUEST.replace("\"number\": 2}", "\"number\": \"two\"}"),
                 REQUEST.replace("\"type\": \"question\"", "\"type\": \"riddle\""),
                 REQUEST.replace("\"type\": \"stageUnlocked\", \"stage\": \"s1\"", "\"type\": \"stageUnlocked\""),
                 REQUEST.replace("\"delaySeconds\": 5", "\"delaySeconds\": \"soon\""),
@@ -372,6 +385,18 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                 ),
                 Scenario(DuplicateCharacterId(character), unprocessable, "DUPLICATE_CHARACTER_ID", "Duplicate character id"),
                 Scenario(DuplicateHintId(stage, hint), unprocessable, "DUPLICATE_HINT_ID", "Duplicate hint id"),
+                Scenario(
+                    DuplicateHintNumber(stage, HintNumberMother.of(1)),
+                    unprocessable,
+                    "DUPLICATE_HINT_NUMBER",
+                    "Duplicate hint number",
+                ),
+                Scenario(
+                    HintNumbersNotConsecutive(stage),
+                    unprocessable,
+                    "HINT_NUMBERS_NOT_CONSECUTIVE",
+                    "Hint numbers must start at 1 and be consecutive",
+                ),
                 Scenario(DuplicateEvidenceId(evidence, stage), unprocessable, "DUPLICATE_EVIDENCE_ID", "Duplicate evidence id"),
                 Scenario(DuplicatePhoneEventId(event), unprocessable, "DUPLICATE_PHONE_EVENT_ID", "Duplicate phone event id"),
                 Scenario(

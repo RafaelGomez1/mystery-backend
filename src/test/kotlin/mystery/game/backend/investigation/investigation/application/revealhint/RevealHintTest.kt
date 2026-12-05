@@ -42,6 +42,7 @@ import mystery.game.backend.investigation.events.domain.SequenceNumber
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.investigation.domain.HintCount
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.RevealedHint
@@ -55,23 +56,22 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
-import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
-import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
-import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
-import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -108,7 +108,16 @@ class RevealHintTest {
     private val otherStage = StageIdMother.of("stage-other")
     private val hint = HintIdMother.random()
     private val secondHint = HintIdMother.random()
+    private val thirdHint = HintIdMother.random()
     private val otherStageHint = HintIdMother.random()
+    private val stageHints =
+        StageHintsMother.of(
+            listOf(
+                HintOutlineMother.random(HintNumberMother.of(1), hint),
+                HintOutlineMother.random(HintNumberMother.of(2), secondHint),
+                HintOutlineMother.random(HintNumberMother.of(3), thirdHint),
+            ),
+        )
     private val now = OffsetDateTime.parse("2030-03-01T10:00:00Z")
     private val startedAt = now.minusDays(1)
 
@@ -123,19 +132,10 @@ class RevealHintTest {
         transactions.resetFake()
         delayedEvents.resetFake()
         ids.resetFake()
-        caseRules.ownedBy(
-            owner,
-            caseId,
-            CaseOutlineMother.random(
-                listOf(
-                    StageOutlineMother.random(currentStage, StageNumberMother.of(1), listOf(hint, secondHint)),
-                    StageOutlineMother.random(otherStage, StageNumberMother.of(2), listOf(otherStageHint)),
-                ),
-            ),
-        )
+        caseRules.withPhoneEvents(owner, caseId, hintTrigger(), emptyList())
     }
 
-    private fun ongoing(progress: Progress = ProgressMother.random(currentStage, HintCount.zero())): Investigation =
+    private fun ongoing(progress: Progress = ProgressMother.random(currentStage, stageHints, HintCount.zero())): Investigation =
         stored(InvestigationMother.ongoing(userId = owner, caseId = caseId, startedAt = startedAt, since = startedAt, progress = progress))
 
     private fun stored(investigation: Investigation): Investigation {
@@ -167,7 +167,8 @@ class RevealHintTest {
         investigation: Investigation,
         sequence: SequenceNumber,
         hintId: HintId = hint,
-    ) = InvestigationEvent.record(investigation.id, sequence, HintRevealed(currentStage, hintId), now)
+        number: Int = 1,
+    ) = InvestigationEvent.record(investigation.id, sequence, HintRevealed(currentStage, hintId, HintNumberMother.of(number)), now)
 
     @Test
     fun `revealing a hint persists the progress and counts it`() =
@@ -179,13 +180,13 @@ class RevealHintTest {
 
             repository.assertContains(investigation.revealHint(currentStage, hint, now))
             repository.assertContains(
-                withProgress(investigation, Progress(currentStage, HintCount.zero().next(), FailedAccusationsMother.none(), setOf(RevealedHint(currentStage, hint)))),
+                withProgress(investigation, Progress(currentStage, stageHints, HintCount.zero().next(), FailedAccusationsMother.none(), setOf(RevealedHint(currentStage, hint)))),
             )
             repository.assertCount(1)
         }
 
     @Test
-    fun `revealing a hint records exactly one hint revealed event for the display and the lead with the next sequence`() =
+    fun `revealing a hint records exactly one hint revealed event for everyone carrying the hint number with the next sequence`() =
         runTest {
             val investigation = ongoing()
             allocator.startAfter(investigation.id, SequenceNumber.first())
@@ -196,7 +197,7 @@ class RevealHintTest {
             events.assertCount(1)
             val expected = revealedEvent(investigation, SequenceNumber.first().next())
             events.assertContains(expected)
-            assertEquals(Audience.DisplayAndLead, expected.payload.audience())
+            assertEquals(Audience.Everyone, expected.payload.audience())
             allocator.assertLastAllocated(investigation.id, SequenceNumber.first().next())
         }
 
@@ -214,6 +215,7 @@ class RevealHintTest {
                     investigation,
                     Progress(
                         currentStage,
+                        stageHints,
                         HintCount.zero().next().next(),
                         FailedAccusationsMother.none(),
                         setOf(RevealedHint(currentStage, hint), RevealedHint(currentStage, secondHint)),
@@ -222,7 +224,53 @@ class RevealHintTest {
             )
             events.assertCount(2)
             events.assertContains(revealedEvent(investigation, SequenceNumber.first()))
-            events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondHint))
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondHint, 2))
+        }
+
+    @Test
+    fun `revealing a hint needs only the hints held by the investigation and no case outline`() =
+        runTest {
+            val ownSnapshot = StageHintsMother.consecutive(1)
+            val onlyHint = ownSnapshot.hints.single()
+            val investigation = ongoing(ProgressMother.random(currentStage, ownSnapshot, HintCount.zero()))
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation, hintId = onlyHint.id.value.toString()))
+
+            repository.assertContains(investigation.revealHint(currentStage, onlyHint.id, now))
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first(), onlyHint.id, 1))
+            events.assertCount(1)
+        }
+
+    @Test
+    fun `revealing a hint before the one that precedes it is rejected and nothing changes`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now)
+
+            assertFailsWith<HintOutOfOrder> { handler.handle(command(investigation, hintId = thirdHint.value.toString())) }
+            assertFailsWith<HintOutOfOrder> { handler.handle(command(investigation, hintId = secondHint.value.toString())) }
+
+            repository.assertContains(investigation)
+            events.assertEmpty()
+            delayedEvents.assertEmpty()
+            allocator.assertNothingAllocated()
+        }
+
+    @Test
+    fun `hints can be revealed one after the other in number order and each carries its number`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now, now, now, now, now)
+
+            handler.handle(command(investigation))
+            handler.handle(command(investigation, hintId = secondHint.value.toString()))
+            handler.handle(command(investigation, hintId = thirdHint.value.toString()))
+
+            events.assertCount(3)
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first(), hint, 1))
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondHint, 2))
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first().next().next(), thirdHint, 3))
         }
 
     @Test
@@ -269,26 +317,25 @@ class RevealHintTest {
         }
 
     @Test
-    fun `an investigation whose case is not owned is rejected and nothing changes`() =
+    fun `an investigation whose case is not owned is rejected and no event is recorded`() =
         runTest {
             val investigation =
-                stored(InvestigationMother.ongoing(userId = owner, caseId = CaseIdMother.random(), startedAt = startedAt, since = startedAt, progress = ProgressMother.random(currentStage)))
-            clock.willReturn(now)
+                stored(InvestigationMother.ongoing(userId = owner, caseId = CaseIdMother.random(), startedAt = startedAt, since = startedAt, progress = ProgressMother.random(currentStage, stageHints)))
+            clock.willReturn(now, now)
 
             assertFailsWith<CaseNotOwned> { handler.handle(command(investigation)) }
 
-            repository.assertContains(investigation)
             events.assertEmpty()
             allocator.assertNothingAllocated()
         }
 
     @Test
-    fun `an unknown stage is rejected and nothing changes`() =
+    fun `a stage that is not the current one is rejected even when the case has no such stage`() =
         runTest {
             val investigation = ongoing()
             clock.willReturn(now)
 
-            assertFailsWith<StageNotFound> { handler.handle(command(investigation, stage = "missing-stage")) }
+            assertFailsWith<StageNotCurrent> { handler.handle(command(investigation, stage = "missing-stage")) }
 
             repository.assertContains(investigation)
             events.assertEmpty()
@@ -340,7 +387,7 @@ class RevealHintTest {
     fun `a canceled investigation cannot reveal hints and nothing changes`() =
         runTest {
             val investigation =
-                stored(InvestigationMother.canceled(userId = owner, caseId = caseId, startedAt = startedAt, at = startedAt, progress = ProgressMother.random(currentStage)))
+                stored(InvestigationMother.canceled(userId = owner, caseId = caseId, startedAt = startedAt, at = startedAt, progress = ProgressMother.random(currentStage, stageHints)))
             clock.willReturn(now)
 
             assertFailsWith<InvestigationAlreadyCanceled> { handler.handle(command(investigation)) }
@@ -354,7 +401,7 @@ class RevealHintTest {
     fun `a finished investigation cannot reveal hints and nothing changes`() =
         runTest {
             val investigation =
-                stored(InvestigationMother.finished(userId = owner, caseId = caseId, startedAt = startedAt, at = startedAt, progress = ProgressMother.random(currentStage)))
+                stored(InvestigationMother.finished(userId = owner, caseId = caseId, startedAt = startedAt, at = startedAt, progress = ProgressMother.random(currentStage, stageHints)))
             clock.willReturn(now)
 
             assertFailsWith<InvestigationAlreadyFinished> { handler.handle(command(investigation)) }

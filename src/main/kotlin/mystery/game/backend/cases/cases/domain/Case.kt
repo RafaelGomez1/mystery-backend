@@ -9,10 +9,12 @@ import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLa
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateHintNumber
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
 import mystery.game.backend.cases.cases.domain.exception.DocumentTargetNotFound
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
+import mystery.game.backend.cases.cases.domain.exception.HintNumbersNotConsecutive
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownCharacter
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownHint
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownStage
@@ -90,7 +92,7 @@ data class Case private constructor(
             val purchased = purchasedAt.utc()
             if (purchased.isAfter(now.utc())) throw PurchaseDateInTheFuture(purchaseId)
             requireStagesAndCharacters(stages, characters)
-            val ordered = stages.sortedBy { it.number }
+            val ordered = stages.orderedByNumber()
             requireChallengesConsistent(ordered, characters)
             requirePhoneEventsConsistent(phoneEvents, ordered, characters)
             return Case(id, caseReference, ownerId, purchaseId, purchased, title, ordered, characters, phoneEvents)
@@ -107,7 +109,10 @@ data class Case private constructor(
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
         ): Case =
-            Case(id, caseReference, ownerId, purchaseId, purchasedAt.utc(), title, stages.sortedBy { it.number }, characters, phoneEvents)
+            Case(id, caseReference, ownerId, purchaseId, purchasedAt.utc(), title, stages.orderedByNumber(), characters, phoneEvents)
+
+        private fun List<Stage>.orderedByNumber(): List<Stage> =
+            sortedBy { it.number }.map { stage -> stage.copy(hints = stage.hints.sortedBy { it.number }) }
 
         private fun requireStagesAndCharacters(
             stages: List<Stage>,
@@ -121,6 +126,10 @@ data class Case private constructor(
             characters.firstDuplicate { it.id }?.let { throw DuplicateCharacterId(it) }
             stages.forEach { stage ->
                 stage.hints.firstDuplicate { it.id }?.let { throw DuplicateHintId(stage.id, it) }
+                stage.hints.firstDuplicate { it.number }?.let { throw DuplicateHintNumber(stage.id, it) }
+                if (stage.hints.map { it.number.value }.sorted() != (1..stage.hints.size).toList()) {
+                    throw HintNumbersNotConsecutive(stage.id)
+                }
             }
             val seenEvidences = HashSet<EvidenceId>()
             stages.forEach { stage ->

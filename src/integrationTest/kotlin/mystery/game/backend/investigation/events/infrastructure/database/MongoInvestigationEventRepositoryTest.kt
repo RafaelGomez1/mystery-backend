@@ -20,6 +20,7 @@ import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.StageIdMother
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -281,7 +282,7 @@ class MongoInvestigationEventRepositoryTest(
     @Test
     fun `a hint revealed event round-trips through the store`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        val saved = event(investigationId, 2, InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), HintIdMother.random()))
+        val saved = event(investigationId, 2, InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), HintIdMother.random(), HintNumberMother.of(2)))
         repository.save(saved)
 
         val found = searchAll(investigationId).single()
@@ -294,13 +295,13 @@ class MongoInvestigationEventRepositoryTest(
     fun `a stored hint revealed event has the expected shape`() = runTest {
         val investigationId = InvestigationIdMother.random()
         val hint = HintIdMother.random()
-        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), hint)))
+        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), hint, HintNumberMother.of(2))))
 
         val document = stored(investigationId, 1)
 
         assertEquals("stage.hintRevealed", document.type)
-        assertEquals(setOf("DISPLAY", "LEAD"), document.audience.toSet())
-        assertEquals(mapOf("stage" to "3", "hint" to hint.value.toString()), document.payload)
+        assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
+        assertEquals(mapOf("stage" to "3", "hint" to hint.value.toString(), "hintNumber" to 2), document.payload)
     }
 
     @Test
@@ -332,11 +333,11 @@ class MongoInvestigationEventRepositoryTest(
     fun `golden stored hint revealed document decodes`() = runTest {
         val investigationId = InvestigationIdMother.random()
         val hint = HintIdMother.of("5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001")
-        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to hint.value.toString())))
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to hint.value.toString(), "hintNumber" to 2)))
 
         val found = searchAll(investigationId).single()
 
-        assertEquals(InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), hint), found.payload)
+        assertEquals(InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), hint, HintNumberMother.of(2)), found.payload)
     }
 
     @Test
@@ -358,7 +359,34 @@ class MongoInvestigationEventRepositoryTest(
     @Test
     fun `search fails with IllegalStateException when the stored hint revealed payload has no hint`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3")))
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hintNumber" to 1)))
+
+        assertFailsWith<IllegalStateException> { searchAll(investigationId) }
+    }
+
+    @Test
+    fun `search fails with IllegalStateException when the stored hint revealed payload has no hint number`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val hint = HintIdMother.random()
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to hint.value.toString())))
+
+        assertFailsWith<IllegalStateException> { searchAll(investigationId) }
+    }
+
+    @Test
+    fun `search fails with IllegalStateException when the stored hint number is below one`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val hint = HintIdMother.random()
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to hint.value.toString(), "hintNumber" to 0)))
+
+        assertFailsWith<IllegalStateException> { searchAll(investigationId) }
+    }
+
+    @Test
+    fun `search fails with IllegalStateException when the stored hint number is not a number`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val hint = HintIdMother.random()
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to hint.value.toString(), "hintNumber" to "two")))
 
         assertFailsWith<IllegalStateException> { searchAll(investigationId) }
     }
@@ -366,7 +394,7 @@ class MongoInvestigationEventRepositoryTest(
     @Test
     fun `search fails with IllegalStateException when the stored hint is not a uuid`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to "not-a-uuid")))
+        jpaRepository.save(golden(investigationId, "stage.hintRevealed", mapOf("stage" to "3", "hint" to "not-a-uuid", "hintNumber" to 1)))
 
         assertFailsWith<IllegalStateException> {
             repository.find(FindInvestigationEventCriteria.LatestOf(investigationId))

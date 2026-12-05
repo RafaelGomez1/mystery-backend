@@ -13,6 +13,8 @@ import mystery.game.backend.cases.cases.domain.exception.CulpritSelectionNotOnLa
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateHintNumber
+import mystery.game.backend.cases.cases.domain.exception.HintNumbersNotConsecutive
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
@@ -40,6 +42,7 @@ import mystery.game.backend.cases.cases.mother.EvidenceIdMother
 import mystery.game.backend.cases.cases.mother.EvidenceMother
 import mystery.game.backend.cases.cases.mother.EvidenceNameMother
 import mystery.game.backend.cases.cases.mother.HintMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.cases.cases.mother.HintTextMother
 import mystery.game.backend.cases.cases.mother.MessageContentMother
 import mystery.game.backend.cases.cases.mother.MessageTextMother
@@ -143,7 +146,7 @@ class CreateCaseTest {
                         listOf(
                             stage(
                                 "s1",
-                                hints = listOf(HintDefinition(HintIdMother.raw("h1"), "Look closer")),
+                                hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, "Look closer")),
                             ),
                             stage("s2", ChallengeDefinition.CulpritSelection("c1", "It was Ada")),
                         ),
@@ -214,7 +217,7 @@ class CreateCaseTest {
                                 StageNumberMother.of(1),
                                 StageTitleMother.of("Stage s1"),
                                 ChallengeMother.question(QuestionTextMother.of("Who?"), SolutionTextMother.of("Nobody")),
-                                listOf(HintMother.random(HintIdMother.named("h1"), HintTextMother.of("Look closer"))),
+                                listOf(HintMother.random(HintIdMother.named("h1"), HintNumberMother.of(1), HintTextMother.of("Look closer"))),
                                 emptyList(),
                             ),
                             StageMother.random(
@@ -450,11 +453,13 @@ class CreateCaseTest {
                     "stages[0].challenge.text" to
                         command(stages = listOf(stage("s1", ChallengeDefinition.Question("", "x")))),
                     "stages[0].hints[0].id" to
-                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition("not-a-uuid", "a"))))),
+                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition("not-a-uuid", 1, "a"))))),
                     "phoneEvents[0].trigger.hint" to
                         command(phoneEvents = listOf(message("e1", TriggerDefinition.HintRevealed("s1", "not-a-uuid")))),
+                    "stages[0].hints[0].number" to
+                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), 0, "a"))))),
                     "stages[0].hints[0].text" to
-                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), ""))))),
+                        command(stages = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, ""))))),
                     "characters[0].name" to command(characters = listOf(character("c1").copy(name = ""))),
                     "phoneEvents[0].delaySeconds" to
                         command(phoneEvents = listOf(message("e1", TriggerDefinition.StageUnlocked("s1")).copy(delaySeconds = -1))),
@@ -515,7 +520,7 @@ class CreateCaseTest {
                     command(
                         stages =
                             listOf(
-                                stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), "a"), HintDefinition(HintIdMother.raw("h1"), "b"))),
+                                stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, "a"), HintDefinition(HintIdMother.raw("h1"), 2, "b"))),
                             ),
                     ),
                 )
@@ -538,11 +543,70 @@ class CreateCaseTest {
     fun `the same hint id may be used in different stages`() =
         runTest {
             declareNewCase()
-            val hints = listOf(HintDefinition(HintIdMother.raw("h1"), "a"))
+            val hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, "a"))
 
             val result = handler.handle(command(stages = listOf(stage("s1", hints = hints), culpritStage("s2", hints = hints))))
 
             assertEquals(Created(CaseId.from(newId)), result)
+        }
+
+    @Test
+    fun `two hints of a stage with the same number are rejected`() =
+        runTest {
+            declareNewCase()
+            val hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, "a"), HintDefinition(HintIdMother.raw("h2"), 1, "b"))
+
+            assertFailsWith<DuplicateHintNumber> { handler.handle(command(stages = listOf(stage("s1", hints = hints), culpritStage("s2")))) }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `hint numbers with a gap are rejected`() =
+        runTest {
+            declareNewCase()
+            val hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, "a"), HintDefinition(HintIdMother.raw("h2"), 3, "b"))
+
+            assertFailsWith<HintNumbersNotConsecutive> { handler.handle(command(stages = listOf(stage("s1", hints = hints), culpritStage("s2")))) }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `hint numbers not starting at one are rejected`() =
+        runTest {
+            declareNewCase()
+            val hints = listOf(HintDefinition(HintIdMother.raw("h1"), 2, "a"), HintDefinition(HintIdMother.raw("h2"), 3, "b"))
+
+            assertFailsWith<HintNumbersNotConsecutive> { handler.handle(command(stages = listOf(stage("s1", hints = hints), culpritStage("s2")))) }
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `the same hint numbers may be used in different stages`() =
+        runTest {
+            declareNewCase()
+            val hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, "a"), HintDefinition(HintIdMother.raw("h2"), 2, "b"))
+
+            val result = handler.handle(command(stages = listOf(stage("s1", hints = hints), culpritStage("s2", hints = hints))))
+
+            assertEquals(Created(CaseId.from(newId)), result)
+        }
+
+    @Test
+    fun `hints sent out of order are stored sorted by number`() =
+        runTest {
+            declareNewCase()
+            val hints =
+                listOf(
+                    HintDefinition(HintIdMother.raw("h3"), 3, "c"),
+                    HintDefinition(HintIdMother.raw("h1"), 1, "a"),
+                    HintDefinition(HintIdMother.raw("h2"), 2, "b"),
+                )
+
+            val created = assertIs<Created>(handler.handle(command(stages = listOf(stage("s1", hints = hints), culpritStage("s2")))))
+
+            val stored = repository.find(FindCaseCriteria.ByIdAndOwner(created.id, owner))
+            assertEquals(listOf(1, 2, 3), stored?.stages?.first()?.hints?.map { it.number.value })
+            assertEquals(listOf("a", "b", "c"), stored?.stages?.first()?.hints?.map { it.text.value })
         }
 
     @Test
@@ -683,7 +747,7 @@ class CreateCaseTest {
     fun `a phone event must reference an existing hint of that stage`() =
         runTest {
             declareNewCase()
-            val withHint = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), "a"))), culpritStage("s2"))
+            val withHint = listOf(stage("s1", hints = listOf(HintDefinition(HintIdMother.raw("h1"), 1, "a"))), culpritStage("s2"))
 
             assertFailsWith<PhoneEventReferencesUnknownHint> {
                 handler.handle(

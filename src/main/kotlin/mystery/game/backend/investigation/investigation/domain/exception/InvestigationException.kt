@@ -50,6 +50,9 @@ class StageNotFound(caseId: CaseId, stage: StageId) :
 class HintNotFound(stage: StageId, hint: HintId) :
     InvestigationException("Hint ${hint.value} does not exist in stage ${stage.value}")
 
+class HintOutOfOrder(id: InvestigationId, hint: HintId) :
+    InvestigationException("Hint ${hint.value} of investigation ${id.value} was requested before the hint that precedes it")
+
 class StageNotCurrent(id: InvestigationId, stage: StageId) :
     InvestigationException("Stage ${stage.value} is not the current stage of investigation ${id.value}")
 

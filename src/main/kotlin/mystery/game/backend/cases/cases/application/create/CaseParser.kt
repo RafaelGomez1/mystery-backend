@@ -9,6 +9,7 @@ import mystery.game.backend.cases.cases.domain.EvidenceId
 import mystery.game.backend.cases.cases.domain.EvidenceName
 import mystery.game.backend.cases.cases.domain.Hint
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.cases.cases.domain.HintText
 import mystery.game.backend.cases.cases.domain.MessageContent
 import mystery.game.backend.cases.cases.domain.MessageText
@@ -65,6 +66,7 @@ class CaseParser {
                 raw.hints.mapIndexed { index, hint ->
                     Hint(
                         id = HintId.createOrElse(hint.id) { InvalidCaseContent("$path.hints[$index].id") },
+                        number = HintNumber.createOrElse(hint.number) { InvalidCaseContent("$path.hints[$index].number") },
                         text = HintText.createOrElse(hint.text) { InvalidCaseContent("$path.hints[$index].text") },
                     )
                 },

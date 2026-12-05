@@ -255,7 +255,8 @@ paths:
           description: >
             The case breaks a rule (`CaseErrorResponse`): `PURCHASE_DATE_IN_THE_FUTURE`, `CASE_WITHOUT_STAGES`,
             `CASE_WITHOUT_CHARACTERS`, `CASE_WITHOUT_CULPRIT_SELECTION`, `DUPLICATE_STAGE_ID`,
-            `DUPLICATE_STAGE_NUMBER`, `STAGE_NUMBERS_NOT_CONSECUTIVE`, `DUPLICATE_CHARACTER_ID`, `DUPLICATE_HINT_ID`, `DUPLICATE_EVIDENCE_ID`, `DUPLICATE_PHONE_EVENT_ID`,
+            `DUPLICATE_STAGE_NUMBER`, `STAGE_NUMBERS_NOT_CONSECUTIVE`, `DUPLICATE_CHARACTER_ID`, `DUPLICATE_HINT_ID`,
+            `DUPLICATE_HINT_NUMBER`, `HINT_NUMBERS_NOT_CONSECUTIVE`, `DUPLICATE_EVIDENCE_ID`, `DUPLICATE_PHONE_EVENT_ID`,
             `CULPRIT_SELECTION_NOT_ON_LAST_STAGE`, `CULPRIT_NOT_A_CHARACTER`, `PHONE_EVENT_REFERENCES_UNKNOWN_STAGE`,
             `PHONE_EVENT_REFERENCES_UNKNOWN_HINT` or `PHONE_EVENT_REFERENCES_UNKNOWN_CHARACTER`.
           content:
@@ -614,11 +615,13 @@ paths:
         per-investigation seat cookie `part-{investigationId}`, exactly as on the event stream; the `Authorization`
         header is ignored and any role of the seat may read it. A seat exists only for an active investigation, so a
         finished or unknown investigation is answered `401`. What the answer holds depends on the seat's role. The
-        display and the lead also get `hintsUsed`, `accusationAttemptsLeft`, the hints already revealed with their text (`revealedHints`, in
-        the order of the case) and, once the solution is revealed, `solution` (the answer of a question stage or the
-        walkthrough of the culprit selection stage); a detective gets none of those fields, they are absent. `SOLVED` with `accusationAttemptsLeft` 0 means the lead used every accusation attempt. A hint
-        or a solution that has not been revealed is never returned to any role, nor is the culprit, the display code or the
-        owner. The `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded` events on
+        display and the lead also get `hintsUsed`, `accusationAttemptsLeft`, every hint of the current stage (`hints`,
+        ordered by `number`, each with its `id`, `number`, `text` and whether it is `revealed`) and, once the solution is
+        revealed, `solution` (the answer of a question stage or the walkthrough of the culprit selection stage). A
+        detective gets neither `hintsUsed`, `accusationAttemptsLeft` nor `solution`, and only the hints already revealed
+        (without `revealed`); `SOLVED` with `accusationAttemptsLeft` 0 means the lead used every accusation attempt. A hint
+        that has not been revealed is never returned to a detective, nor is the solution before it is revealed, the culprit,
+        the display code or the owner. The `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded` events on
         the event stream tell a client when to read this again.
       security:
         - cookieAuth: []
@@ -1243,6 +1246,7 @@ paths:
       description: >
         Marks the hint as revealed for the current stage of the investigation and records the `stage.hintRevealed`
         event, both in one transaction. Revealing an already revealed hint changes nothing and records no new event.
+        Hints are revealed in the order of their number: hint 1 first, then hint 2 and so on (`HINT_OUT_OF_ORDER`).
         Only the user who owns the investigation (the lead) can reveal a hint.
       x-required-scopes:
         - investigations:reveal-hint
@@ -1278,8 +1282,8 @@ paths:
         '404':
           description: >
             The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`,
-            `CASE_NOT_FOUND`), the stage is not a stage of the case (`STAGE_NOT_FOUND`) or the hint is not a hint of the
-            stage (`HINT_NOT_FOUND`).
+            `CASE_NOT_FOUND`) or the hint is not a hint of the current stage (`HINT_NOT_FOUND`). A stage other than the
+            current one is answered `STAGE_NOT_CURRENT`.
           content:
             application/json:
               schema:
@@ -1287,7 +1291,8 @@ paths:
         '409':
           description: >
             The investigation was canceled, solved or finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`) or the stage is not the current stage (`STAGE_NOT_CURRENT`).
+            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`), the stage is not the current stage (`STAGE_NOT_CURRENT`)
+            or the hint before this one is not revealed yet (`HINT_OUT_OF_ORDER`).
           content:
             application/json:
               schema:
@@ -2201,6 +2206,8 @@ components:
         - STAGE_NUMBERS_NOT_CONSECUTIVE
         - DUPLICATE_CHARACTER_ID
         - DUPLICATE_HINT_ID
+        - DUPLICATE_HINT_NUMBER
+        - HINT_NUMBERS_NOT_CONSECUTIVE
         - DUPLICATE_EVIDENCE_ID
         - DUPLICATE_PHONE_EVENT_ID
         - CULPRIT_SELECTION_NOT_ON_LAST_STAGE
@@ -2378,11 +2385,17 @@ components:
       type: object
       required:
         - id
+        - number
         - text
       properties:
         id:
           type: string
           description: Identifier (UUID) of the hint, unique within its stage.
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Position of the hint in its stage. The numbers of a stage are unique and run from 1 without gaps.
         text:
           type: string
     CaseChallengeRequest:
@@ -2629,6 +2642,7 @@ components:
         - INVESTIGATION_NOT_FOUND
         - STAGE_NOT_FOUND
         - HINT_NOT_FOUND
+        - HINT_OUT_OF_ORDER
         - STAGE_NOT_CURRENT
         - SOLUTION_NOT_REVEALED
         - NO_NEXT_STAGE
@@ -2783,8 +2797,8 @@ components:
     CurrentStageResponse:
       type: object
       description: >
-        The stage the investigation is on. `revealedHints` and `solution` are absent for a detective; `solution` is also
-        absent until the lead reveals it.
+        The stage the investigation is on. `hints` holds every hint of the stage for the display and the lead and only the
+        revealed ones for a detective. `solution` is absent for a detective and until the lead reveals it.
       required:
         - id
         - number
@@ -2807,11 +2821,13 @@ components:
           description: Number of stages of the case.
         challenge:
           $ref: '#/components/schemas/StageChallengeResponse'
-        revealedHints:
+        hints:
           type: array
-          description: The hints of this stage the lead has revealed, in the order of the case. Absent for a detective.
+          description: >
+            The hints of this stage, ordered by number. The display and the lead get all of them; a detective gets only
+            the ones the lead has revealed.
           items:
-            $ref: '#/components/schemas/RevealedHintResponse'
+            $ref: '#/components/schemas/StageHintResponse'
         solution:
           type: string
           description: >
@@ -2846,17 +2862,26 @@ components:
       properties:
         type:
           type: string
-    RevealedHintResponse:
+    StageHintResponse:
       type: object
       required:
         - id
+        - number
         - text
       properties:
         id:
           type: string
           format: uuid
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Position of the hint in its stage. Hints are revealed in this order.
         text:
           type: string
+        revealed:
+          type: boolean
+          description: Whether the lead has revealed the hint. Absent for a detective, who only gets revealed hints.
     InvestigationEventErrorCode:
       type: string
       description: Stable codes for investigation event failures, one per business failure of the model.
@@ -2866,6 +2891,7 @@ components:
         - INVESTIGATION_NOT_FOUND
         - INVALID_STAGE_ID
         - INVALID_HINT_ID
+        - INVALID_HINT_NUMBER
         - INVALID_SEQUENCE_NUMBER
         - INVALID_PAGE_SIZE
         - EVENT_SEQUENCE_ALREADY_RECORDED
@@ -2925,7 +2951,7 @@ components:
     InvestigationEventPayload:
       type: object
       description: >
-        Facts of the event. `stage` is set on stage and hint events and `hint` only on hint events; both are `null`
+        Facts of the event. `stage` is set on stage and hint events and `hint` and `hintNumber` only on hint events; all are `null`
         on events that carry no data, such as `investigation.ended`. `characterId` is set only on `accusation.succeeded`
         and `accusation.failed`. `attemptsLeft` is set only on `accusation.failed` for the display and the lead. `phone.messageReceived` and
         `phone.callReceived` events only announce a new phone entry: they set only `phoneEventId`, and the
@@ -2938,6 +2964,11 @@ components:
         hint:
           type: string
           format: uuid
+        hintNumber:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Position of the revealed hint in its stage. Set only on `stage.hintRevealed`.
         phoneEventId:
           type: string
           description: Identifier of the phone event in the case, stable across investigations.
@@ -3214,6 +3245,7 @@ components:
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for the display only (`DISPLAY_ONLY`).
+            `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
             feed's seat check (about 5 seconds) closes its stream.
@@ -3250,6 +3282,7 @@ components:
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for the display only (`DISPLAY_ONLY`).
+            `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
             feed's seat check (about 5 seconds) closes its stream.

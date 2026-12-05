@@ -6,13 +6,15 @@ import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.RevealedHint
+import mystery.game.backend.investigation.investigation.domain.StageHints
 
 object ProgressMother {
     fun random(
         currentStage: StageId = StageIdMother.random(),
+        stageHints: StageHints = StageHintsMother.random(),
         hintsUsed: HintCount = HintCountMother.random(),
         revealedHints: Set<RevealedHint> = emptySet(),
         revealedSolutions: Set<StageId> = emptySet(),
         failedAccusations: FailedAccusations = FailedAccusationsMother.none(),
-    ): Progress = Progress(currentStage, hintsUsed, failedAccusations, revealedHints, revealedSolutions)
+    ): Progress = Progress(currentStage, stageHints, hintsUsed, failedAccusations, revealedHints, revealedSolutions)
 }

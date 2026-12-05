@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 
 class FindInvestigationE2ETest : AbstractE2ETest() {
     @Test
-    fun `each seat reads the investigation as its role may see it, and the lead's reveals show only to the display and the lead`() {
+    fun `each seat reads the investigation as its role may see it, the display and the lead seeing every hint and the detective only the revealed ones`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(owner, ownerId)
@@ -40,6 +40,8 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
                 "investigation/responses/investigation-state-display-before-reveals.json",
                 "investigationId" to investigationId,
                 "caseId" to caseId,
+                "hintId" to HINT,
+                "secondHintId" to SECOND_HINT,
             ),
             displayBefore,
             JSONCompareMode.LENIENT,
@@ -53,14 +55,14 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
 
         val displayAfter = read(investigationId, displayCookie)
         JSONAssert.assertEquals(afterRevealsFile(investigationId, caseId), displayAfter, JSONCompareMode.LENIENT)
-        assertEquals(1, JsonPath.read<List<Any>>(displayAfter, "$.currentStage.revealedHints").size)
+        assertEquals(1, JsonPath.read<List<Any>>(displayAfter, "$.currentStage.hints[?(@.revealed == true)]").size)
         val leadAfter = read(investigationId, leadCookie)
         JSONAssert.assertEquals(afterRevealsFile(investigationId, caseId), leadAfter, JSONCompareMode.LENIENT)
         assertNoInternalIdentifiers(displayAfter)
         assertNoInternalIdentifiers(leadAfter)
 
         val detectiveAfter = read(investigationId, detectiveCookie)
-        JSONAssert.assertEquals(detectiveFile(investigationId, caseId), detectiveAfter, JSONCompareMode.LENIENT)
+        JSONAssert.assertEquals(detectiveAfterHintFile(investigationId, caseId), detectiveAfter, JSONCompareMode.LENIENT)
         assertHiddenFromDetective(detectiveAfter)
         assertNoInternalIdentifiers(detectiveAfter)
     }
@@ -75,6 +77,17 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
             "caseId" to caseId,
         )
 
+    private fun detectiveAfterHintFile(
+        investigationId: String,
+        caseId: String,
+    ): String =
+        FileLoaderForTest.load(
+            "investigation/responses/investigation-state-detective-after-hint.json",
+            "investigationId" to investigationId,
+            "caseId" to caseId,
+            "hintId" to HINT,
+        )
+
     private fun afterRevealsFile(
         investigationId: String,
         caseId: String,
@@ -84,10 +97,11 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
             "investigationId" to investigationId,
             "caseId" to caseId,
             "hintId" to HINT,
+            "secondHintId" to SECOND_HINT,
         )
 
     private fun assertHiddenFromDetective(body: String) {
-        listOf("$..hintsUsed", "$..accusationAttemptsLeft", "$..revealedHints", "$..solution").forEach { path ->
+        listOf("$..hintsUsed", "$..accusationAttemptsLeft", "$..revealed", "$..solution").forEach { path ->
             assertEquals(emptyList<Any>(), JsonPath.read<List<Any>>(body, path), "a detective must not see $path")
         }
     }
@@ -153,5 +167,6 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
 
     private companion object {
         const val HINT = "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001"
+        const val SECOND_HINT = "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0002"
     }
 }

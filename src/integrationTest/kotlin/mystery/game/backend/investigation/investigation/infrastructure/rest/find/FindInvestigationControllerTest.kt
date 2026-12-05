@@ -9,6 +9,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.CaseNot
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
@@ -34,7 +35,8 @@ import mystery.game.backend.investigation.investigation.mother.AttemptsLeftMothe
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedStageMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
-import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
+import mystery.game.backend.investigation.investigation.domain.DisclosedHint
+import mystery.game.backend.investigation.investigation.mother.DisclosedHintMother
 import mystery.game.backend.investigation.investigation.mother.HintTextMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationStateMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationStatusMother
@@ -44,6 +46,7 @@ import mystery.game.backend.investigation.investigation.mother.StageTitleMother
 import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.StageNumberMother
@@ -74,7 +77,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
     private lateinit var handler: FindInvestigationQueryHandler
 
     @Test
-    fun `the lead and the display get the whole state with the revealed hints and the solution of a question stage`() =
+    fun `the lead and the display get every hint with its revealed flag and the solution of a question stage`() =
         runTest {
             Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key"))
 
@@ -97,9 +100,10 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                             "title": "The arrival",
                             "totalStages": 4,
                             "challenge": {"type": "question", "text": "Who opened the door?"},
-                            "revealedHints": [
-                              {"id": "$HINT_1", "text": "Look at the lock"},
-                              {"id": "$HINT_2", "text": "Check the guest list"}
+                            "hints": [
+                              {"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true},
+                              {"id": "$HINT_2", "number": 2, "text": "Check the guest list", "revealed": true},
+                              {"id": "$HINT_3", "number": 3, "text": "Ask the cook", "revealed": false}
                             ],
                             "solution": "The butler had the key"
                           }
@@ -111,7 +115,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a detective gets the state without hintsUsed, accusationAttemptsLeft, revealedHints and solution even when they exist`() =
+    fun `a detective gets only the revealed hints without the revealed flag, and no hintsUsed, accusationAttemptsLeft or solution`() =
         runTest {
             Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key"))
 
@@ -130,7 +134,11 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "number": 2,
                         "title": "The arrival",
                         "totalStages": 4,
-                        "challenge": {"type": "question", "text": "Who opened the door?"}
+                        "challenge": {"type": "question", "text": "Who opened the door?"},
+                        "hints": [
+                          {"id": "$HINT_1", "number": 1, "text": "Look at the lock"},
+                          {"id": "$HINT_2", "number": 2, "text": "Check the guest list"}
+                        ]
                       }
                     }
                     """.trimIndent(),
@@ -139,7 +147,71 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a question stage whose solution is not revealed has no solution key and an empty hint list`() =
+    fun `a detective whose investigation has no revealed hint gets an empty hint list`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = null, hints = unrevealedHints(), hintsUsed = 0))
+
+            get(ParticipantRole.DETECTIVE)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "ONGOING",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "currentStage": {
+                        "id": "arrival",
+                        "number": 2,
+                        "title": "The arrival",
+                        "totalStages": 4,
+                        "challenge": {"type": "question", "text": "Who opened the door?"},
+                        "hints": []
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `the lead and the display get every hint as not revealed while none is revealed`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = null, hints = unrevealedHints(), hintsUsed = 0))
+
+            listOf(ParticipantRole.LEAD, ParticipantRole.DISPLAY).forEach { role ->
+                get(role)
+                    .expectStatus().isOk
+                    .expectBody().json(
+                        """
+                        {
+                          "id": "$INVESTIGATION_ID",
+                          "caseId": "$CASE_ID",
+                          "status": "ONGOING",
+                          "startedAt": "2026-11-28T09:00:00Z",
+                          "hintsUsed": 0,
+                          "accusationAttemptsLeft": 1,
+                          "currentStage": {
+                            "id": "arrival",
+                            "number": 2,
+                            "title": "The arrival",
+                            "totalStages": 4,
+                            "challenge": {"type": "question", "text": "Who opened the door?"},
+                            "hints": [
+                              {"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": false},
+                              {"id": "$HINT_2", "number": 2, "text": "Check the guest list", "revealed": false},
+                              {"id": "$HINT_3", "number": 3, "text": "Ask the cook", "revealed": false}
+                            ]
+                          }
+                        }
+                        """.trimIndent(),
+                        JsonCompareMode.STRICT,
+                    )
+            }
+        }
+
+    @Test
+    fun `a question stage whose solution is not revealed has no solution key, and a stage without hints has an empty hint list`() =
         runTest {
             Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = null, hints = emptyList(), hintsUsed = 0))
 
@@ -160,7 +232,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "title": "The arrival",
                         "totalStages": 4,
                         "challenge": {"type": "question", "text": "Who opened the door?"},
-                        "revealedHints": []
+                        "hints": []
                       }
                     }
                     """.trimIndent(),
@@ -191,7 +263,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                             "title": "The accusation",
                             "totalStages": 4,
                             "challenge": {"type": "culpritSelection"},
-                            "revealedHints": [{"id": "$HINT_1", "text": "Look at the lock"}],
+                            "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}],
                             "solution": "It was the gardener"
                           }
                         }
@@ -213,7 +285,8 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "number": 4,
                         "title": "The accusation",
                         "totalStages": 4,
-                        "challenge": {"type": "culpritSelection"}
+                        "challenge": {"type": "culpritSelection"},
+                        "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock"}]
                       }
                     }
                     """.trimIndent(),
@@ -243,7 +316,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "title": "The accusation",
                         "totalStages": 4,
                         "challenge": {"type": "culpritSelection"},
-                        "revealedHints": [{"id": "$HINT_1", "text": "Look at the lock"}]
+                        "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}]
                       }
                     }
                     """.trimIndent(),
@@ -308,8 +381,8 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
 
     private fun questionState(
         solution: String?,
-        hints: List<String> = listOf("Look at the lock", "Check the guest list"),
-        hintsUsed: Int = hints.size,
+        hints: List<DisclosedHint> = threeHintsTwoRevealed(),
+        hintsUsed: Int = hints.count { it.revealed },
     ): InvestigationState =
         InvestigationStateMother.random(
             id = InvestigationIdMother.of(INVESTIGATION_ID),
@@ -328,7 +401,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                             QuestionTextMother.of("Who opened the door?"),
                             solution?.let { SolutionTextMother.of(it) },
                         ),
-                    revealedHints = hintOutlines(hints),
+                    hints = hints,
                 ),
             totalStages = 4,
         )
@@ -347,13 +420,31 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                     number = StageNumberMother.of(4),
                     title = StageTitleMother.of("The accusation"),
                     challenge = DisclosedChallengeMother.culpritSelection(walkthrough?.let { WalkthroughTextMother.of(it) }),
-                    revealedHints = hintOutlines(listOf("Look at the lock")),
+                    hints = listOf(disclosedHint(1, HINT_1, "Look at the lock", revealed = true)),
                 ),
             totalStages = 4,
         )
 
-    private fun hintOutlines(texts: List<String>) =
-        texts.zip(listOf(HINT_1, HINT_2)).map { (text, id) -> HintOutlineMother.random(HintIdMother.of(id), HintTextMother.of(text)) }
+    private fun threeHintsTwoRevealed() =
+        listOf(
+            disclosedHint(1, HINT_1, "Look at the lock", revealed = true),
+            disclosedHint(2, HINT_2, "Check the guest list", revealed = true),
+            disclosedHint(3, HINT_3, "Ask the cook", revealed = false),
+        )
+
+    private fun unrevealedHints() =
+        listOf(
+            disclosedHint(1, HINT_1, "Look at the lock", revealed = false),
+            disclosedHint(2, HINT_2, "Check the guest list", revealed = false),
+            disclosedHint(3, HINT_3, "Ask the cook", revealed = false),
+        )
+
+    private fun disclosedHint(
+        number: Int,
+        id: String,
+        text: String,
+        revealed: Boolean,
+    ) = DisclosedHintMother.random(HintNumberMother.of(number), HintIdMother.of(id), HintTextMother.of(text), revealed)
 
     data class Scenario(
         val exception: InvestigationException,
@@ -369,6 +460,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         private const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val HINT_1 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01"
         private const val HINT_2 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03"
+        private const val HINT_3 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e05"
         private const val ATTEMPTS_LEFT = 1
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID"
         private val QUERY = FindInvestigationQuery(INVESTIGATION_ID, OWNER_ID)
@@ -386,6 +478,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                 InvalidDisplayCode::class,
                 DisplayCodeGenerationExhausted::class,
                 HintNotFound::class,
+                HintOutOfOrder::class,
                 StageNotCurrent::class,
                 SolutionNotRevealed::class,
                 NoNextStage::class,

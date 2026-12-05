@@ -99,6 +99,7 @@ class RevealSolutionTest {
     private val caseId = CaseIdMother.random()
     private val firstStage = StageIdMother.of("stage-1")
     private val secondStage = StageIdMother.of("stage-2")
+    private val outline = CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage))
     private val hintsUsed = HintCountMother.of(1)
     private val now = OffsetDateTime.parse("2030-03-01T10:00:00Z")
     private val startedAt = now.minusDays(1)
@@ -114,13 +115,15 @@ class RevealSolutionTest {
         delayedEvents.resetFake()
         ids.resetFake()
         caseRules.resetFake()
-        caseRules.ownedBy(owner, caseId, CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage)))
+        caseRules.ownedBy(owner, caseId, outline)
     }
+
+    private fun hintsOf(stage: StageId) = outline.stage(stage)!!.hints
 
     private fun progress(
         currentStage: StageId = firstStage,
         revealedSolutions: Set<StageId> = emptySet(),
-    ) = ProgressMother.random(currentStage, hintsUsed, revealedSolutions = revealedSolutions)
+    ) = ProgressMother.random(currentStage, hintsOf(currentStage), hintsUsed, revealedSolutions = revealedSolutions)
 
     private fun ongoing(progress: Progress = progress()): Investigation =
         stored(InvestigationMother.ongoing(userId = owner, caseId = caseId, startedAt = startedAt, since = startedAt, progress = progress))
@@ -163,7 +166,7 @@ class RevealSolutionTest {
 
             handler.handle(command(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(firstStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(firstStage, hintsOf(firstStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
             repository.assertCount(1)
         }
 
@@ -218,10 +221,10 @@ class RevealSolutionTest {
             clock.willReturn(now, now, now, now)
 
             handler.handle(command(investigation))
-            stored(investigation.revealSolution(firstStage, now).unlockStage(firstStage, CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage)), now))
+            stored(investigation.revealSolution(firstStage, now).unlockStage(firstStage, outline, now))
             handler.handle(command(investigation, stage = secondStage.value))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
             events.assertCount(2)
             events.assertContains(revealedEvent(investigation, SequenceNumber.first(), firstStage))
             events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondStage))

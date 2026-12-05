@@ -56,7 +56,7 @@ class CreateCaseApiMapper {
             number,
             title,
             challenge.toDefinition(),
-            hints.map { HintDefinition(it.id, it.text) },
+            hints.map { HintDefinition(it.id, it.number, it.text) },
             evidences.orEmpty().map { EvidenceDefinition(it.id.toString(), it.name) },
         )
 

@@ -14,7 +14,7 @@ class InvestigationEventPayloadTest {
         listOf(
             Triple(StageUnlocked::class, "stage.unlocked", Audience.Everyone),
             Triple(StageSolutionRevealed::class, "stage.solutionRevealed", Audience.DisplayAndLead),
-            Triple(HintRevealed::class, "stage.hintRevealed", Audience.DisplayAndLead),
+            Triple(HintRevealed::class, "stage.hintRevealed", Audience.Everyone),
             Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
             Triple(AccusationSucceeded::class, "accusation.succeeded", Audience.Everyone),
             Triple(AccusationFailed::class, "accusation.failed", Audience.Everyone),
