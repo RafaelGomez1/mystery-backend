@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria
+import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
@@ -12,6 +13,7 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
@@ -35,6 +37,7 @@ import kotlin.test.assertTrue
 class MongoInvestigationRepositoryTest(
     @Autowired private val repository: InvestigationRepository,
     @Autowired private val jpaRepository: JpaInvestigationRepository,
+    @Autowired private val legacyRepository: LegacyJpaInvestigationRepository,
 ) {
     @Test
     fun `save then find round-trips an ongoing investigation`() = runTest {
@@ -618,6 +621,73 @@ class MongoInvestigationRepositoryTest(
 
         assertNull(repository.find(FindInvestigationCriteria.ActiveByDisplayCode(ongoing.displayCode)))
         assertEquals(canceled, repository.find(FindInvestigationCriteria.ById(ongoing.id)))
+    }
+
+    @Test
+    fun `failed accusations round-trip through the store`() = runTest {
+        (0..FailedAccusations.MAX_ACCUSATION_ATTEMPTS).forEach { failed ->
+            val investigation =
+                InvestigationMother.ongoing(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.of(failed)))
+
+            repository.save(investigation)
+
+            assertEquals(investigation, repository.find(FindInvestigationCriteria.ById(investigation.id)), "failed accusations $failed")
+        }
+    }
+
+    @Test
+    fun `an exhausted solved investigation round-trips through the store`() = runTest {
+        val solved = InvestigationMother.solved(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.exhausted()))
+
+        repository.save(solved)
+
+        assertEquals(solved, repository.find(FindInvestigationCriteria.ById(solved.id)))
+    }
+
+    @Test
+    fun `a new failed accusation replaces the stored count`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.of(1)))
+        repository.save(investigation)
+        val failedAgain =
+            InvestigationMother.ongoing(
+                id = investigation.id,
+                caseId = investigation.caseId,
+                userId = investigation.userId,
+                displayCode = investigation.displayCode,
+                startedAt = investigation.startedAt,
+                progress = investigation.progress.copy(failedAccusations = FailedAccusationsMother.of(2)),
+            )
+
+        repository.save(failedAgain)
+
+        assertEquals(failedAgain, repository.find(FindInvestigationCriteria.ById(investigation.id)))
+    }
+
+    @Test
+    fun `failed accusations are stored as a plain count in the progress`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.of(2)))
+        repository.save(investigation)
+
+        assertEquals(2, stored(investigation).progress.failedAccusations)
+    }
+
+    @Test
+    fun `an investigation stored before failed accusations existed reads as having none`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.none()))
+        legacyRepository.save(investigation.toDocument().asStoredBeforeFailedAccusations())
+
+        assertEquals(investigation, repository.find(activeOf(investigation)))
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when the stored failed accusations are above the maximum or negative`() = runTest {
+        listOf(FailedAccusations.MAX_ACCUSATION_ATTEMPTS + 1, -1).forEach { corrupt ->
+            val investigation = InvestigationMother.ongoing()
+            val document = investigation.toDocument()
+            jpaRepository.save(document.copy(progress = document.progress.copy(failedAccusations = corrupt)))
+
+            assertFailsWith<IllegalStateException>("failed accusations $corrupt") { repository.find(activeOf(investigation)) }
+        }
     }
 
     private suspend fun assertActiveRoundTrip(investigation: Investigation) {

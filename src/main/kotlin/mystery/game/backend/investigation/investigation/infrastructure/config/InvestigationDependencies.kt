@@ -4,6 +4,7 @@ import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQuery
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
+import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQueryHandler
 import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
@@ -125,4 +126,10 @@ class InvestigationDependencies {
         repository: InvestigationRepository,
         caseRules: CaseRules,
     ): FindInvestigationQueryHandler = FindInvestigationQueryHandler(repository, caseRules)
+
+    @Bean
+    fun findCulpritQueryHandler(
+        repository: InvestigationRepository,
+        caseRules: CaseRules,
+    ): FindCulpritQueryHandler = FindCulpritQueryHandler(repository, caseRules)
 }

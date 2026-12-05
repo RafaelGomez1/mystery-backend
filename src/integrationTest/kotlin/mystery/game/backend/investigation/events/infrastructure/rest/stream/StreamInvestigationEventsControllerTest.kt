@@ -13,6 +13,7 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidInvesti
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
+import mystery.game.backend.investigation.events.mother.AttemptsLeftMother
 import mystery.game.backend.investigation.events.mother.CharacterIdMother
 import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.events.mother.DetectiveNameMother
@@ -84,7 +85,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T09:00:00Z",
-                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
+                  "payload": {"stage": "2", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -112,7 +113,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T10:30:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -179,7 +180,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
                   "createdAt": "2026-11-29T09:30:00Z",
-                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
+                  "payload": {"stage": "3", "hint": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
                   "replayed": true
                 }
                 """.trimIndent(),
@@ -327,7 +328,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.messageReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "message-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -352,7 +353,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "type": "phone.callReceived",
                   "audience": "EVERYONE",
                   "createdAt": "2026-11-29T11:00:00Z",
-                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "detectiveName": null},
+                  "payload": {"stage": null, "hint": null, "phoneEventId": "call-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
                   "replayed": false
                 }
                 """.trimIndent(),
@@ -453,22 +454,106 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             assertEquals("2", firstEvent(stream(PATH, ParticipantRole.DETECTIVE)).id())
         }
 
-    @ParameterizedTest
-    @MethodSource("accusationEvents")
-    fun `an accusation event is streamed with the accused character and does not end the stream`(case: AccusationEventCase) =
+    @Test
+    fun `a successful accusation is streamed to every role with the accused character and no attempts left, and does not end the stream`() =
         runTest {
             stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(case.payload), unlocked(2))
+            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationSucceeded(CharacterIdMother.of("ada"))), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
             ParticipantRole.entries.forEach { role ->
                 val streamed = firstEvent(stream(PATH, role))
 
                 assertEquals("1", streamed.id())
-                assertEquals(case.type, streamed.event())
-                JSONAssert.assertEquals(accusationEventJson(case), streamed.data(), JSONCompareMode.STRICT)
+                assertEquals("accusation.succeeded", streamed.event())
+                JSONAssert.assertEquals(
+                    accusationEventJson("accusation.succeeded", """"characterId": "ada", "attemptsLeft": null"""),
+                    streamed.data(),
+                    JSONCompareMode.STRICT,
+                )
             }
         }
+
+    @Test
+    fun `a failed accusation is streamed to the display and the lead with the attempts left`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(failedAccusation(attemptsLeft = 2)), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            listOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD).forEach { role ->
+                val streamed = firstEvent(stream(PATH, role))
+
+                assertEquals("1", streamed.id())
+                assertEquals("accusation.failed", streamed.event())
+                JSONAssert.assertEquals(
+                    accusationEventJson("accusation.failed", """"characterId": "ada", "attemptsLeft": 2"""),
+                    streamed.data(),
+                    JSONCompareMode.STRICT,
+                )
+            }
+        }
+
+    @Test
+    fun `a failed accusation is streamed to a detective without the attempts left`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(failedAccusation(attemptsLeft = 2)), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            val streamed = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+
+            assertEquals("1", streamed.id())
+            assertEquals("accusation.failed", streamed.event())
+            JSONAssert.assertEquals(
+                accusationEventJson("accusation.failed", """"characterId": "ada", "attemptsLeft": null"""),
+                streamed.data(),
+                JSONCompareMode.STRICT,
+            )
+        }
+
+    @Test
+    fun `the last failed accusation is streamed to the display and the lead with zero attempts left`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(failedAccusation(attemptsLeft = 0)), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            val streamed = firstEvent(stream(PATH, ParticipantRole.LEAD))
+
+            JSONAssert.assertEquals(
+                accusationEventJson("accusation.failed", """"characterId": "ada", "attemptsLeft": 0"""),
+                streamed.data(),
+                JSONCompareMode.STRICT,
+            )
+        }
+
+    @Test
+    fun `the exhausted attempts event is streamed to the display only with an empty payload`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationAttemptsExhausted()), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+
+            assertEquals("1", streamed.id())
+            assertEquals("accusation.attemptsExhausted", streamed.event())
+            JSONAssert.assertEquals(
+                accusationEventJson(
+                    "accusation.attemptsExhausted",
+                    """"characterId": null, "attemptsLeft": null""",
+                    audience = "DISPLAY_ONLY",
+                ),
+                streamed.data(),
+                JSONCompareMode.STRICT,
+            )
+            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.LEAD)).id())
+            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.DETECTIVE)).id())
+        }
+
+    private fun failedAccusation(attemptsLeft: Int) =
+        InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(attemptsLeft))
 
     private fun memberEventJson(
         case: MemberEventCase,
@@ -486,15 +571,18 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
         """.trimIndent()
 
-    private fun accusationEventJson(case: AccusationEventCase) =
-        """
+    private fun accusationEventJson(
+        type: String,
+        facts: String,
+        audience: String = "EVERYONE",
+    ) = """
         {
           "investigationId": "$INVESTIGATION_ID",
           "sequence": 1,
-          "type": "${case.type}",
-          "audience": "EVERYONE",
+          "type": "$type",
+          "audience": "$audience",
           "createdAt": "2026-11-29T11:00:00Z",
-          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": "ada", "memberId": null, "role": null, "detectiveName": null},
+          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": null, $facts, "memberId": null, "role": null, "detectiveName": null},
           "replayed": false
         }
         """.trimIndent()
@@ -510,7 +598,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
           "type": "${case.type}",
           "audience": "DISPLAY_ONLY",
           "createdAt": "2026-11-29T11:00:00Z",
-          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": "${case.noteId}", "characterId": null, "memberId": null, "role": null, "detectiveName": null},
+          "payload": {"stage": null, "hint": null, "phoneEventId": null, "noteId": "${case.noteId}", "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
           "replayed": $replayed
         }
         """.trimIndent()
@@ -617,11 +705,6 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         val payload: InvestigationEventPayload,
     )
 
-    data class AccusationEventCase(
-        val type: String,
-        val payload: InvestigationEventPayload,
-    )
-
     data class Scenario(
         val exception: InvestigationEventException,
         val lastEventId: Long?,
@@ -632,19 +715,6 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     companion object {
         @JvmStatic
-        fun accusationEvents(): List<AccusationEventCase> =
-            listOf(
-                AccusationEventCase(
-                    "accusation.succeeded",
-                    InvestigationEventPayloadMother.accusationSucceeded(CharacterIdMother.of("ada")),
-                ),
-                AccusationEventCase(
-                    "accusation.failed",
-                    InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada")),
-                ),
-            )
-
-        @JvmStatic
         fun memberEvents(): List<MemberEventCase> {
             val member = "8e2a4c91-6b3d-4f50-a7c8-1d9e0b5f3a62"
             val facts = """"stage": null, "hint": null, "phoneEventId": null, "noteId": null, "characterId": null"""
@@ -652,22 +722,22 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                 MemberEventCase(
                     "member.joined",
                     InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(member), JoinedRoleMother.lead()),
-                    """{$facts, "memberId": "$member", "role": "lead", "detectiveName": null}""",
+                    """{$facts, "memberId": "$member", "role": "lead", "attemptsLeft": null, "detectiveName": null}""",
                 ),
                 MemberEventCase(
                     "member.joined",
                     InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(member), JoinedRoleMother.display()),
-                    """{$facts, "memberId": "$member", "role": "display", "detectiveName": null}""",
+                    """{$facts, "memberId": "$member", "role": "display", "attemptsLeft": null, "detectiveName": null}""",
                 ),
                 MemberEventCase(
                     "member.joined",
                     InvestigationEventPayloadMother.memberJoined(MemberIdMother.of(member), JoinedRoleMother.detective(DetectiveNameMother.of("Bold Fox"))),
-                    """{$facts, "memberId": "$member", "role": "detective", "detectiveName": "Bold Fox"}""",
+                    """{$facts, "memberId": "$member", "role": "detective", "attemptsLeft": null, "detectiveName": "Bold Fox"}""",
                 ),
                 MemberEventCase(
                     "member.removed",
                     InvestigationEventPayloadMother.memberRemoved(MemberIdMother.of(member)),
-                    """{$facts, "memberId": "$member", "role": null, "detectiveName": null}""",
+                    """{$facts, "memberId": "$member", "role": null, "attemptsLeft": null, "detectiveName": null}""",
                 ),
             )
         }

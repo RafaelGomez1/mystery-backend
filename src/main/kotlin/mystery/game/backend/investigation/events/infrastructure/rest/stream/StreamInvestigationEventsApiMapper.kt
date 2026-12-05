@@ -16,8 +16,11 @@ class StreamInvestigationEventsApiMapper {
             SeatRole.DETECTIVE -> ParticipantRole.DETECTIVE
         }
 
-    fun toSse(feedEvent: FeedEvent): StreamedInvestigationEventSse {
-        val response = responses.toResponse(feedEvent.event)
+    fun toSse(
+        feedEvent: FeedEvent,
+        role: ParticipantRole,
+    ): StreamedInvestigationEventSse {
+        val response = responses.toResponse(feedEvent.event, role)
         val data =
             StreamedInvestigationEvent(
                 investigationId = response.investigationId,

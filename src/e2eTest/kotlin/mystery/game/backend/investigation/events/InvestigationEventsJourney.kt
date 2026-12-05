@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.events
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.members.partCookieOf
 import mystery.game.backend.shared.createCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.springframework.core.ParameterizedTypeReference
@@ -40,6 +41,22 @@ fun registerLead(
             .expectBody(String::class.java)
             .returnResult()
     return created.responseCookies.getFirst("part-$investigationId")!!.value
+}
+
+fun registerDisplay(
+    client: WebTestClient,
+    investigationId: String,
+    displayCode: String,
+): String {
+    val result =
+        client.post().uri("/v1/api/investigations/members/display")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode))
+            .exchange()
+            .expectStatus().isCreated
+            .expectBody(String::class.java)
+            .returnResult()
+    return partCookieOf(result, investigationId).value
 }
 
 fun recordStageUnlocked(

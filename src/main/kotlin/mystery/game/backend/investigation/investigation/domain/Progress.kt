@@ -5,6 +5,7 @@ import mystery.game.backend.shared.id.StageId
 data class Progress(
     val currentStage: StageId,
     val hintsUsed: HintCount,
+    val failedAccusations: FailedAccusations,
     val revealedHints: Set<RevealedHint> = emptySet(),
     val revealedSolutions: Set<StageId> = emptySet(),
 )

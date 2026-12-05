@@ -65,3 +65,6 @@ class CharacterNotFound(characterId: CharacterId) :
     InvestigationException("Character ${characterId.value} does not exist in the case")
 
 class InvalidCharacterId(characterId: String) : InvestigationException("Invalid character id: $characterId")
+
+class AccusationAttemptsNotExhausted(id: InvestigationId) :
+    InvestigationException("Accusation attempts are not exhausted in investigation ${id.value}")

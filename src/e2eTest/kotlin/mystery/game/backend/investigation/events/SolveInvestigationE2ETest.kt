@@ -39,6 +39,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         val succeeded = awaitEvent(received, "accusation.succeeded")
 
         assertFalse(stream.isDone, "the stream must stay open after accusation.succeeded")
+        assertEquals(2, JsonPath.read<Int>(failed.data(), "$.payload.attemptsLeft"))
         assertTrue(failed.id()!!.toLong() < succeeded.id()!!.toLong())
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
@@ -66,6 +67,89 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         assertEquals(
             listOf("accusation.failed", "accusation.succeeded", "investigation.ended"),
             types.filter { it.startsWith("accusation.") || it == "investigation.ended" },
+        )
+    }
+
+    @Test
+    fun `the lead uses the three accusation attempts, the display reads the culprit and the lead finishes`() {
+        val userId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(userId)
+        val investigation = startInvestigation(owner, userId)
+        val investigationId = idOf(investigation)
+        val caseId = JsonPath.read<String>(investigation, "$.caseId")
+        val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val leadCookie = registerLead(owner, investigationId)
+        val displayCookie = registerDisplay(client, investigationId, JsonPath.read(investigation, "$.displayCode"))
+        reachLastStage(owner, investigationId, firstStage)
+
+        val displayReceived = CopyOnWriteArrayList<ServerSentEvent<String>>()
+        val displayStream = openRecordingStream(client, investigationId, displayCookie, lastEventId = LAST_STAGE_EVENT_WITH_DISPLAY, displayReceived)
+        val leadReceived = CopyOnWriteArrayList<ServerSentEvent<String>>()
+        val leadStream = openRecordingStream(client, investigationId, leadCookie, lastEventId = LAST_STAGE_EVENT_WITH_DISPLAY, leadReceived)
+
+        repeat(MAX_ATTEMPTS) { accuse(owner, investigationId, WRONG_CHARACTER) }
+
+        val failed = awaitEvents(displayReceived, "accusation.failed", MAX_ATTEMPTS)
+        val exhausted = awaitEvents(displayReceived, "accusation.attemptsExhausted", 1).single()
+        assertEquals(listOf(2, 1, 0), failed.map { JsonPath.read<Int>(it.data(), "$.payload.attemptsLeft") })
+        failed.forEach {
+            JSONAssert.assertEquals(
+                FileLoaderForTest.load(
+                    "events/responses/streamed-accusation-failed-event.json",
+                    "investigationId" to investigationId,
+                    "characterId" to WRONG_CHARACTER,
+                ),
+                it.data(),
+                JSONCompareMode.LENIENT,
+            )
+        }
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("events/responses/streamed-accusation-attempts-exhausted-event.json", "investigationId" to investigationId),
+            exhausted.data(),
+            JSONCompareMode.LENIENT,
+        )
+        assertTrue(failed.last().id()!!.toLong() < exhausted.id()!!.toLong())
+        assertFalse(displayStream.isDone, "the stream must stay open after accusation.attemptsExhausted")
+
+        val exhaustedState =
+            client.get().uri("/v1/api/investigations/$investigationId")
+                .cookie("part-$investigationId", displayCookie)
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load(
+                "investigation/responses/investigation-state-display-exhausted.json",
+                "investigationId" to investigationId,
+                "caseId" to caseId,
+            ),
+            exhaustedState,
+            JSONCompareMode.LENIENT,
+        )
+
+        val culprit =
+            client.get().uri("/v1/api/investigations/$investigationId/culprit")
+                .cookie("part-$investigationId", displayCookie)
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+        JSONAssert.assertEquals(FileLoaderForTest.load("investigation/responses/culprit-revealed.json"), culprit, JSONCompareMode.LENIENT)
+
+        finishInvestigation(owner, investigationId)
+
+        val displayTypes = displayStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
+        val leadTypes = leadStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
+        assertEquals(
+            listOf("accusation.failed", "accusation.failed", "accusation.failed", "accusation.attemptsExhausted", "investigation.ended"),
+            displayTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
+        )
+        assertEquals(
+            listOf("accusation.failed", "accusation.failed", "accusation.failed", "investigation.ended"),
+            leadTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
         )
     }
 
@@ -123,10 +207,26 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         error("No $type event received within $TIMEOUT")
     }
 
+    private fun awaitEvents(
+        received: List<ServerSentEvent<String>>,
+        type: String,
+        count: Int,
+    ): List<ServerSentEvent<String>> {
+        val deadline = System.nanoTime() + TIMEOUT.toNanos()
+        while (System.nanoTime() < deadline) {
+            val matching = received.filter { it.event() == type }
+            if (matching.size >= count) return matching
+            Thread.sleep(POLL_MILLIS)
+        }
+        error("Fewer than $count $type events received within $TIMEOUT")
+    }
+
     private companion object {
         val TIMEOUT: Duration = Duration.ofSeconds(15)
         const val POLL_MILLIS = 50L
         const val LAST_STAGE_EVENT = 4L
+        const val LAST_STAGE_EVENT_WITH_DISPLAY = 5L
+        const val MAX_ATTEMPTS = 3
         const val WRONG_CHARACTER = "c2"
         const val RIGHT_CHARACTER = "c1"
     }

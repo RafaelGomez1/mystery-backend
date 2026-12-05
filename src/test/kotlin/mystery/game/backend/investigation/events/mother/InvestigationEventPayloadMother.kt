@@ -1,7 +1,9 @@
 package mystery.game.backend.investigation.events.mother
 
+import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
+import mystery.game.backend.investigation.events.domain.AttemptsLeft
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
@@ -35,6 +37,7 @@ object InvestigationEventPayloadMother {
             InvestigationEnded::class to { investigationEnded() },
             AccusationSucceeded::class to { accusationSucceeded() },
             AccusationFailed::class to { accusationFailed() },
+            AccusationAttemptsExhausted::class to { accusationAttemptsExhausted() },
             PhoneMessageReceived::class to { phoneMessageReceived() },
             PhoneCallReceived::class to { phoneCallReceived() },
             NoteAddedToBoard::class to { noteAddedToBoard() },
@@ -59,7 +62,10 @@ object InvestigationEventPayloadMother {
 
     fun accusationFailed(
         character: CharacterId = CharacterIdMother.random(),
-    ): AccusationFailed = AccusationFailed(character)
+        attemptsLeft: AttemptsLeft = AttemptsLeftMother.random(),
+    ): AccusationFailed = AccusationFailed(character, attemptsLeft)
+
+    fun accusationAttemptsExhausted(): AccusationAttemptsExhausted = AccusationAttemptsExhausted
 
     fun noteAddedToBoard(
         note: NoteId = NoteIdMother.random(),

@@ -56,6 +56,7 @@ import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationR
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
@@ -162,7 +163,7 @@ class RevealSolutionTest {
 
             handler.handle(command(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(firstStage, hintsUsed, emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(firstStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
             repository.assertCount(1)
         }
 
@@ -220,7 +221,7 @@ class RevealSolutionTest {
             stored(investigation.revealSolution(firstStage, now).unlockStage(firstStage, CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage)), now))
             handler.handle(command(investigation, stage = secondStage.value))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, emptySet(), setOf(firstStage, secondStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
             events.assertCount(2)
             events.assertContains(revealedEvent(investigation, SequenceNumber.first(), firstStage))
             events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondStage))

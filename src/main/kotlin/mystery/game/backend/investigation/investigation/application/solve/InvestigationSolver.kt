@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.application.solve
 
+import mystery.game.backend.investigation.events.application.record.RecordAccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.application.record.RecordAccusationFailed
 import mystery.game.backend.investigation.events.application.record.RecordAccusationSucceeded
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
@@ -7,6 +8,7 @@ import mystery.game.backend.investigation.investigation.domain.Accusation
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
+import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
@@ -23,6 +25,16 @@ class InvestigationSolver(
     private val clock: Clock,
     private val transactions: TransactionRunner,
 ) {
+    private fun failed(
+        investigation: Investigation,
+        character: CharacterId,
+    ): RecordAccusationFailed =
+        RecordAccusationFailed(
+            investigation.id.value.toString(),
+            character.value,
+            investigation.progress.failedAccusations.attemptsLeft().value,
+        )
+
     suspend operator fun invoke(
         id: InvestigationId,
         character: CharacterId,
@@ -35,15 +47,22 @@ class InvestigationSolver(
             val characters = caseRules.characters(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)
             val culprit = caseRules.culprit(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)
             if (characters.none { it.id == character }) throw CharacterNotFound(character)
-            val event =
+            val events =
                 when (val accusation = investigation.accuse(character, culprit, outline, clock.now())) {
                     is Accusation.Succeeded -> {
                         repository.save(accusation.investigation)
-                        RecordAccusationSucceeded(id.value.toString(), character.value)
+                        listOf(RecordAccusationSucceeded(id.value.toString(), character.value))
                     }
-                    is Accusation.Failed -> RecordAccusationFailed(id.value.toString(), character.value)
+                    is Accusation.Failed -> {
+                        repository.save(accusation.investigation)
+                        listOf(failed(accusation.investigation, character))
+                    }
+                    is Accusation.Exhausted -> {
+                        repository.save(accusation.investigation)
+                        listOf(failed(accusation.investigation, character), RecordAccusationAttemptsExhausted(id.value.toString()))
+                    }
                 }
-            recordEvents.handle(listOf(event), ownerId.value.toString())
+            recordEvents.handle(events, ownerId.value.toString())
         }
     }
 }

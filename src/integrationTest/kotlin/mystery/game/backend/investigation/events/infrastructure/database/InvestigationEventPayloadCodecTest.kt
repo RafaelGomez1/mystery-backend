@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.events.infrastructure.database
 
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.mother.AttemptsLeftMother
 import mystery.game.backend.investigation.events.mother.CharacterIdMother
 import mystery.game.backend.investigation.events.mother.DetectiveNameMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
@@ -69,18 +70,18 @@ class InvestigationEventPayloadCodecTest {
 
     @ParameterizedTest
     @MethodSource("accusationPayloads")
-    fun `an accusation event is encoded with only its character id`(case: AccusationCase) {
+    fun `an accusation event is encoded with its character id and, when failed, the attempts left`(case: AccusationCase) {
         val (type, fields) = InvestigationEventPayloadCodec.encode(case.payload)
 
         assertEquals(case.type, type)
-        assertEquals(mapOf("characterId" to "ada"), fields)
+        assertEquals(case.fields, fields)
     }
 
     @ParameterizedTest
     @MethodSource("accusationPayloads")
     fun `an accusation event decodes back from its character id and ignores leftover fields`(case: AccusationCase) {
-        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, mapOf("characterId" to "ada")))
-        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, mapOf("characterId" to "ada", "extra" to 1)))
+        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, case.fields))
+        assertEquals(case.payload, InvestigationEventPayloadCodec.decode(case.type, case.fields + ("extra" to 1)))
     }
 
     @ParameterizedTest
@@ -97,6 +98,24 @@ class InvestigationEventPayloadCodecTest {
     @MethodSource("accusationPayloads")
     fun `an accusation event with a character id that is not a string is corrupt`(case: AccusationCase) =
         assertCorrupt(case.payload, replace("characterId", 12))
+
+    @Test
+    fun `the exhausted attempts event is encoded with no fields and decodes back ignoring leftover fields`() {
+        val exhausted = InvestigationEventPayloadMother.accusationAttemptsExhausted()
+
+        assertEquals(EventType.AccusationAttemptsExhausted to emptyMap(), InvestigationEventPayloadCodec.encode(exhausted))
+        assertEquals(exhausted, InvestigationEventPayloadCodec.decode(EventType.AccusationAttemptsExhausted, emptyMap<String, Any>()))
+        assertEquals(exhausted, InvestigationEventPayloadCodec.decode(EventType.AccusationAttemptsExhausted, mapOf("extra" to 1)))
+    }
+
+    @Test
+    fun `a failed accusation without valid attempts left is corrupt`() {
+        val failed = InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(2))
+
+        assertCorrupt(failed, without("attemptsLeft"))
+        assertCorrupt(failed, replace("attemptsLeft", -1))
+        assertCorrupt(failed, replace("attemptsLeft", "2"))
+    }
 
     @Test
     fun `a member joined as lead or display is encoded with its member id and role only`() {
@@ -243,6 +262,7 @@ class InvestigationEventPayloadCodecTest {
     data class AccusationCase(
         val type: EventType,
         val payload: InvestigationEventPayload,
+        val fields: Map<String, Any>,
     )
 
     companion object {
@@ -254,10 +274,12 @@ class InvestigationEventPayloadCodecTest {
                 AccusationCase(
                     EventType.AccusationSucceeded,
                     InvestigationEventPayloadMother.accusationSucceeded(CharacterIdMother.of("ada")),
+                    mapOf("characterId" to "ada"),
                 ),
                 AccusationCase(
                     EventType.AccusationFailed,
-                    InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada")),
+                    InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(2)),
+                    mapOf("characterId" to "ada", "attemptsLeft" to 2),
                 ),
             )
 

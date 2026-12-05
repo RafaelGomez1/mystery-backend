@@ -36,7 +36,7 @@ class StreamInvestigationEventsController(
                 "The authenticated seat belongs to another investigation than the requested one"
             }
             val role = mapper.toRole(participant.role)
-            val events = feed.subscribe(participant.investigationId, participant.memberId, role, lastEventID ?: lastEventId).map(mapper::toSse)
+            val events = feed.subscribe(participant.investigationId, participant.memberId, role, lastEventID ?: lastEventId).map { mapper.toSse(it, role) }
             emitAll(heartbeat.around(events))
         }
 

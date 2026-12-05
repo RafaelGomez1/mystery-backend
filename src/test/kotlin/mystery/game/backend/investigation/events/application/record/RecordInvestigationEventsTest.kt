@@ -14,6 +14,8 @@ import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRep
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.AttemptsLeftMother
+import mystery.game.backend.investigation.events.mother.CharacterIdMother
 import mystery.game.backend.investigation.events.mother.DetectiveNameMother
 import mystery.game.backend.investigation.events.mother.JoinedRoleMother
 import mystery.game.backend.investigation.events.mother.MemberIdMother
@@ -80,7 +82,8 @@ class RecordInvestigationEventsTest {
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString()) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
             RecordAccusationSucceeded::class to { id -> RecordAccusationSucceeded(id, "ada") },
-            RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada") },
+            RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada", 2) },
+            RecordAccusationAttemptsExhausted::class to { id -> RecordAccusationAttemptsExhausted(id) },
             RecordNoteAddedToBoard::class to { id -> RecordNoteAddedToBoard(id, note.value.toString()) },
             RecordNoteEditedOnBoard::class to { id -> RecordNoteEditedOnBoard(id, note.value.toString()) },
             RecordNoteRemovedFromBoard::class to { id -> RecordNoteRemovedFromBoard(id, note.value.toString()) },
@@ -264,6 +267,57 @@ class RecordInvestigationEventsTest {
             val expected = event(InvestigationEventPayloadMother.memberRemoved(member), 1)
             repository.assertContains(expected)
             assertEquals(Audience.DisplayAndLead, expected.audience())
+        }
+
+    @Test
+    fun `an accusation failed command saves the character and attempts left for everyone`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordAccusationFailed(investigationId.value.toString(), "ada", 1)), ownerRaw)
+
+            repository.assertCount(1)
+            val expected =
+                event(InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(1)), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.Everyone, expected.audience())
+        }
+
+    @Test
+    fun `an accusation failed command with no attempts left is accepted`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordAccusationFailed(investigationId.value.toString(), "ada", 0)), ownerRaw)
+
+            repository.assertContains(
+                event(InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(0)), 1),
+            )
+        }
+
+    @Test
+    fun `an accusation failed command with negative attempts left is a corrupt command and nothing is saved`() =
+        runTest {
+            clock.willReturn(now)
+
+            assertFailsWith<IllegalStateException> {
+                handler.handle(listOf(RecordAccusationFailed(investigationId.value.toString(), "ada", -1)), ownerRaw)
+            }
+
+            repository.assertEmpty()
+        }
+
+    @Test
+    fun `an accusation attempts exhausted command saves the notice for the display only`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordAccusationAttemptsExhausted(investigationId.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            val expected = event(InvestigationEventPayloadMother.accusationAttemptsExhausted(), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.DisplayOnly, expected.audience())
         }
 
     @Test

@@ -17,6 +17,7 @@ import mystery.game.backend.investigation.investigation.fakes.FakeCodeGenerator
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
@@ -104,7 +105,7 @@ class CreateInvestigationTest {
                 )
             assertEquals(Created(expected), result)
             assertEquals(Ongoing(now), result.investigation.status)
-            assertEquals(Progress(outline.firstStage(), HintCount.zero()), result.investigation.progress)
+            assertEquals(Progress(outline.firstStage(), HintCount.zero(), FailedAccusationsMother.none()), result.investigation.progress)
             repository.assertContains(expected)
         }
 

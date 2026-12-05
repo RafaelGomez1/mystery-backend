@@ -1,7 +1,9 @@
 # Accuse a character of being the culprit (the lead's final answer on the last stage).
 # Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
 # Always answers 204; the outcome arrives on the event stream as accusation.succeeded or accusation.failed, both with the characterId.
-# A correct accusation moves the investigation to SOLVED; a wrong one changes nothing and can be repeated.
+# A correct accusation moves the investigation to SOLVED. A wrong one uses one of the 3 accusation attempts: accusation.failed carries
+# attemptsLeft for the display and the lead. The 3rd wrong accusation also moves the investigation to SOLVED and adds
+# accusation.attemptsExhausted for the display, which then reads find-culprit.http; later accusations answer 409 INVESTIGATION_ALREADY_SOLVED.
 
 ### Accuse a character (204)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/solve

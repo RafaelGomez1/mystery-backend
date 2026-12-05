@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest.sol
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.solve.SolveInvestigationCommand
 import mystery.game.backend.investigation.investigation.application.solve.SolveInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
@@ -191,6 +192,7 @@ class SolveInvestigationControllerTest : AbstractControllerTest() {
         private val COMMAND = SolveInvestigationCommand(INVESTIGATION_ID, "ada", USER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                AccusationAttemptsNotExhausted::class,
                 InvalidCaseId::class,
                 InvalidStageId::class,
                 InvalidHintId::class,

@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.searchevidences.EvidenceView
 import mystery.game.backend.investigation.investigation.application.searchevidences.SearchEvidencesQuery
 import mystery.game.backend.investigation.investigation.application.searchevidences.SearchEvidencesQueryHandler
+import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
@@ -177,6 +178,7 @@ class SearchEvidencesControllerTest : AbstractControllerTest() {
         private val QUERY = SearchEvidencesQuery(INVESTIGATION_ID, OWNER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
                 StageNotFinal::class,

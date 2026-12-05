@@ -124,8 +124,10 @@ class UserConfirmer(private val repository: UserRepository) {
   seat role**: a seat route whose answer differs per role (today `GET /v1/api/investigations/{id}`) passes the seat's role
   (`authenticatedParticipant().role`) to its operation's mapper, which leaves out the fields that role may not see. The
   application layer still returns only what may ever be shown (never an unrevealed hint or solution, never the culprit, the
-  display code or the owner); the mapper only narrows it per role, and the controller test of that operation has a strict
-  payload per role. Errors are handled by one
+  display code or the owner); the one exception is `GET /v1/api/investigations/{id}/culprit`, a display-seat-only route
+  that returns the culprit and the walkthrough once the accusation attempts are exhausted (`Investigation.requireAttemptsExhausted()`).
+  The mapper only narrows it per role (the `attemptsLeft` of an `accusation.failed` event is narrowed the same way in the
+  events response mapper), and the controller test of that operation has a strict payload per role. Errors are handled by one
   `<Model>ExceptionHandler` per sealed exception plus one `GlobalExceptionHandler`
   (see `error-handling.md`).
   **Layout:** every operation has its own package under `rest`, named for the operation like its use case

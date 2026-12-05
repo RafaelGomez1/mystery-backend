@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.mother
 
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
+import mystery.game.backend.investigation.investigation.domain.AttemptsLeft
 import mystery.game.backend.investigation.investigation.domain.DisclosedStage
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
@@ -18,7 +19,8 @@ object InvestigationStateMother {
         startedAt: OffsetDateTime = InvestigationMother.randomStartedAt(),
         status: InvestigationStatus = InvestigationStatusMother.ongoing(InvestigationMother.onOrAfter(startedAt)),
         hintsUsed: HintCount = HintCountMother.random(),
+        accusationAttemptsLeft: AttemptsLeft = FailedAccusationsMother.random().attemptsLeft(),
         stage: DisclosedStage = DisclosedStageMother.random(),
         totalStages: Int = TestFaker.faker.random.nextInt(1..20),
-    ): InvestigationState = InvestigationState(id, caseId, status, startedAt, hintsUsed, stage, totalStages)
+    ): InvestigationState = InvestigationState(id, caseId, status, startedAt, hintsUsed, accusationAttemptsLeft, stage, totalStages)
 }

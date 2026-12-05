@@ -11,7 +11,8 @@ import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocat
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
+import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
+import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Solved
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
@@ -29,6 +30,7 @@ import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationR
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.CharacterOutlineMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
@@ -45,6 +47,7 @@ import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import mystery.game.backend.investigation.events.mother.AttemptsLeftMother as EventAttemptsLeftMother
 import mystery.game.backend.investigation.events.mother.CharacterIdMother as EventCharacterIdMother
 
 class SolveInvestigationTest {
@@ -104,14 +107,14 @@ class SolveInvestigationTest {
         return investigation
     }
 
-    private fun onLastStage() =
+    private fun onLastStage(failures: Int = 0) =
         stored(
             InvestigationMother.ongoing(
                 caseId = caseId,
                 userId = owner,
                 startedAt = now.minusDays(1),
                 since = now.minusDays(1),
-                progress = ProgressMother.random(currentStage = lastStage),
+                progress = ProgressMother.random(currentStage = lastStage, failedAccusations = FailedAccusationsMother.of(failures)),
             ),
         )
 
@@ -129,7 +132,15 @@ class SolveInvestigationTest {
 
     private fun succeeded(character: CharacterId) = InvestigationEventPayloadMother.accusationSucceeded(EventCharacterIdMother.of(character.value))
 
-    private fun failed(character: CharacterId) = InvestigationEventPayloadMother.accusationFailed(EventCharacterIdMother.of(character.value))
+    private fun failed(
+        character: CharacterId,
+        attemptsLeft: Int,
+    ) = InvestigationEventPayloadMother.accusationFailed(EventCharacterIdMother.of(character.value), EventAttemptsLeftMother.of(attemptsLeft))
+
+    private fun withFailures(
+        investigation: Investigation,
+        failures: Int,
+    ) = investigation.progress.copy(failedAccusations = FailedAccusationsMother.of(failures))
 
     @Test
     fun `accusing the culprit on the last stage solves the investigation`() =
@@ -169,19 +180,19 @@ class SolveInvestigationTest {
         }
 
     @Test
-    fun `a wrong accusation leaves the investigation unchanged`() =
+    fun `a first wrong accusation counts one failure and keeps the investigation ongoing`() =
         runTest {
             val investigation = onLastStage()
             clock.willReturn(now, now)
 
             handler.handle(command(investigation, bob.value))
 
-            repository.assertContains(investigation)
+            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 1)))
             repository.assertCount(1)
         }
 
     @Test
-    fun `a wrong accusation records exactly one accusation failed event carrying the character`() =
+    fun `a first wrong accusation records one accusation failed event with two attempts left`() =
         runTest {
             val investigation = onLastStage()
             clock.willReturn(now, now)
@@ -189,12 +200,85 @@ class SolveInvestigationTest {
             handler.handle(command(investigation, bob.value))
 
             events.assertCount(1)
-            events.assertContains(event(investigation, failed(bob)))
+            events.assertContains(event(investigation, failed(bob, 2)))
             assertFalse(InvestigationEventPayloadMother.accusationFailed().isTerminal())
         }
 
     @Test
-    fun `a wrong accusation can be repeated and then the right one solves the investigation`() =
+    fun `a second wrong accusation counts two failures and records one attempt left`() =
+        runTest {
+            val investigation = onLastStage()
+            clock.willReturn(now, now, now, now)
+
+            handler.handle(command(investigation, bob.value))
+            handler.handle(command(investigation, bob.value))
+
+            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 2)))
+            events.assertCount(2)
+            events.assertContains(event(investigation, failed(bob, 2), SequenceNumber.first()))
+            events.assertContains(event(investigation, failed(bob, 1), SequenceNumber.first().next()))
+        }
+
+    @Test
+    fun `a third wrong accusation solves the investigation with three failures and records failed then attempts exhausted`() =
+        runTest {
+            val investigation = onLastStage()
+            clock.willReturn(now, now, now, now, now, now)
+
+            handler.handle(command(investigation, bob.value))
+            handler.handle(command(investigation, bob.value))
+            handler.handle(command(investigation, bob.value))
+
+            repository.assertContains(investigation.copyWith(Solved(now), withFailures(investigation, 3)))
+            repository.assertCount(1)
+            events.assertCount(4)
+            events.assertContains(event(investigation, failed(bob, 0), SequenceNumber.first().next().next()))
+            events.assertContains(
+                event(investigation, InvestigationEventPayloadMother.accusationAttemptsExhausted(), SequenceNumber.first().next().next().next()),
+            )
+        }
+
+    @Test
+    fun `after the attempts are exhausted a wrong accusation is rejected and nothing more is recorded`() =
+        runTest {
+            val investigation = onLastStage(failures = 2)
+            clock.willReturn(now, now, now)
+            handler.handle(command(investigation, bob.value))
+
+            assertFailsWith<InvestigationAlreadySolved> { handler.handle(command(investigation, bob.value)) }
+
+            repository.assertContains(investigation.copyWith(Solved(now), withFailures(investigation, 3)))
+            events.assertCount(2)
+        }
+
+    @Test
+    fun `after the attempts are exhausted even the culprit cannot be accused`() =
+        runTest {
+            val investigation = onLastStage(failures = 2)
+            clock.willReturn(now, now, now)
+            handler.handle(command(investigation, bob.value))
+
+            assertFailsWith<InvestigationAlreadySolved> { handler.handle(command(investigation, ada.value)) }
+
+            repository.assertContains(investigation.copyWith(Solved(now), withFailures(investigation, 3)))
+            events.assertCount(2)
+        }
+
+    @Test
+    fun `the culprit accused after two failures solves the investigation and keeps the two failures`() =
+        runTest {
+            val investigation = onLastStage(failures = 2)
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation, ada.value))
+
+            repository.assertContains(investigation.copyWith(Solved(now), withFailures(investigation, 2)))
+            events.assertCount(1)
+            events.assertContains(event(investigation, succeeded(ada)))
+        }
+
+    @Test
+    fun `two wrong accusations then the right one solves the investigation`() =
         runTest {
             val investigation = onLastStage()
             clock.willReturn(now, now, now, now, now, now)
@@ -204,10 +288,43 @@ class SolveInvestigationTest {
             handler.handle(command(investigation, ada.value))
 
             events.assertCount(3)
-            events.assertContains(event(investigation, failed(bob), SequenceNumber.first()))
-            events.assertContains(event(investigation, failed(bob), SequenceNumber.first().next()))
+            events.assertContains(event(investigation, failed(bob, 2), SequenceNumber.first()))
+            events.assertContains(event(investigation, failed(bob, 1), SequenceNumber.first().next()))
             events.assertContains(event(investigation, succeeded(ada), SequenceNumber.first().next().next()))
-            repository.assertContains(investigation.copyWith(Solved(now)))
+            repository.assertContains(investigation.copyWith(Solved(now), withFailures(investigation, 2)))
+        }
+
+    @Test
+    fun `a wrong accusation before the last stage consumes no attempt`() =
+        runTest {
+            val investigation =
+                stored(
+                    InvestigationMother.ongoing(
+                        caseId = caseId,
+                        userId = owner,
+                        startedAt = now.minusDays(1),
+                        since = now.minusDays(1),
+                        progress = ProgressMother.random(currentStage = firstStage),
+                    ),
+                )
+            clock.willReturn(now)
+
+            assertFailsWith<StageNotFinal> { handler.handle(command(investigation, bob.value)) }
+
+            repository.assertContains(investigation)
+            events.assertEmpty()
+        }
+
+    @Test
+    fun `an unknown character consumes no attempt`() =
+        runTest {
+            val investigation = onLastStage(failures = 1)
+            clock.willReturn(now)
+
+            assertFailsWith<CharacterNotFound> { handler.handle(command(investigation, "stranger")) }
+
+            repository.assertContains(investigation)
+            events.assertEmpty()
         }
 
     @Test
@@ -402,6 +519,8 @@ class SolveInvestigationTest {
             events.assertEmpty()
         }
 
-    private fun Investigation.copyWith(status: mystery.game.backend.investigation.investigation.domain.InvestigationStatus) =
-        InvestigationMother.random(id, caseId, userId, displayCode, startedAt, status, progress)
+    private fun Investigation.copyWith(
+        status: InvestigationStatus,
+        progress: Progress = this.progress,
+    ) = InvestigationMother.random(id, caseId, userId, displayCode, startedAt, status, progress)
 }

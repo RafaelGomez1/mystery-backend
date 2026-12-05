@@ -33,6 +33,7 @@ class FindInvestigationApiMapper {
             startedAt = state.startedAt,
             currentStage = state.stage.toResponse(state.totalStages, withProgress),
             hintsUsed = if (withProgress) state.hintsUsed.value else null,
+            accusationAttemptsLeft = if (withProgress) state.accusationAttemptsLeft.value else null,
         )
     }
 

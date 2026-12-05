@@ -1,6 +1,8 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
+import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
+import mystery.game.backend.investigation.events.domain.AttemptsLeft
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.DetectiveName
@@ -30,6 +32,7 @@ object InvestigationEventPayloadCodec {
     private const val PHONE_EVENT = "phoneEventId"
     private const val NOTE = "noteId"
     private const val CHARACTER = "characterId"
+    private const val ATTEMPTS_LEFT = "attemptsLeft"
     private const val MEMBER = "memberId"
     private const val ROLE = "role"
     private const val DETECTIVE_NAME = "detectiveName"
@@ -41,7 +44,8 @@ object InvestigationEventPayloadCodec {
         mapOf(
             EventType.InvestigationEnded to { _ -> InvestigationEnded },
             EventType.AccusationSucceeded to { fields -> AccusationSucceeded(character(fields)) },
-            EventType.AccusationFailed to { fields -> AccusationFailed(character(fields)) },
+            EventType.AccusationFailed to { fields -> AccusationFailed(character(fields), attemptsLeft(fields)) },
+            EventType.AccusationAttemptsExhausted to { _ -> AccusationAttemptsExhausted },
             EventType.NoteAdded to { fields -> NoteAddedToBoard(note(fields)) },
             EventType.NoteEdited to { fields -> NoteEditedOnBoard(note(fields)) },
             EventType.NoteRemoved to { fields -> NoteRemovedFromBoard(note(fields)) },
@@ -58,7 +62,9 @@ object InvestigationEventPayloadCodec {
         when (payload) {
             is InvestigationEnded -> payload.type() to emptyMap()
             is AccusationSucceeded -> payload.type() to mapOf(CHARACTER to payload.character.value)
-            is AccusationFailed -> payload.type() to mapOf(CHARACTER to payload.character.value)
+            is AccusationFailed ->
+                payload.type() to mapOf(CHARACTER to payload.character.value, ATTEMPTS_LEFT to payload.attemptsLeft.value)
+            is AccusationAttemptsExhausted -> payload.type() to emptyMap()
             is NoteAddedToBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
             is NoteEditedOnBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
             is NoteRemovedFromBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
@@ -107,6 +113,11 @@ object InvestigationEventPayloadCodec {
     private fun character(fields: Map<*, *>): CharacterId {
         val raw = string(fields, CHARACTER)
         return CharacterId.createOrElse(raw) { IllegalStateException("Stored event payload has an invalid $CHARACTER: $raw") }
+    }
+
+    private fun attemptsLeft(fields: Map<*, *>): AttemptsLeft {
+        val raw = fields[ATTEMPTS_LEFT] as? Int ?: throw IllegalStateException("Stored event payload has no valid $ATTEMPTS_LEFT")
+        return AttemptsLeft.createOrElse(raw) { IllegalStateException("Stored event payload has an invalid $ATTEMPTS_LEFT: $raw") }
     }
 
     private fun member(fields: Map<*, *>): MemberId {

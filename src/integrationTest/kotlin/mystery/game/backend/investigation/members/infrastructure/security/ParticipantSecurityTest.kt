@@ -27,13 +27,18 @@ import mystery.game.backend.investigation.members.application.authenticate.Authe
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
+import mystery.game.backend.investigation.investigation.application.findculprit.CulpritReveal
+import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQuery
+import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQueryHandler
+import mystery.game.backend.investigation.investigation.mother.CharacterOutlineMother
+import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
 import mystery.game.backend.investigation.investigation.infrastructure.rest.find.FindInvestigationController
+import mystery.game.backend.investigation.investigation.infrastructure.rest.findculprit.FindCulpritController
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedStageMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationStateMother
-import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticatedMember
 import mystery.game.backend.investigation.members.application.search.SearchMembersQuery
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
@@ -79,6 +84,7 @@ import kotlin.test.assertEquals
             SearchBoardNotesController::class,
             AddBoardNoteController::class,
             FindInvestigationController::class,
+            FindCulpritController::class,
         ],
 )
 @Import(
@@ -121,6 +127,9 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var findInvestigationHandler: FindInvestigationQueryHandler
+
+    @MockitoBean
+    private lateinit var findCulpritHandler: FindCulpritQueryHandler
 
     @Test
     fun `a valid seat cookie of the investigation reaches the stream as the lead and sees every audience`() =
@@ -606,6 +615,66 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     }
 
     @Test
+    fun `the display seat reads the culprit`() =
+        runTest {
+            Mockito.`when`(findCulpritHandler.handle(FindCulpritQuery(INVESTIGATION_ID, OWNER_ID)))
+                .thenReturn(CulpritReveal(CharacterOutlineMother.random(), WalkthroughTextMother.random()))
+            stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            culprit(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isOk
+                .expectBody().jsonPath("$.culprit.id").isNotEmpty
+        }
+
+    @Test
+    fun `a lead seat and a detective seat are forbidden to read the culprit with the shared error body`() =
+        runTest {
+            listOf(
+                MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+            ).forEach { member ->
+                stubAuthentication(member)
+
+                culprit(cookie = COOKIE_NAME to TOKEN)
+                    .expectStatus().isForbidden
+                    .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                    .expectBody().json(
+                        """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
+                        JsonCompareMode.STRICT,
+                    )
+            }
+
+            Mockito.verifyNoInteractions(findCulpritHandler)
+        }
+
+    @Test
+    fun `a culprit request without the seat cookie is unauthorized`() {
+        culprit(cookie = null).expectStatus().isUnauthorized.expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, findCulpritHandler)
+    }
+
+    @Test
+    fun `the seat cookie of another investigation does not open the culprit`() {
+        culprit(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, findCulpritHandler)
+    }
+
+    @Test
+    fun `a bearer token alone does not open the culprit`() {
+        client.get().uri(CULPRIT_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, findCulpritHandler)
+    }
+
+    @Test
     fun `a valid seat cookie reads the investigation as the lead, the display and a detective`() =
         runTest {
             Mockito.`when`(findInvestigationHandler.handle(FindInvestigationQuery(INVESTIGATION_ID, OWNER_ID))).thenReturn(investigationState())
@@ -697,6 +766,11 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 
+    private fun culprit(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
+        client.get().uri(CULPRIT_PATH)
+            .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
+            .exchange()
+
     private fun board(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
         client.get().uri(BOARD_PATH)
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
@@ -761,6 +835,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val PHONE_PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
         const val MEMBERS_PATH = "/v1/api/investigations/$INVESTIGATION_ID/members"
         const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
+        const val CULPRIT_PATH = "/v1/api/investigations/$INVESTIGATION_ID/culprit"
         const val BOARD_PATH = "/v1/api/investigations/$INVESTIGATION_ID/board"
         const val BOARD_NOTES_PATH = "$BOARD_PATH/notes"
         const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"

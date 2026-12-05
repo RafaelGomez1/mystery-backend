@@ -10,13 +10,17 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.mother.AttemptsLeftMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InviteCodeMother
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ValueObjectsTest {
     private val uuid = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
@@ -131,5 +135,27 @@ class ValueObjectsTest {
                 InviteCode.createOrElse(raw) { IllegalStateException("invalid") }
             }
         }
+    }
+
+    @Test
+    fun `failed accusations accept zero to the maximum and reject anything outside`() {
+        (0..FailedAccusations.MAX_ACCUSATION_ATTEMPTS).forEach { assertEquals(it, FailedAccusationsMother.of(it).value) }
+        listOf(-1, FailedAccusations.MAX_ACCUSATION_ATTEMPTS + 1).forEach { raw ->
+            assertFailsWith<IllegalArgumentException> { FailedAccusations.createOrElse(raw) { IllegalArgumentException("invalid") } }
+        }
+    }
+
+    @Test
+    fun `failed accusations count up to exhaustion and cannot go further`() {
+        val afterTwo = FailedAccusationsMother.none().next().next()
+
+        assertFalse(afterTwo.isExhausted())
+        assertTrue(afterTwo.next().isExhausted())
+        assertFailsWith<IllegalStateException> { FailedAccusationsMother.exhausted().next() }
+    }
+
+    @Test
+    fun `attempts left is the maximum minus the failed accusations`() {
+        assertEquals(listOf(3, 2, 1, 0), (0..3).map { AttemptsLeftMother.after(it).value })
     }
 }

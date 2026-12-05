@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest.rev
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommand
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommandHandler
+import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
@@ -132,6 +133,7 @@ class RevealSolutionControllerTest : AbstractControllerTest() {
         private val COMMAND = RevealSolutionCommand(INVESTIGATION_ID, STAGE_ID, USER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
                 StageNotFinal::class,

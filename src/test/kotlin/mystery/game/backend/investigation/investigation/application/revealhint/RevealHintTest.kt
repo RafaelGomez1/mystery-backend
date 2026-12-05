@@ -61,6 +61,7 @@ import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.shared.fakes.FakeClock
@@ -178,7 +179,7 @@ class RevealHintTest {
 
             repository.assertContains(investigation.revealHint(currentStage, hint, now))
             repository.assertContains(
-                withProgress(investigation, Progress(currentStage, HintCount.zero().next(), setOf(RevealedHint(currentStage, hint)))),
+                withProgress(investigation, Progress(currentStage, HintCount.zero().next(), FailedAccusationsMother.none(), setOf(RevealedHint(currentStage, hint)))),
             )
             repository.assertCount(1)
         }
@@ -214,6 +215,7 @@ class RevealHintTest {
                     Progress(
                         currentStage,
                         HintCount.zero().next().next(),
+                        FailedAccusationsMother.none(),
                         setOf(RevealedHint(currentStage, hint), RevealedHint(currentStage, secondHint)),
                     ),
                 ),

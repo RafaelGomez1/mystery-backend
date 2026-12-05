@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Solved
+import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
@@ -65,7 +66,18 @@ data class Investigation private constructor(
         val now = at.utc()
         checkNotBeforeCurrentStatus(now)
         if (!outline.isLastStage(progress.currentStage)) throw StageNotFinal(id, progress.currentStage)
-        return if (character == culprit) Accusation.Succeeded(copy(status = Solved(now))) else Accusation.Failed
+        if (character == culprit) return Accusation.Succeeded(copy(status = Solved(now)))
+        val failed = progress.failedAccusations.next()
+        val withFailure = progress.copy(failedAccusations = failed)
+        return if (failed.isExhausted()) {
+            Accusation.Exhausted(copy(status = Solved(now), progress = withFailure))
+        } else {
+            Accusation.Failed(copy(progress = withFailure))
+        }
+    }
+
+    fun requireAttemptsExhausted() {
+        if (status !is Solved || !progress.failedAccusations.isExhausted()) throw AccusationAttemptsNotExhausted(id)
     }
 
     fun revealHint(
@@ -161,7 +173,7 @@ data class Investigation private constructor(
             at: OffsetDateTime,
         ): Investigation {
             val now = at.utc()
-            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(firstStage, HintCount.zero()))
+            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(firstStage, HintCount.zero(), FailedAccusations.none()))
         }
 
         fun restore(

@@ -16,6 +16,7 @@ import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.ChallengeOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
@@ -263,6 +264,29 @@ class FindInvestigationTest {
             assertEquals(false, text.contains(displayCode.value))
             assertEquals(false, text.contains(owner.value.toString()))
             assertEquals(false, text.contains(culprit.value))
+        }
+
+    @Test
+    fun `the accusation attempts left go from three to none as failed accusations accumulate`() =
+        runTest {
+            givenCase(secondContent)
+
+            val attemptsLeft =
+                (0..3).map { failures ->
+                    val investigation =
+                        store(
+                            InvestigationMother.ongoing(
+                                caseId = caseId,
+                                userId = owner,
+                                startedAt = now,
+                                since = now,
+                                progress = ProgressMother.random(currentStage = secondStage, failedAccusations = FailedAccusationsMother.of(failures)),
+                            ),
+                        )
+                    find(investigation).accusationAttemptsLeft.value
+                }
+
+            assertEquals(listOf(3, 2, 1, 0), attemptsLeft)
         }
 
     @Test

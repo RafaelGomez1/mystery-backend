@@ -22,6 +22,11 @@ data class RecordAccusationSucceeded(
 data class RecordAccusationFailed(
     override val investigationId: String,
     val characterId: String,
+    val attemptsLeft: Int,
+) : RecordInvestigationEventCommand
+
+data class RecordAccusationAttemptsExhausted(
+    override val investigationId: String,
 ) : RecordInvestigationEventCommand
 
 data class RecordNoteAddedToBoard(

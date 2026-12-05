@@ -5,6 +5,7 @@ import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
+import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
@@ -36,6 +37,7 @@ data class JpaInvestigation(
 data class JpaProgress(
     val stage: String,
     val hintsUsed: Int,
+    val failedAccusations: Int = 0,
     val revealedHints: List<JpaRevealedHint>,
     val revealedSolutions: List<String>,
 )
@@ -90,6 +92,7 @@ fun Investigation.toDocument(): JpaInvestigation {
             JpaProgress(
                 stage = progress.currentStage.value,
                 hintsUsed = progress.hintsUsed.value,
+                failedAccusations = progress.failedAccusations.value,
                 revealedHints = progress.revealedHints.map { JpaRevealedHint(it.stage.value, it.hint.value.toString()) },
                 revealedSolutions = progress.revealedSolutions.map { it.value },
             ),
@@ -126,6 +129,10 @@ fun JpaInvestigation.toDomain(): Investigation {
                 hintsUsed =
                     HintCount.createOrElse(progress.hintsUsed) {
                         IllegalStateException("Stored investigation $id has an invalid hintsUsed: ${progress.hintsUsed}")
+                    },
+                failedAccusations =
+                    FailedAccusations.createOrElse(progress.failedAccusations) {
+                        IllegalStateException("Stored investigation $id has an invalid failedAccusations: ${progress.failedAccusations}")
                     },
                 revealedHints =
                     progress.revealedHints

@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.events.infrastructure.rest
 
 import mystery.game.backend.infrastructure.contract.InvestigationEventAudience
 import mystery.game.backend.infrastructure.contract.InvestigationEventResponse
+import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.Audience
@@ -9,6 +10,7 @@ import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.ParticipantRole
 import mystery.game.backend.investigation.events.domain.JoinedRole
 import mystery.game.backend.investigation.events.domain.MemberJoined
 import mystery.game.backend.investigation.events.domain.MemberRemoved
@@ -23,21 +25,25 @@ import mystery.game.backend.infrastructure.contract.InvestigationEventPayload as
 import mystery.game.backend.infrastructure.contract.InvestigationEventPayload.Role as ApiRole
 
 class InvestigationEventResponseMapper {
-    fun toResponse(event: InvestigationEvent): InvestigationEventResponse =
+    fun toResponse(
+        event: InvestigationEvent,
+        role: ParticipantRole,
+    ): InvestigationEventResponse =
         InvestigationEventResponse(
             investigationId = event.investigationId.value,
             sequence = event.sequence.value,
             type = event.type().value,
             audience = event.audience().toApi(),
             createdAt = event.createdAt,
-            payload = event.payload.toApi(),
+            payload = event.payload.toApi(role),
         )
 
-    private fun InvestigationEventPayload.toApi(): ApiPayload =
+    private fun InvestigationEventPayload.toApi(role: ParticipantRole): ApiPayload =
         when (this) {
             is InvestigationEnded -> ApiPayload()
             is AccusationSucceeded -> ApiPayload(characterId = character.value)
-            is AccusationFailed -> ApiPayload(characterId = character.value)
+            is AccusationFailed -> ApiPayload(characterId = character.value, attemptsLeft = attemptsLeft.takeIf { role.seesAttempts() }?.value)
+            is AccusationAttemptsExhausted -> ApiPayload()
             is NoteAddedToBoard -> ApiPayload(noteId = note.value)
             is NoteEditedOnBoard -> ApiPayload(noteId = note.value)
             is NoteRemovedFromBoard -> ApiPayload(noteId = note.value)
@@ -48,6 +54,12 @@ class InvestigationEventResponseMapper {
             is HintRevealed -> ApiPayload(stage = stage.value, hint = hint.value)
             is PhoneMessageReceived -> ApiPayload(phoneEventId = phoneEventId.value)
             is PhoneCallReceived -> ApiPayload(phoneEventId = phoneEventId.value)
+        }
+
+    private fun ParticipantRole.seesAttempts(): Boolean =
+        when (this) {
+            ParticipantRole.DISPLAY, ParticipantRole.LEAD -> true
+            ParticipantRole.DETECTIVE -> false
         }
 
     private fun MemberJoined.toApi(): ApiPayload =

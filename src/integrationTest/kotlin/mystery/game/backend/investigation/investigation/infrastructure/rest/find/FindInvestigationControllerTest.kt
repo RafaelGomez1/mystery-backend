@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
+import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
@@ -28,6 +29,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
+import mystery.game.backend.investigation.investigation.domain.FailedAccusations
+import mystery.game.backend.investigation.investigation.mother.AttemptsLeftMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedStageMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
@@ -87,6 +90,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "status": "ONGOING",
                           "startedAt": "2026-11-28T09:00:00Z",
                           "hintsUsed": 2,
+                          "accusationAttemptsLeft": 1,
                           "currentStage": {
                             "id": "arrival",
                             "number": 2,
@@ -107,7 +111,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a detective gets the state without hintsUsed, revealedHints and solution even when they exist`() =
+    fun `a detective gets the state without hintsUsed, accusationAttemptsLeft, revealedHints and solution even when they exist`() =
         runTest {
             Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key"))
 
@@ -149,6 +153,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "ONGOING",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "hintsUsed": 0,
+                      "accusationAttemptsLeft": 1,
                       "currentStage": {
                         "id": "arrival",
                         "number": 2,
@@ -179,6 +184,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "status": "SOLVED",
                           "startedAt": "2026-11-28T09:00:00Z",
                           "hintsUsed": 1,
+                          "accusationAttemptsLeft": 1,
                           "currentStage": {
                             "id": "accusation",
                             "number": 4,
@@ -230,6 +236,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "SOLVED",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "hintsUsed": 1,
+                      "accusationAttemptsLeft": 1,
                       "currentStage": {
                         "id": "accusation",
                         "number": 4,
@@ -310,6 +317,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             startedAt = STARTED_AT,
             status = InvestigationStatusMother.ongoing(STARTED_AT),
             hintsUsed = HintCountMother.of(hintsUsed),
+            accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
             stage =
                 DisclosedStageMother.question(
                     id = StageIdMother.of("arrival"),
@@ -332,6 +340,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             startedAt = STARTED_AT,
             status = InvestigationStatusMother.solved(STARTED_AT.plusHours(1)),
             hintsUsed = HintCountMother.of(1),
+            accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
             stage =
                 DisclosedStageMother.culpritSelection(
                     id = StageIdMother.of("accusation"),
@@ -360,11 +369,13 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         private const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val HINT_1 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01"
         private const val HINT_2 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03"
+        private const val ATTEMPTS_LEFT = 1
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID"
         private val QUERY = FindInvestigationQuery(INVESTIGATION_ID, OWNER_ID)
         private val STARTED_AT = OffsetDateTime.parse("2026-11-28T09:00:00Z")
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
                 StageNotFinal::class,

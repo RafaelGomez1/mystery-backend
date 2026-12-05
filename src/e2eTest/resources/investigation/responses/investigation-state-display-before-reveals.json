@@ -3,6 +3,7 @@
   "caseId": "{{caseId}}",
   "status": "ONGOING",
   "hintsUsed": 0,
+  "accusationAttemptsLeft": 3,
   "currentStage": {
     "id": "s1",
     "number": 1,

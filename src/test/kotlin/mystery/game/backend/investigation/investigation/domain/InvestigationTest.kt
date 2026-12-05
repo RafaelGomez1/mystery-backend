@@ -17,6 +17,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Transit
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
+import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
@@ -64,7 +65,7 @@ class InvestigationTest {
         assertEquals(displayCode, investigation.displayCode)
         assertEquals(startedAt, investigation.startedAt)
         assertEquals(Ongoing(startedAt), investigation.status)
-        assertEquals(Progress(firstStage, HintCountMother.of(0)), investigation.progress)
+        assertEquals(Progress(firstStage, HintCountMother.of(0), FailedAccusationsMother.none()), investigation.progress)
     }
 
     @Test
@@ -184,7 +185,7 @@ class InvestigationTest {
 
         val revealed = investigation.revealHint(stage, hint, transitionDate)
 
-        assertEquals(Progress(stage, HintCountMother.of(3), setOf(RevealedHint(stage, hint))), revealed.progress)
+        assertEquals(Progress(stage, HintCountMother.of(3), FailedAccusationsMother.none(), setOf(RevealedHint(stage, hint))), revealed.progress)
         assertEquals(progress, investigation.progress)
     }
 

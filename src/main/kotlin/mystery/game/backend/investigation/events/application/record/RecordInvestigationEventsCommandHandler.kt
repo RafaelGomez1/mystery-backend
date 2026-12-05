@@ -1,6 +1,8 @@
 package mystery.game.backend.investigation.events.application.record
 
+import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
+import mystery.game.backend.investigation.events.domain.AttemptsLeft
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.CharacterName
@@ -74,7 +76,9 @@ class RecordInvestigationEventsCommandHandler(
         when (this) {
             is RecordInvestigationEnded -> EventContent.Notice(InvestigationEnded)
             is RecordAccusationSucceeded -> EventContent.Notice(AccusationSucceeded(characterId(characterId)))
-            is RecordAccusationFailed -> EventContent.Notice(AccusationFailed(characterId(characterId)))
+            is RecordAccusationFailed ->
+                EventContent.Notice(AccusationFailed(characterId(characterId), AttemptsLeft.createOrElse(attemptsLeft) { corrupt("attemptsLeft") }))
+            is RecordAccusationAttemptsExhausted -> EventContent.Notice(AccusationAttemptsExhausted)
             is RecordNoteAddedToBoard -> EventContent.Notice(NoteAddedToBoard(noteId(noteId)))
             is RecordNoteEditedOnBoard -> EventContent.Notice(NoteEditedOnBoard(noteId(noteId)))
             is RecordNoteRemovedFromBoard -> EventContent.Notice(NoteRemovedFromBoard(noteId(noteId)))

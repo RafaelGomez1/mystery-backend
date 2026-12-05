@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.application.find
 
+import mystery.game.backend.investigation.investigation.domain.AttemptsLeft
 import mystery.game.backend.investigation.investigation.domain.DisclosedStage
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
@@ -13,6 +14,7 @@ data class InvestigationState(
     val status: InvestigationStatus,
     val startedAt: OffsetDateTime,
     val hintsUsed: HintCount,
+    val accusationAttemptsLeft: AttemptsLeft,
     val stage: DisclosedStage,
     val totalStages: Int,
 )
