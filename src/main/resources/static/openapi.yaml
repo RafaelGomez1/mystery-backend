@@ -946,7 +946,7 @@ paths:
       operationId: issueInviteCode
       summary: Issue a short-lived invite code that lets a detective join the investigation.
       description: >
-        Returns a signed code, valid for ten minutes from now, that a detective sends to `POST /v1/api/investigations/{investigationId}/members/detective`.
+        Returns a signed code, valid for ten minutes from now, that a detective sends to `POST /v1/api/investigations/members/detective`.
         Each call issues a new code and earlier codes stay valid until they expire. Only ongoing investigations can
         issue codes. Only the user who owns the investigation can issue codes.
       x-required-scopes:
@@ -1511,18 +1511,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /v1/api/investigations/{investigationId}/members/detective:
+  /v1/api/investigations/members/detective:
     post:
       tags:
         - RegisterDetective
       operationId: registerDetective
-      summary: Register a detective in an investigation with an invite code.
+      summary: Register a detective with the invite code of an investigation.
       description: >
-        Public by design: the invite code is the credential and no token is required. The server assigns the detective a
+        Public by design: the invite code is the credential and no token is required. The investigation is the one the
+        signed code was issued for, and the response carries its `investigationId`. The server assigns the detective a
         random name that is unique within the investigation. Only ongoing investigations can be joined.
         Known gaps: an invite code can be reused until it expires and an investigation has no member limit yet.
-      parameters:
-        - $ref: '#/components/parameters/InvestigationIdPath'
       requestBody:
         required: true
         content:
@@ -1543,19 +1542,15 @@ paths:
                 $ref: '#/components/schemas/MemberResponse'
         '400':
           description: >
-            Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when the body is malformed or `inviteCode` is missing;
-            `INVALID_INVESTIGATION_ID` (`MemberErrorResponse`) when the investigation id is not a UUID.
+            Invalid request (`INVALID_REQUEST`) when the body is malformed or `inviteCode` is missing.
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ErrorResponse'
-                  - $ref: '#/components/schemas/MemberErrorResponse'
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: >
             The investigation cannot be joined with that code (`INVESTIGATION_NOT_JOINABLE`). One generic answer covers a
-            malformed, tampered, unknown or expired code, a code issued for another investigation and an investigation that is
-            canceled or finished.
+            malformed, tampered, unknown or expired code and an investigation that is canceled or finished.
           content:
             application/json:
               schema:

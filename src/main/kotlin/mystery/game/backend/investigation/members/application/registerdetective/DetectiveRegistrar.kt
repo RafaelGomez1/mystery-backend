@@ -27,13 +27,9 @@ class DetectiveRegistrar(
     private val idGenerator: IdGenerator,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(
-        investigationId: InvestigationId,
-        inviteCode: InviteCode,
-    ): MemberRegistration.Created {
+    suspend operator fun invoke(inviteCode: InviteCode): MemberRegistration.Created {
         val now = clock.now()
-        val verifiedId =
-            signer.verify(inviteCode, now)?.takeIf { it == investigationId } ?: throw InvestigationNotJoinable("invite code")
+        val verifiedId = signer.verify(inviteCode, now) ?: throw InvestigationNotJoinable("invite code")
         val investigation =
             investigations.find(ById(verifiedId))?.takeIf { it.isOngoing() } ?: throw InvestigationNotJoinable("invite code")
         val token = tokenGenerator.generate()

@@ -24,7 +24,7 @@ class OpenApiPathsTest {
                 "/v1/api/investigations/{investigationId}/evidences",
                 "/v1/api/investigations/{investigationId}/invite-code",
                 "/v1/api/investigations/{investigationId}/members",
-                "/v1/api/investigations/{investigationId}/members/detective",
+                "/v1/api/investigations/members/detective",
                 "/v1/api/investigations/members/display",
                 "/v1/api/investigations/{investigationId}/members/lead",
                 "/v1/api/investigations/{investigationId}/members/{memberId}",

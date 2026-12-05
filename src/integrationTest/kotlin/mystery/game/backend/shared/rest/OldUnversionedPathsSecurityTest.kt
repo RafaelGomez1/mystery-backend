@@ -124,7 +124,7 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
         val OPEN_ROUTES =
             listOf(
                 HttpMethod.POST to "$INVESTIGATIONS/members/display",
-                HttpMethod.POST to "$ID/members/detective",
+                HttpMethod.POST to "$INVESTIGATIONS/members/detective",
             )
 
         val TOKEN_ROUTES =
@@ -147,7 +147,7 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
                 HttpMethod.GET to "$ID/members",
                 HttpMethod.DELETE to "$ID/members/$MEMBER_ID",
                 HttpMethod.POST to "$INVESTIGATIONS/members/display",
-                HttpMethod.POST to "$ID/members/detective",
+                HttpMethod.POST to "$INVESTIGATIONS/members/detective",
             )
     }
 }

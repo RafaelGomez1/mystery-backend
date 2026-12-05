@@ -115,7 +115,7 @@ class SecurityConfiguration {
         const val PREFLIGHT_MAX_AGE_SECONDS = 3600L
         const val CREATE_CASE_PATH = "$API_PREFIX/cases"
         const val CASE_DOCUMENTS_PATH = "$API_PREFIX/cases/*/documents"
-        val PUBLIC_MEMBER_PATHS = arrayOf("$INVESTIGATIONS_PATH/members/display", "$MEMBERS_PATH/detective")
+        val PUBLIC_MEMBER_PATHS = arrayOf("$INVESTIGATIONS_PATH/members/display", "$INVESTIGATIONS_PATH/members/detective")
         val PUBLIC_PATHS = arrayOf("/scalar", "/scalar/**", "/openapi.yaml")
     }
 }

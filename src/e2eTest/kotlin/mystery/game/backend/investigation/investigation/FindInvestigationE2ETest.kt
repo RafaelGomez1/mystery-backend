@@ -141,7 +141,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
                 .returnResult()
                 .responseBody!!
         val result =
-            client.post().uri("/v1/api/investigations/$investigationId/members/detective")
+            client.post().uri("/v1/api/investigations/members/detective")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to JsonPath.read<String>(invite, "$.code")))
                 .exchange()

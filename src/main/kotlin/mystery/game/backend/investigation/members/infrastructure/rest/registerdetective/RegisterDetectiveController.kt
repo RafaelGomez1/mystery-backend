@@ -13,12 +13,9 @@ class RegisterDetectiveController(
 ) : RegisterDetectiveApi {
     private val mapper = RegisterDetectiveApiMapper()
 
-    override suspend fun registerDetective(
-        investigationId: String,
-        registerDetectiveRequest: RegisterDetectiveRequest,
-    ): MemberResponse {
-        val registration = handler.handle(mapper.toCommand(investigationId, registerDetectiveRequest))
-        setPartCookie(investigationId, registration.token.value)
+    override suspend fun registerDetective(registerDetectiveRequest: RegisterDetectiveRequest): MemberResponse {
+        val registration = handler.handle(mapper.toCommand(registerDetectiveRequest))
+        setPartCookie(registration.member.investigationId.value.toString(), registration.token.value)
         return mapper.toResponse(registration.member)
     }
 }

@@ -5,7 +5,6 @@ import mystery.game.backend.investigation.members.application.registerdetective.
 import mystery.game.backend.investigation.members.application.registerdetective.RegisterDetectiveCommandHandler
 import mystery.game.backend.investigation.members.domain.MemberRegistration
 import mystery.game.backend.investigation.members.domain.exception.DetectiveNameGenerationExhausted
-import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.investigation.members.domain.exception.MemberException
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
@@ -134,9 +133,9 @@ class RegisterDetectiveControllerTest : AbstractControllerTest() {
         private const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val TOKEN = "detective-token-value"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/members/detective"
+        private const val PATH = "/v1/api/investigations/members/detective"
         private const val REQUEST = """{"inviteCode": "payload.signature"}"""
-        private val COMMAND = RegisterDetectiveCommand(investigationId = INVESTIGATION_ID, inviteCode = "payload.signature")
+        private val COMMAND = RegisterDetectiveCommand(inviteCode = "payload.signature")
 
         private fun errorJson(
             code: String,
@@ -146,7 +145,6 @@ class RegisterDetectiveControllerTest : AbstractControllerTest() {
         @JvmStatic
         fun scenarios(): List<Scenario> =
             listOf(
-                Scenario(InvalidInvestigationId(INVESTIGATION_ID), HttpStatus.BAD_REQUEST, "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
                 Scenario(InvestigationNotJoinable("invite code"), HttpStatus.NOT_FOUND, "INVESTIGATION_NOT_JOINABLE", "Investigation cannot be joined"),
                 Scenario(
                     DetectiveNameGenerationExhausted(5),

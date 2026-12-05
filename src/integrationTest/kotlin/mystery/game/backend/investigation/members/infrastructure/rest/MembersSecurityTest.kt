@@ -65,10 +65,10 @@ class MembersSecurityTest : AbstractControllerTest() {
     @Test
     fun `registering a detective needs no token`() =
         runTest {
-            Mockito.`when`(registerDetectiveHandler.handle(RegisterDetectiveCommand(INVESTIGATION_ID, "payload.signature")))
+            Mockito.`when`(registerDetectiveHandler.handle(RegisterDetectiveCommand("payload.signature")))
                 .thenReturn(MemberRegistration.Created(MemberMother.detective(), MemberTokenMother.random()))
 
-            client.post().uri("$MEMBERS_PATH/detective")
+            client.post().uri("/v1/api/investigations/members/detective")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("""{"inviteCode": "payload.signature"}""")
                 .exchange()
@@ -89,7 +89,7 @@ class MembersSecurityTest : AbstractControllerTest() {
             .bodyValue("""{"displayCode": "04817352"}""")
             .exchange()
             .expectStatus().isUnauthorized
-        client.post().uri("/api/investigations/$INVESTIGATION_ID/members/detective")
+        client.post().uri("/api/investigations/members/detective")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"inviteCode": "payload.signature"}""")
             .exchange()

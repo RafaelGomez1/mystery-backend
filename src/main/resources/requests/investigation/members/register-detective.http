@@ -4,7 +4,7 @@
 @inviteCode=YmNiMTRiM2YtM2U4ZC00Y2UyLTljMDEtMTY5ZmJhN2FjODRlfDE3OTYyMDU5MDYyMjQ.1XUcbnh-dsz-v7BfJ-pFcHs1jo88kw7WWfPvGfD8mUU
 
 ### Register a detective (201, with a generated name)
-POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/detective
+POST {{baseUrl}}/v1/api/investigations/members/detective
 Content-Type: application/json
 
 {
@@ -21,7 +21,7 @@ Content-Type: application/json
 %}
 
 ### Invalid invite code (404 INVESTIGATION_NOT_JOINABLE)
-POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/detective
+POST {{baseUrl}}/v1/api/investigations/members/detective
 Content-Type: application/json
 
 {
@@ -36,7 +36,7 @@ Content-Type: application/json
 %}
 
 ### Missing invite code (400 INVALID_REQUEST)
-POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/members/detective
+POST {{baseUrl}}/v1/api/investigations/members/detective
 Content-Type: application/json
 
 {}

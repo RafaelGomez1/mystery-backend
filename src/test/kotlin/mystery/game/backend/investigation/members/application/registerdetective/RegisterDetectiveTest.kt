@@ -8,7 +8,6 @@ import mystery.game.backend.investigation.investigation.mother.InvestigationMoth
 import mystery.game.backend.investigation.investigation.mother.InviteCodeMother
 import mystery.game.backend.investigation.members.domain.MemberRole
 import mystery.game.backend.investigation.members.domain.exception.DetectiveNameGenerationExhausted
-import mystery.game.backend.investigation.members.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.members.domain.exception.InvestigationNotJoinable
 import mystery.game.backend.investigation.members.fakes.FakeMemberRepository
 import mystery.game.backend.investigation.members.fakes.FakeMemberTokenGenerator
@@ -76,7 +75,7 @@ class RegisterDetectiveTest {
             idGenerator.generateIds(firstId)
             clock.willReturn(now)
 
-            val registration = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value))
+            val registration = handler.handle(RegisterDetectiveCommand(code.value))
             val detective = registration.member
 
             assertEquals(token, registration.token)
@@ -101,7 +100,7 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(listOf(taken, free))
             declareRegistration(firstId)
 
-            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
+            val detective = handler.handle(RegisterDetectiveCommand(code.value)).member
 
             assertEquals(MemberRole.Detective(free), detective.role)
             members.assertContains(existing)
@@ -120,7 +119,7 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(listOf(name))
             declareRegistration(firstId)
 
-            val detective = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
+            val detective = handler.handle(RegisterDetectiveCommand(code.value)).member
 
             assertEquals(MemberRole.Detective(name), detective.role)
             members.assertCount(2)
@@ -139,7 +138,7 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(takenNames)
             declareRegistration(firstId)
 
-            assertFailsWith<DetectiveNameGenerationExhausted> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)) }
+            assertFailsWith<DetectiveNameGenerationExhausted> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertCount(5)
         }
 
@@ -152,8 +151,8 @@ class RegisterDetectiveTest {
             nameGenerator.willReturn(listOf(name, name, DetectiveNameMother.of("Watson")))
             declareRegistration(firstId, secondId)
 
-            val first = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
-            val second = handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)).member
+            val first = handler.handle(RegisterDetectiveCommand(code.value)).member
+            val second = handler.handle(RegisterDetectiveCommand(code.value)).member
 
             assertNotEquals(first.id, second.id)
             assertNotEquals(first.role, second.role)
@@ -169,7 +168,7 @@ class RegisterDetectiveTest {
             val code = signer.sign(investigation.id, now.minusMinutes(1))
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)) }
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
         }
 
@@ -179,7 +178,7 @@ class RegisterDetectiveTest {
             val investigation = stored(InvestigationMother.ongoing())
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), signer.unsignedCode().value)) }
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(signer.unsignedCode().value)) }
             members.assertEmpty()
         }
 
@@ -190,7 +189,7 @@ class RegisterDetectiveTest {
             val code = signer.sign(investigation.id, validUntil)
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value + "x")) }
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value + "x")) }
             members.assertEmpty()
         }
 
@@ -199,7 +198,7 @@ class RegisterDetectiveTest {
         runTest {
             val investigation = stored(InvestigationMother.ongoing())
             listOf("", "bad code!", "a".repeat(513)).forEach { raw ->
-                assertFailsWith<InvestigationNotJoinable>("raw=[$raw]") { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), raw)) }
+                assertFailsWith<InvestigationNotJoinable>("raw=[$raw]") { handler.handle(RegisterDetectiveCommand(raw)) }
             }
             members.assertEmpty()
         }
@@ -211,7 +210,7 @@ class RegisterDetectiveTest {
             val code = signer.sign(investigation.id, validUntil)
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)) }
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
         }
 
@@ -222,7 +221,7 @@ class RegisterDetectiveTest {
             val code = signer.sign(investigation.id, validUntil)
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)) }
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
         }
 
@@ -233,7 +232,7 @@ class RegisterDetectiveTest {
             val code = signer.sign(investigation.id, validUntil)
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)) }
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
         }
 
@@ -244,7 +243,7 @@ class RegisterDetectiveTest {
             val code = signer.sign(missingId, validUntil)
             clock.willReturn(now)
 
-            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(missingId.value.toString(), code.value)) }
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
         }
 
@@ -257,7 +256,7 @@ class RegisterDetectiveTest {
             members.shouldFailWith(IllegalStateException("database down"))
             declareRegistration(firstId)
 
-            assertFailsWith<IllegalStateException> { handler.handle(RegisterDetectiveCommand(investigation.id.value.toString(), code.value)) }
+            assertFailsWith<IllegalStateException> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
         }
 
@@ -267,40 +266,23 @@ class RegisterDetectiveTest {
             clock.willReturn(now)
 
             assertFailsWith<InvestigationNotJoinable> {
-                handler.handle(RegisterDetectiveCommand(InvestigationIdMother.random().value.toString(), InviteCodeMother.random().value))
+                handler.handle(RegisterDetectiveCommand(InviteCodeMother.random().value))
             }
         }
 
     @Test
-    fun `an invite code of another active investigation is not joinable and nothing is saved`() =
+    fun `the invite code picks its investigation among several ongoing ones`() =
         runTest {
-            val target = stored(InvestigationMother.ongoing())
             val other = stored(InvestigationMother.ongoing())
-            val code = signer.sign(other.id, validUntil)
+            val target = stored(InvestigationMother.ongoing())
+            val code = signer.sign(target.id, validUntil)
             nameGenerator.willReturn(listOf(DetectiveNameMother.random()))
             declareRegistration(firstId)
 
-            assertFailsWith<InvestigationNotJoinable> {
-                handler.handle(RegisterDetectiveCommand(target.id.value.toString(), code.value))
-            }
-            members.assertEmpty()
-        }
+            val detective = handler.handle(RegisterDetectiveCommand(code.value)).member
 
-    @Test
-    fun `a malformed investigation id with a valid invite code is rejected and nothing is saved`() =
-        runTest {
-            val investigation = stored(InvestigationMother.ongoing())
-            val code = signer.sign(investigation.id, validUntil)
-            clock.willReturn(now)
-
-            assertFailsWith<InvalidInvestigationId> { handler.handle(RegisterDetectiveCommand("not-a-uuid", code.value)) }
-            members.assertEmpty()
-        }
-
-    @Test
-    fun `a malformed investigation id is rejected before the malformed invite code`() =
-        runTest {
-            assertFailsWith<InvalidInvestigationId> { handler.handle(RegisterDetectiveCommand("not-a-uuid", "bad code!")) }
-            members.assertEmpty()
+            assertEquals(target.id, detective.investigationId)
+            assertNotEquals(other.id, detective.investigationId)
+            members.assertCount(1)
         }
 }

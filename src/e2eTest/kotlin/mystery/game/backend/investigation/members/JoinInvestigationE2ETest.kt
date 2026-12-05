@@ -31,7 +31,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
 
         val detectiveResult =
             post(
-                "/v1/api/investigations/$investigationId/members/detective",
+                "/v1/api/investigations/members/detective",
                 FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to inviteCode),
             )
         partCookieOf(detectiveResult, investigationId)
