@@ -33,10 +33,6 @@ class HintRevealer(
     ) {
         transactions.inTransaction {
             val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
-            val outline = caseRules.outline(investigation.caseId, ownerId) ?: throw CaseNotOwned(investigation.caseId, ownerId)
-
-            outline.requireHint(investigation.caseId, stage, hint)
-
             val revealed = investigation.revealHint(stage, hint, clock.now())
 
             if (revealed != investigation) {
@@ -45,7 +41,7 @@ class HintRevealer(
                     caseRules.phoneEvents(investigation.caseId, ownerId, PhoneTrigger.HintRevealed(stage, hint))
                         ?: throw CaseNotOwned(investigation.caseId, ownerId)
                 recordEvents.handle(
-                    listOf(RecordHintRevealed(id.value.toString(), stage.value, hint.value.toString())) +
+                    listOf(RecordHintRevealed(id.value.toString(), stage.value, hint.value.toString(), revealed.progress.stageHints[hint].number.value)) +
                         phoneCommands.toCommands(id, phoneEvents),
                     ownerId.value.toString(),
                 )

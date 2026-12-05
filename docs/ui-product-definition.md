@@ -88,7 +88,7 @@ All paths are under `/v1/api`. Errors share the shape `{timestamp, code, error}`
 | Issue invite code | `POST /investigations/{id}/invite-code` | Returns `{code, expiresAt}`. Valid 10 minutes. Each call issues a new code and old ones stay valid until they expire. Not available once the investigation is solved. |
 | List members | `GET /investigations/{id}/members` | Seat cookie, **Display and Lead seats** (Detective gets `403`). `[MemberResponse]`: the lead, the display and the detectives, by `registeredAt`. |
 | Remove member | `DELETE /investigations/{id}/members/{memberId}` | `204`. The removed member's open stream is closed by the server within about 5 seconds, and a reconnect is refused. |
-| Reveal hint | `POST /investigations/{id}/stages/{stageId}/hints/{hintId}/reveal` | `204`. Idempotent. |
+| Reveal hint | `POST /investigations/{id}/stages/{stageId}/hints/{hintId}/reveal` | `204`. Idempotent. Hints are revealed in order of their `number`: `409 HINT_OUT_OF_ORDER` when the hint before it is not revealed. |
 | Reveal solution | `POST /investigations/{id}/stages/{stageId}/reveal` | `204`. A stale `stageId` is a silent no-op that still returns `204`. |
 | Unlock next stage | `POST /investigations/{id}/stages/{stageId}/unlock` | `204`. Needs the solution revealed first, otherwise `409 SOLUTION_NOT_REVEALED`. On the last stage: `409 NO_NEXT_STAGE`. |
 | Accuse | `POST /investigations/{id}/solve` | Body `{characterId}`. `204` whether right or wrong; the outcome comes only as an event. Errors: `409 STAGE_NOT_FINAL`, `409 INVESTIGATION_ALREADY_SOLVED`, `404 CHARACTER_NOT_FOUND`. |
@@ -132,12 +132,12 @@ On all of these, `401` means the cookie is missing or invalid, or the investigat
 | `currentStage`: `id`, `number`, `title`, `totalStages` | yes | yes |
 | Challenge of the current stage | yes | yes |
 | `hintsUsed` | no | yes |
-| Revealed hints (text) | no | yes |
+| `hints`: every hint of the current stage with `number`, `id`, `text` and `revealed` | revealed ones only, no `revealed` flag | yes |
 | Solution or walkthrough, only once revealed | no | yes |
 
-Never returned to any role: `displayCode`, `userId`, the culprit id, unrevealed hints, unrevealed solutions.
+Never returned to any role: `displayCode`, `userId`, the culprit id, unrevealed solutions. Unrevealed hints are returned to the Display and the Lead only.
 
-The role projection is done in the REST layer (the operation's mapper, from the seat's role). The application layer returns only content that is already revealed. The UI must not assume the fields above are present for a Detective.
+The role projection is done in the REST layer (the operation's mapper, from the seat's role). The application layer returns the hints of the current stage with their `revealed` flag and the solution only once revealed; the mapper narrows the hints to the revealed ones for a Detective. The UI must not assume the fields above are present for a Detective.
 
 Refetch it on `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded`, and on every (re)connect. A `SOLVED` status means show "case solved" without waiting for an event already missed.
 
@@ -154,7 +154,7 @@ Each SSE message has `id` = sequence, `event` = type, `data` = `{investigationId
 | Type | Audience | Payload | UI reaction |
 |---|---|---|---|
 | `stage.unlocked` | everyone | `stage` | Re-read evidences and the investigation state. Animate "new stage". |
-| `stage.hintRevealed` | display and lead | `stage`, `hint` | Re-read the investigation state and show the hint. |
+| `stage.hintRevealed` | everyone | `stage`, `hint`, `hintNumber` | Re-read the investigation state and show the hint. |
 | `stage.solutionRevealed` | display and lead | `stage` | Re-read the investigation state and show the solution. |
 | `phone.messageReceived` | everyone | `phoneEventId` | Read `/phone?after=<last number held>`. The same id can arrive more than once; dedupe. |
 | `phone.callReceived` | everyone | `phoneEventId` | Same as above. |
@@ -236,7 +236,7 @@ The Display has no controls. It is read-only. Only the Display and the Lead may 
 - The phone feed.
 - Accusation outcome and the end screen.
 
-**It does not show:** hints, the solution (audience is display and lead), or the board (`403`).
+**It does not show:** unrevealed hints, the solution (audience is display and lead), or the board (`403`). It does show revealed hints, read from the investigation state and announced by `stage.hintRevealed`.
 
 The API gives a Detective no write operations, so the Detective is a read-only observer.
 

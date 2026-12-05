@@ -4,6 +4,8 @@ import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
+import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.shared.mother.InvestigationIdMother
@@ -21,6 +23,10 @@ import mystery.game.backend.investigation.investigation.mother.FailedAccusations
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
+import mystery.game.backend.investigation.investigation.mother.StageContentOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
+import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
+import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
@@ -39,9 +45,11 @@ class InvestigationTest {
     private val otherStage = StageIdMother.of("stage-b")
     private val lastStage = StageIdMother.of("stage-c")
     private val outline = CaseOutlineMother.ofStageIds(listOf(stage, otherStage, lastStage))
-    private val hint = HintIdMother.random()
-    private val otherHint = HintIdMother.random()
-    private val progress = ProgressMother.random(currentStage = stage, hintsUsed = HintCountMother.of(2))
+    private val snapshot = StageHintsMother.consecutive(3)
+    private val hint = snapshot.hints[0].id
+    private val otherHint = snapshot.hints[1].id
+    private val thirdHint = snapshot.hints[2].id
+    private val progress = ProgressMother.random(currentStage = stage, stageHints = snapshot, hintsUsed = HintCountMother.of(2))
 
     private fun ongoing() = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = progress)
 
@@ -50,12 +58,12 @@ class InvestigationTest {
     private fun finished() = InvestigationMother.finished(startedAt = startedAt, at = stateDate, progress = progress)
 
     @Test
-    fun `starting an investigation is ongoing since the start date at the first stage with no hints`() {
+    fun `starting an investigation is ongoing since the start date at the first stage holding its hints and none revealed`() {
         val id = InvestigationIdMother.random()
         val caseId = CaseIdMother.random()
         val userId = UserIdMother.random()
         val displayCode = DisplayCodeMother.random()
-        val firstStage = StageIdMother.random()
+        val firstStage = StageOutlineMother.random()
 
         val investigation = Investigation.start(id, caseId, userId, displayCode, firstStage, startedAt)
 
@@ -65,7 +73,7 @@ class InvestigationTest {
         assertEquals(displayCode, investigation.displayCode)
         assertEquals(startedAt, investigation.startedAt)
         assertEquals(Ongoing(startedAt), investigation.status)
-        assertEquals(Progress(firstStage, HintCountMother.of(0), FailedAccusationsMother.none()), investigation.progress)
+        assertEquals(Progress(firstStage.id, firstStage.hints, HintCountMother.of(0), FailedAccusationsMother.none()), investigation.progress)
     }
 
     @Test
@@ -74,7 +82,7 @@ class InvestigationTest {
         val utc = OffsetDateTime.parse("2026-01-01T10:00:00Z")
 
         val investigation =
-            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageIdMother.random(), local)
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageOutlineMother.random(), local)
 
         assertEquals(ZoneOffset.UTC, investigation.startedAt.offset)
         assertEquals(utc, investigation.startedAt)
@@ -131,7 +139,7 @@ class InvestigationTest {
     @Test
     fun `startedAt is unchanged after finish`() {
         val investigation =
-            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageIdMother.random(), startedAt)
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageOutlineMother.random(), startedAt)
 
         assertEquals(startedAt, investigation.finish(transitionDate).startedAt)
     }
@@ -185,7 +193,7 @@ class InvestigationTest {
 
         val revealed = investigation.revealHint(stage, hint, transitionDate)
 
-        assertEquals(Progress(stage, HintCountMother.of(3), FailedAccusationsMother.none(), setOf(RevealedHint(stage, hint))), revealed.progress)
+        assertEquals(Progress(stage, snapshot, HintCountMother.of(3), FailedAccusationsMother.none(), setOf(RevealedHint(stage, hint))), revealed.progress)
         assertEquals(progress, investigation.progress)
     }
 
@@ -207,6 +215,52 @@ class InvestigationTest {
 
         assertSame(once, twice)
         assertEquals(HintCountMother.of(3), twice.progress.hintsUsed)
+    }
+
+    @Test
+    fun `the first hint can be revealed and the next ones in number order`() {
+        val first = ongoing().revealHint(stage, hint, transitionDate)
+        val second = first.revealHint(stage, otherHint, transitionDate)
+        val third = second.revealHint(stage, thirdHint, transitionDate)
+
+        assertEquals(setOf(RevealedHint(stage, hint), RevealedHint(stage, otherHint), RevealedHint(stage, thirdHint)), third.progress.revealedHints)
+        assertEquals(HintCountMother.of(5), third.progress.hintsUsed)
+    }
+
+    @Test
+    fun `revealing a hint before the one that precedes it is rejected`() {
+        val investigation = ongoing()
+        val afterFirst = investigation.revealHint(stage, hint, transitionDate)
+
+        assertFailsWith<HintOutOfOrder> { investigation.revealHint(stage, otherHint, transitionDate) }
+        assertFailsWith<HintOutOfOrder> { investigation.revealHint(stage, thirdHint, transitionDate) }
+        assertFailsWith<HintOutOfOrder> { afterFirst.revealHint(stage, thirdHint, transitionDate) }
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `a hint that is not in the snapshot of the current stage is not found`() {
+        val investigation = ongoing()
+
+        assertFailsWith<HintNotFound> { investigation.revealHint(stage, HintIdMother.random(), transitionDate) }
+        assertEquals(progress, investigation.progress)
+    }
+
+    @Test
+    fun `the stage is checked before the hint and the hint before the revealed set`() {
+        val investigation = ongoing()
+        val unknown = HintIdMother.random()
+        val staleRevealed = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = progress.copy(revealedHints = setOf(RevealedHint(stage, unknown))))
+
+        assertFailsWith<StageNotCurrent> { investigation.revealHint(otherStage, unknown, transitionDate) }
+        assertFailsWith<HintNotFound> { staleRevealed.revealHint(stage, unknown, transitionDate) }
+    }
+
+    @Test
+    fun `an already revealed hint is a no-op even when the hint before it was never revealed`() {
+        val investigation = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = progress.copy(revealedHints = setOf(RevealedHint(stage, thirdHint))))
+
+        assertSame(investigation, investigation.revealHint(stage, thirdHint, transitionDate))
     }
 
     @Test
@@ -305,6 +359,24 @@ class InvestigationTest {
     }
 
     @Test
+    fun `unlocking replaces the hint snapshot with the hints of the next stage and keeps the revealed hints`() {
+        val withHint = ongoing().revealHint(stage, hint, transitionDate)
+
+        val unlocked = withHint.revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
+
+        assertEquals(outline.stage(otherStage)!!.hints, unlocked.progress.stageHints)
+        assertEquals(snapshot, withHint.progress.stageHints)
+        assertEquals(setOf(RevealedHint(stage, hint)), unlocked.progress.revealedHints)
+    }
+
+    @Test
+    fun `after unlocking a hint of the previous stage is not found`() {
+        val unlocked = ongoing().revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
+
+        assertFailsWith<HintNotFound> { unlocked.revealHint(otherStage, hint, transitionDate) }
+    }
+
+    @Test
     fun `unlocking the next stage without revealing the solution is rejected`() {
         val investigation = ongoing()
 
@@ -344,7 +416,7 @@ class InvestigationTest {
     @Test
     fun `a non current stage is a no-op even when the current stage is missing from the case or is the last one`() {
         val missing = ongoing().revealSolution(stage, transitionDate)
-        val onLast = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = ProgressMother.random(currentStage = lastStage, revealedSolutions = setOf(lastStage)))
+        val onLast = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = ProgressMother.random(currentStage = lastStage, stageHints = outline.stage(lastStage)!!.hints, revealedSolutions = setOf(lastStage)))
 
         assertSame(missing, missing.unlockStage(otherStage, CaseOutlineMother.ofStageIds(listOf(otherStage, lastStage)), transitionDate))
         assertSame(onLast, onLast.unlockStage(stage, outline, transitionDate))
@@ -377,14 +449,14 @@ class InvestigationTest {
 
     @Test
     fun `unlocking a finished investigation on the last stage is rejected as already finished and not as the last stage`() {
-        val investigation = InvestigationMother.finished(startedAt = startedAt, at = stateDate, progress = ProgressMother.random(currentStage = lastStage, revealedSolutions = setOf(lastStage)))
+        val investigation = InvestigationMother.finished(startedAt = startedAt, at = stateDate, progress = ProgressMother.random(currentStage = lastStage, stageHints = outline.stage(lastStage)!!.hints, revealedSolutions = setOf(lastStage)))
 
         assertFailsWith<InvestigationAlreadyFinished> { investigation.unlockStage(lastStage, outline, transitionDate) }
     }
 
     @Test
     fun `unlocking on the last stage is rejected even when its solution is revealed`() {
-        val investigation = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = ProgressMother.random(currentStage = lastStage, revealedSolutions = setOf(lastStage)))
+        val investigation = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = ProgressMother.random(currentStage = lastStage, stageHints = outline.stage(lastStage)!!.hints, revealedSolutions = setOf(lastStage)))
 
         assertFailsWith<NoNextStage> { investigation.unlockStage(lastStage, outline, transitionDate) }
     }
@@ -416,6 +488,27 @@ class InvestigationTest {
         investigation.revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
 
         assertEquals(copyBefore, investigation)
+    }
+
+    @Test
+    fun `disclosing a stage lists every hint of the snapshot in number order with a revealed flag derived from the revealed set`() {
+        val content = StageContentOutlineMother.random(id = stage, number = StageNumberMother.of(1))
+        val investigation = ongoing().revealHint(stage, hint, transitionDate)
+
+        val disclosed = investigation.disclose(content)
+
+        assertEquals(
+            snapshot.hints.map { DisclosedHint(it.number, it.id, it.text, revealed = it.id == hint) },
+            disclosed.hints,
+        )
+    }
+
+    @Test
+    fun `disclosing flags no hint revealed when the revealed hints belong to another stage`() {
+        val content = StageContentOutlineMother.random(id = stage, number = StageNumberMother.of(1))
+        val investigation = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = progress.copy(revealedHints = setOf(RevealedHint(otherStage, hint))))
+
+        assertTrue(investigation.disclose(content).hints.none { it.revealed })
     }
 
     @Test

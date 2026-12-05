@@ -10,6 +10,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Display
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
@@ -90,6 +91,7 @@ class RevealHintControllerTest : AbstractControllerTest() {
                 CaseWithoutStages::class,
                 SolutionNotRevealed::class,
                 NoNextStage::class,
+                StageNotFound::class,
             )
         assertEquals(InvestigationException::class.sealedSubclasses.toSet() - notRaised, covered)
     }
@@ -167,7 +169,6 @@ class RevealHintControllerTest : AbstractControllerTest() {
                 Scenario(InvalidUserId("x"), HttpStatus.BAD_REQUEST, "INVALID_USER_ID", "Invalid user id"),
                 Scenario(InvestigationNotFound(id), HttpStatus.NOT_FOUND, "INVESTIGATION_NOT_FOUND", "Investigation not found"),
                 Scenario(CaseNotOwned(caseId, UserIdMother.random()), HttpStatus.NOT_FOUND, "CASE_NOT_FOUND", "Case not found"),
-                Scenario(StageNotFound(caseId, stage), HttpStatus.NOT_FOUND, "STAGE_NOT_FOUND", "Stage not found"),
                 Scenario(HintNotFound(stage, hint), HttpStatus.NOT_FOUND, "HINT_NOT_FOUND", "Hint not found"),
                 Scenario(
                     InvestigationAlreadyCanceled(id),
@@ -186,6 +187,12 @@ class RevealHintControllerTest : AbstractControllerTest() {
                     HttpStatus.CONFLICT,
                     "INVESTIGATION_ALREADY_SOLVED",
                     "Investigation is already solved",
+                ),
+                Scenario(
+                    HintOutOfOrder(id, hint),
+                    HttpStatus.CONFLICT,
+                    "HINT_OUT_OF_ORDER",
+                    "The previous hint is not revealed yet",
                 ),
                 Scenario(StageNotCurrent(id, stage), HttpStatus.CONFLICT, "STAGE_NOT_CURRENT", "Stage is not the current stage"),
                 Scenario(

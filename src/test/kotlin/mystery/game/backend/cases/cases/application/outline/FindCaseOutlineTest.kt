@@ -25,6 +25,7 @@ import mystery.game.backend.cases.cases.mother.EvidenceIdMother
 import mystery.game.backend.cases.cases.mother.EvidenceMother
 import mystery.game.backend.cases.cases.mother.EvidenceNameMother
 import mystery.game.backend.cases.cases.mother.HintMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.cases.cases.mother.MessageContentMother
 import mystery.game.backend.cases.cases.mother.MessageTextMother
 import mystery.game.backend.cases.cases.mother.ObjectKeyMother
@@ -76,9 +77,9 @@ class FindCaseOutlineTest {
 
     private fun stages(): List<Stage> =
         listOf(
-            StageMother.random(id = arrival, number = StageNumberMother.of(1), evidences = listOf(EvidenceMother.random(id = EvidenceIdMother.named("map"), name = EvidenceNameMother.of("Map")), EvidenceMother.random(id = EvidenceIdMother.named("ticket"), name = EvidenceNameMother.of("Ticket"))), hints = listOf(HintMother.random(id = hintA), HintMother.random(id = hintB))),
+            StageMother.random(id = arrival, number = StageNumberMother.of(1), evidences = listOf(EvidenceMother.random(id = EvidenceIdMother.named("map"), name = EvidenceNameMother.of("Map")), EvidenceMother.random(id = EvidenceIdMother.named("ticket"), name = EvidenceNameMother.of("Ticket"))), hints = listOf(HintMother.random(id = hintA, number = HintNumberMother.of(1), text = HintTextMother.of("look left")), HintMother.random(id = hintB, number = HintNumberMother.of(2), text = HintTextMother.of("look right")))),
             StageMother.random(id = dinner, number = StageNumberMother.of(2), evidences = emptyList(), hints = emptyList()),
-            StageMother.random(id = accusation, number = StageNumberMother.of(3), evidences = listOf(EvidenceMother.random(id = EvidenceIdMother.named("letter"), name = EvidenceNameMother.of("Letter"))), hints = listOf(HintMother.random(id = hintC)), challenge = ChallengeMother.culpritSelection(ada.id)),
+            StageMother.random(id = accusation, number = StageNumberMother.of(3), evidences = listOf(EvidenceMother.random(id = EvidenceIdMother.named("letter"), name = EvidenceNameMother.of("Letter"))), hints = listOf(HintMother.random(id = hintC, number = HintNumberMother.of(1), text = HintTextMother.of("look up"))), challenge = ChallengeMother.culpritSelection(ada.id)),
         )
 
     private fun storedCase(
@@ -168,9 +169,9 @@ class FindCaseOutlineTest {
             assertEquals(
                 CaseOutlineView.Stages(
                     listOf(
-                        StageOutlineView("arrival", 1, listOf(hintA.value.toString(), hintB.value.toString())),
+                        StageOutlineView("arrival", 1, listOf(HintView(hintA.value.toString(), 1, "look left"), HintView(hintB.value.toString(), 2, "look right"))),
                         StageOutlineView("dinner", 2, emptyList()),
-                        StageOutlineView("accusation", 3, listOf(hintC.value.toString())),
+                        StageOutlineView("accusation", 3, listOf(HintView(hintC.value.toString(), 1, "look up"))),
                     ),
                 ),
                 outline,
@@ -586,16 +587,14 @@ class FindCaseOutlineTest {
     ) = FindCaseOutlineQuery.StageContent(case.id.value.toString(), ownerId, stage)
 
     @Test
-    fun `the stage content of a question stage carries title number question solution and hints in case order`() =
+    fun `the stage content of a question stage carries title number question and solution`() =
         runTest {
             val question = ChallengeMother.question(QuestionTextMother.of("Who was there?"), SolutionTextMother.of("Everyone"))
-            val first = HintMother.random(id = hintA, text = HintTextMother.of("look left"))
-            val second = HintMother.random(id = hintB, text = HintTextMother.of("look right"))
-            val case =
+                        val case =
                 storedCase(
                     emptyList(),
                     listOf(
-                        StageMother.random(id = arrival, number = StageNumberMother.of(1), title = StageTitleMother.of("Arrival"), challenge = question, hints = listOf(first, second)),
+                        StageMother.random(id = arrival, number = StageNumberMother.of(1), title = StageTitleMother.of("Arrival"), challenge = question),
                         StageMother.random(id = accusation, number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id)),
                     ),
                 )
@@ -608,7 +607,6 @@ class FindCaseOutlineTest {
                     number = 1,
                     title = "Arrival",
                     challenge = ChallengeView.Question("Who was there?", "Everyone"),
-                    hints = listOf(HintView(hintA.value.toString(), "look left"), HintView(hintB.value.toString(), "look right")),
                 ),
                 content,
             )
@@ -623,7 +621,7 @@ class FindCaseOutlineTest {
             val content = handler.handle(stageContentQuery(case, "accusation"))
 
             assertEquals(
-                CaseOutlineView.StageContent("accusation", 1, "Accusation", ChallengeView.CulpritSelection("It was the butler"), emptyList()),
+                CaseOutlineView.StageContent("accusation", 1, "Accusation", ChallengeView.CulpritSelection("It was the butler")),
                 content,
             )
         }
@@ -633,8 +631,8 @@ class FindCaseOutlineTest {
         runTest {
             val case = storedCase(emptyList())
 
-            assertEquals(listOf(hintC.value.toString()), handler.handle(stageContentQuery(case, "accusation"))?.hints?.map { it.id })
-            assertEquals(emptyList(), handler.handle(stageContentQuery(case, "dinner"))?.hints)
+            assertEquals("accusation", (handler.handle(stageContentQuery(case, "accusation")) as CaseOutlineView.StageContent).id)
+            assertEquals("dinner", (handler.handle(stageContentQuery(case, "dinner")) as CaseOutlineView.StageContent).id)
         }
 
     @Test

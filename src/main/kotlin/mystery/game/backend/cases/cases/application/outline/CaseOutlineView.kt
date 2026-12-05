@@ -18,7 +18,6 @@ sealed interface CaseOutlineView {
         val number: Int,
         val title: String,
         val challenge: ChallengeView,
-        val hints: List<HintView>,
     ) : CaseOutlineView
 }
 
@@ -35,6 +34,7 @@ sealed interface ChallengeView {
 
 data class HintView(
     val id: String,
+    val number: Int,
     val text: String,
 )
 
@@ -54,7 +54,7 @@ data class EvidenceView(
 data class StageOutlineView(
     val id: String,
     val number: Int,
-    val hints: List<String>,
+    val hints: List<HintView>,
 )
 
 data class PhoneEventView(

@@ -37,18 +37,20 @@ import mystery.game.backend.investigation.investigation.application.revealhint.R
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
-import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
-import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.config.SharedDependencies
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
@@ -101,19 +103,81 @@ class RevealHintConcurrencyTest(
     }
 
     @Test
-    fun `parallel reveals of different hints reveal each once with one event each`() = runBlocking(Dispatchers.Default) {
+    fun `parallel reveals of different hints leave a consecutive prefix revealed, counted once and recorded once each`() = runBlocking(Dispatchers.Default) {
         val hints = List(PARALLEL_REQUESTS) { HintIdMother.random() }
         val investigation = ongoingInvestigation(hints)
 
-        reveal(investigation, hints)
+        val outcomes = revealCollectingFailures(investigation, hints)
+
+        assertTrue(outcomes.all { it == null || it is HintOutOfOrder }, "unexpected failures: $outcomes")
+        assertConsistentPrefix(investigation, hints)
+    }
+
+    @Test
+    fun `parallel reveals of the first two hints never reveal the second without the first`() = runBlocking(Dispatchers.Default) {
+        repeat(REPEATED_ROUNDS) {
+            val hints = List(2) { HintIdMother.random() }
+            val investigation = ongoingInvestigation(hints)
+
+            val outcomes = revealCollectingFailures(investigation, hints)
+
+            assertTrue(outcomes.all { it == null || it is HintOutOfOrder }, "unexpected failures: $outcomes")
+            assertConsistentPrefix(investigation, hints)
+        }
+    }
+
+    @Test
+    fun `revealing the hints in order in parallel rounds ends with all of them revealed`() = runBlocking(Dispatchers.Default) {
+        val hints = List(PARALLEL_REQUESTS) { HintIdMother.random() }
+        val investigation = ongoingInvestigation(hints)
+
+        hints.forEach { reveal(investigation, List(2) { _ -> it }) }
 
         val stored = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
         assertEquals(hints.size, stored.progress.hintsUsed.value)
         assertEquals(hints.toSet(), stored.progress.revealedHints.map { it.hint }.toSet())
         val recorded = storedEvents(investigation.id)
         assertEquals((1L..hints.size).toList(), recorded.map { it.sequence.value })
-        assertEquals(hints.toSet(), recorded.map { (it.payload as HintRevealed).hint }.toSet())
+        assertEquals(
+            hints.indices.map { HintRevealed(stage, hints[it], HintNumberMother.of(it + 1)) },
+            recorded.map { it.payload },
+        )
     }
+
+    private suspend fun assertConsistentPrefix(
+        investigation: Investigation,
+        hints: List<HintId>,
+    ) {
+        val stored = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
+        val revealed = stored.progress.revealedHints.map { it.hint }.toSet()
+        val revealedCount = revealed.size
+        assertEquals(hints.take(revealedCount).toSet(), revealed, "revealed hints are not a prefix of the stage hints")
+        assertEquals(revealedCount, stored.progress.hintsUsed.value, "hintsUsed does not match the revealed hints")
+        val recorded = storedEvents(investigation.id)
+        assertEquals((1L..revealedCount).toList(), recorded.map { it.sequence.value })
+        assertEquals(
+            (0 until revealedCount).map { HintRevealed(stage, hints[it], HintNumberMother.of(it + 1)) }.toSet(),
+            recorded.map { it.payload }.toSet(),
+        )
+    }
+
+    private suspend fun revealCollectingFailures(
+        investigation: Investigation,
+        hints: List<HintId>,
+    ): List<Throwable?> =
+        coroutineScope {
+            hints
+                .map { hint ->
+                    async {
+                        try {
+                            handler.handle(commandFor(investigation, hint))
+                            null
+                        } catch (failure: HintOutOfOrder) {
+                            failure
+                        }
+                    }
+                }.awaitAll()
+        }
 
     private suspend fun reveal(
         investigation: Investigation,
@@ -136,7 +200,7 @@ class RevealHintConcurrencyTest(
         assertEquals(listOf(1L, 2L), recorded.map { it.sequence.value })
         assertEquals(1, recorded.count { it.payload is PhoneMessageReceived })
         assertTrue(recorded.last().payload is PhoneMessageReceived)
-        assertEquals(1, recorded.count { it.payload == HintRevealed(stage, hint) })
+        assertEquals(1, recorded.count { it.payload == HintRevealed(stage, hint, HintNumberMother.of(1)) })
         assertEquals(emptyList(), pendingDelayedEvents(investigation.id))
     }
 
@@ -158,11 +222,17 @@ class RevealHintConcurrencyTest(
             InvestigationMother.ongoing(
                 startedAt = startedAt,
                 since = startedAt,
-                progress = ProgressMother.random(currentStage = stage, hintsUsed = HintCountMother.of(0), revealedHints = emptySet()),
+                progress =
+                    ProgressMother.random(
+                        currentStage = stage,
+                        stageHints = StageHintsMother.of(hints.mapIndexed { index, id -> HintOutlineMother.random(HintNumberMother.of(index + 1), id) }),
+                        hintsUsed = HintCountMother.of(0),
+                        revealedHints = emptySet(),
+                    ),
             )
         investigations.save(investigation)
         phones.save(PhoneMother.open(investigation.id))
-        caseRules.ownedBy(investigation.userId, investigation.caseId, CaseOutlineMother.random(listOf(StageOutlineMother.random(stage, hints = hints))))
+        caseRules.withPhoneEvents(investigation.userId, investigation.caseId, PhoneTrigger.HintRevealed(stage, hints.first()), emptyList())
         return investigation
     }
 
@@ -187,5 +257,6 @@ class RevealHintConcurrencyTest(
 
     private companion object {
         const val PARALLEL_REQUESTS = 6
+        const val REPEATED_ROUNDS = 5
     }
 }

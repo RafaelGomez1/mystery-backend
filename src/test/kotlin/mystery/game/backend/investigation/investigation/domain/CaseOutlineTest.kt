@@ -1,11 +1,11 @@
 package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.shared.mother.CaseIdMother
-import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.StageNumberMother
 import org.junit.jupiter.api.Test
@@ -29,12 +29,12 @@ class CaseOutlineTest {
                 listOf(StageOutlineMother.random(number = StageNumberMother.of(3)), first, StageOutlineMother.random(number = StageNumberMother.of(2))),
             )
 
-        assertEquals(first.id, outline.firstStage())
+        assertEquals(first, outline.firstStage())
     }
 
     @Test
     fun `a stage is found by id with its hints and an unknown stage is not`() {
-        val hints = listOf(HintIdMother.random(), HintIdMother.random())
+        val hints = StageHintsMother.consecutive(2)
         val stage = StageOutlineMother.random(number = StageNumberMother.of(2), hints = hints)
         val outline = CaseOutlineMother.random(listOf(StageOutlineMother.random(number = StageNumberMother.of(1)), stage))
 
@@ -50,8 +50,8 @@ class CaseOutlineTest {
         val third = StageIdMother.of("stage-3")
         val outline = CaseOutlineMother.ofStageIds(listOf(first, second, third))
 
-        assertEquals(second, outline.requireStageAfter(CaseIdMother.random(), first))
-        assertEquals(third, outline.requireStageAfter(CaseIdMother.random(), second))
+        assertEquals(second, outline.requireStageAfter(CaseIdMother.random(), first).id)
+        assertEquals(third, outline.requireStageAfter(CaseIdMother.random(), second).id)
     }
 
     @Test
@@ -61,8 +61,8 @@ class CaseOutlineTest {
         val third = StageOutlineMother.random(number = StageNumberMother.of(3))
         val outline = CaseOutlineMother.random(listOf(third, first, second))
 
-        assertEquals(second.id, outline.requireStageAfter(CaseIdMother.random(), first.id))
-        assertEquals(third.id, outline.requireStageAfter(CaseIdMother.random(), second.id))
+        assertEquals(second, outline.requireStageAfter(CaseIdMother.random(), first.id))
+        assertEquals(third, outline.requireStageAfter(CaseIdMother.random(), second.id))
     }
 
     @Test

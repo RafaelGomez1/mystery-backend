@@ -4,8 +4,8 @@ import mystery.game.backend.infrastructure.contract.CulpritSelectionStageChallen
 import mystery.game.backend.infrastructure.contract.CurrentStageResponse
 import mystery.game.backend.infrastructure.contract.InvestigationStateResponse
 import mystery.game.backend.infrastructure.contract.QuestionStageChallengeResponse
-import mystery.game.backend.infrastructure.contract.RevealedHintResponse
 import mystery.game.backend.infrastructure.contract.StageChallengeResponse
+import mystery.game.backend.infrastructure.contract.StageHintResponse
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
 import mystery.game.backend.investigation.investigation.domain.DisclosedChallenge
@@ -53,9 +53,14 @@ class FindInvestigationApiMapper {
             title = title.value,
             totalStages = totalStages,
             challenge = challenge.toResponse(),
-            revealedHints = if (withProgress) revealedHints.map { RevealedHintResponse(id = it.id.value, text = it.text.value) } else null,
+            hints = hintResponses(withProgress),
             solution = if (withProgress) challenge.solution() else null,
         )
+
+    private fun DisclosedStage.hintResponses(withProgress: Boolean): List<StageHintResponse> =
+        hints
+            .filter { withProgress || it.revealed }
+            .map { StageHintResponse(id = it.id.value, number = it.number.value, text = it.text.value, revealed = if (withProgress) it.revealed else null) }
 
     private fun DisclosedChallenge.toResponse(): StageChallengeResponse =
         when (this) {

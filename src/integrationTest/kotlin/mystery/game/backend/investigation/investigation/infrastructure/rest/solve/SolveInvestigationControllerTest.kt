@@ -9,6 +9,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.CaseWit
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
@@ -200,6 +201,7 @@ class SolveInvestigationControllerTest : AbstractControllerTest() {
                 DisplayCodeGenerationExhausted::class,
                 CaseWithoutStages::class,
                 HintNotFound::class,
+                HintOutOfOrder::class,
                 StageNotCurrent::class,
                 StageNotFound::class,
                 SolutionNotRevealed::class,

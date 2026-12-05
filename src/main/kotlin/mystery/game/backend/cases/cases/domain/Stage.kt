@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.cases.domain
 
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 
@@ -15,6 +16,7 @@ data class Stage(
 
 data class Hint(
     val id: HintId,
+    val number: HintNumber,
     val text: HintText,
 )
 

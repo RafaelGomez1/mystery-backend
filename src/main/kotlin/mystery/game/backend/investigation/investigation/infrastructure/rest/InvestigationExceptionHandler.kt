@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.CaseWit
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
@@ -58,6 +59,8 @@ class InvestigationExceptionHandler(
                 respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.CHARACTER_NOT_FOUND, "Character not found")
             is StageNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.STAGE_NOT_FOUND, "Stage not found")
             is HintNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.HINT_NOT_FOUND, "Hint not found")
+            is HintOutOfOrder ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.HINT_OUT_OF_ORDER, "The previous hint is not revealed yet")
             is StageNotCurrent ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.STAGE_NOT_CURRENT, "Stage is not the current stage")
             is SolutionNotRevealed ->

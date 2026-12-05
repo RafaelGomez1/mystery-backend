@@ -18,6 +18,7 @@ import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationR
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
 import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
@@ -105,8 +106,23 @@ class CreateInvestigationTest {
                 )
             assertEquals(Created(expected), result)
             assertEquals(Ongoing(now), result.investigation.status)
-            assertEquals(Progress(outline.firstStage(), HintCount.zero(), FailedAccusationsMother.none()), result.investigation.progress)
+            assertEquals(Progress(outline.firstStage().id, outline.firstStage().hints, HintCount.zero(), FailedAccusationsMother.none()), result.investigation.progress)
             repository.assertContains(expected)
+        }
+
+    @Test
+    fun `creating an investigation holds a snapshot of the hints of the first stage only`() =
+        runTest {
+            val firstHints = StageHintsMother.consecutive(3)
+            val first = StageOutlineMother.random(number = StageNumberMother.of(1), hints = firstHints)
+            val second = StageOutlineMother.random(number = StageNumberMother.of(2), hints = StageHintsMother.consecutive(2))
+            caseRules.ownedBy(userId, caseId, CaseOutlineMother.random(listOf(second, first)))
+            declareNewInvestigation("12345678")
+
+            val result = handler.handle(command)
+
+            assertEquals(firstHints, result.investigation.progress.stageHints)
+            repository.assertContains(result.investigation)
         }
 
     @Test

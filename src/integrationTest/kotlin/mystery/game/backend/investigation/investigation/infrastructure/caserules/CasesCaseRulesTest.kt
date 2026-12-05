@@ -55,7 +55,9 @@ import mystery.game.backend.investigation.investigation.mother.CharacterOutlineM
 import mystery.game.backend.investigation.investigation.mother.EvidenceIdMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceNameMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceOutlineMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.StageNumberMother
@@ -71,19 +73,27 @@ class CasesCaseRulesTest {
     private val owner = UserIdMother.random()
 
     @Test
-    fun `the outline of an owned case lists its stages in order`() =
+    fun `the outline of an owned case lists its stages in order with their numbered hints`() =
         runTest {
             val characters = CharacterMother.distinct(2)
             val firstHints = listOf(HintIdMother.named("arrival-1"), HintIdMother.named("arrival-2"))
             val lastHints = listOf(HintIdMother.named("accusation-1"))
             val stages =
                 listOf(
-                    StageMother.random(id = StageIdMother.of("arrival"), number = StageNumberMother.of(1), hints = firstHints.map { HintMother.random(id = it) }),
+                    StageMother.random(
+                        id = StageIdMother.of("arrival"),
+                        number = StageNumberMother.of(1),
+                        hints =
+                            listOf(
+                                HintMother.random(id = firstHints[0], number = HintNumberMother.of(1), text = CasesHintTextMother.of("Look at the lock")),
+                                HintMother.random(id = firstHints[1], number = HintNumberMother.of(2), text = CasesHintTextMother.of("Check the hinges")),
+                            ),
+                    ),
                     StageMother.random(
                         id = StageIdMother.of("accusation"),
                         number = StageNumberMother.of(2),
                         challenge = ChallengeMother.culpritSelection(characters.first().id),
-                        hints = lastHints.map { HintMother.random(id = it) },
+                        hints = listOf(HintMother.random(id = lastHints[0], number = HintNumberMother.of(1), text = CasesHintTextMother.of("Think of the garden"))),
                     ),
                 )
             val case = CaseMother.random(ownerId = owner, characters = characters, stages = stages, phoneEvents = emptyList())
@@ -92,11 +102,46 @@ class CasesCaseRulesTest {
             assertEquals(
                 CaseOutlineMother.random(
                     listOf(
-                        StageOutlineMother.random(StageIdMother.of("arrival"), StageNumberMother.of(1), firstHints),
-                        StageOutlineMother.random(StageIdMother.of("accusation"), StageNumberMother.of(2), lastHints),
+                        StageOutlineMother.random(
+                            StageIdMother.of("arrival"),
+                            StageNumberMother.of(1),
+                            StageHintsMother.of(
+                                listOf(
+                                    HintOutlineMother.random(HintNumberMother.of(1), firstHints[0], HintTextMother.of("Look at the lock")),
+                                    HintOutlineMother.random(HintNumberMother.of(2), firstHints[1], HintTextMother.of("Check the hinges")),
+                                ),
+                            ),
+                        ),
+                        StageOutlineMother.random(
+                            StageIdMother.of("accusation"),
+                            StageNumberMother.of(2),
+                            StageHintsMother.of(listOf(HintOutlineMother.random(HintNumberMother.of(1), lastHints[0], HintTextMother.of("Think of the garden")))),
+                        ),
                     ),
                 ),
                 rules.outline(case.id, owner),
+            )
+        }
+
+    @Test
+    fun `the hints of a stage stored out of order come out ordered by number`() =
+        runTest {
+            val characters = CharacterMother.distinct(1)
+            val second = HintMother.random(number = HintNumberMother.of(2))
+            val first = HintMother.random(number = HintNumberMother.of(1))
+            val stage =
+                StageMother.random(
+                    id = StageIdMother.of("only"),
+                    number = StageNumberMother.of(1),
+                    challenge = ChallengeMother.culpritSelection(characters.first().id),
+                    hints = listOf(second, first),
+                )
+            val case = CaseMother.random(ownerId = owner, characters = characters, stages = listOf(stage), phoneEvents = emptyList())
+            repository.save(case)
+
+            assertEquals(
+                listOf(HintNumberMother.of(1), HintNumberMother.of(2)),
+                rules.outline(case.id, owner)!!.stage(StageIdMother.of("only"))!!.hints.hints.map { it.number },
             )
         }
 
@@ -108,7 +153,7 @@ class CasesCaseRulesTest {
             val case = CaseMother.random(ownerId = owner, characters = characters, stages = listOf(stage), phoneEvents = emptyList())
             repository.save(case)
 
-            assertEquals(emptyList(), rules.outline(case.id, owner)!!.stage(StageIdMother.of("only"))!!.hints)
+            assertEquals(StageHintsMother.none(), rules.outline(case.id, owner)!!.stage(StageIdMother.of("only"))!!.hints)
         }
 
     @Test
@@ -213,7 +258,7 @@ class CasesCaseRulesTest {
         }
 
     @Test
-    fun `the content of a question stage carries its text, solution and hints in the investigation language`() =
+    fun `the content of a question stage carries its text and solution, and no hints, in the investigation language`() =
         runTest {
             val ada = CharacterMother.random()
             val hint = HintMother.random(text = CasesHintTextMother.of("Look at the lock"))
@@ -235,7 +280,6 @@ class CasesCaseRulesTest {
                     number = StageNumberMother.of(1),
                     title = StageTitleMother.of("The arrival"),
                     challenge = ChallengeOutlineMother.question(QuestionTextMother.of("Who opened the door?"), SolutionTextMother.of("The butler")),
-                    hints = listOf(HintOutlineMother.random(hint.id, HintTextMother.of("Look at the lock"))),
                 ),
                 rules.stageContent(case.id, owner, StageIdMother.of("arrival")),
             )
@@ -262,7 +306,6 @@ class CasesCaseRulesTest {
                     number = StageNumberMother.of(1),
                     title = StageTitleMother.of("The accusation"),
                     challenge = ChallengeOutlineMother.culpritSelection(WalkthroughTextMother.of("It was the gardener")),
-                    hints = emptyList(),
                 ),
                 rules.stageContent(case.id, owner, StageIdMother.of("accusation")),
             )

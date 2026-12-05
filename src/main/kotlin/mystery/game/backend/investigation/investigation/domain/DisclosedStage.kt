@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 
@@ -14,5 +16,12 @@ data class DisclosedStage(
     val number: StageNumber,
     val title: StageTitle,
     val challenge: DisclosedChallenge,
-    val revealedHints: List<HintOutline>,
+    val hints: List<DisclosedHint>,
+)
+
+data class DisclosedHint(
+    val number: HintNumber,
+    val id: HintId,
+    val text: HintText,
+    val revealed: Boolean,
 )

@@ -64,6 +64,7 @@ data class RecordHintRevealed(
     override val investigationId: String,
     val stage: String,
     val hint: String,
+    val hintNumber: Int,
 ) : RecordInvestigationEventCommand
 
 data class RecordPhoneMessageReceived(

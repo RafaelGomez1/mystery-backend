@@ -20,6 +20,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Charact
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
+import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
@@ -92,7 +93,7 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
 
     @Test
     fun `every InvestigationException subclass has a controller scenario`() {
-        val coveredByRevealHint = setOf(InvalidStageId::class, InvalidHintId::class, StageNotFound::class, HintNotFound::class, StageNotCurrent::class)
+        val coveredByRevealHint = setOf(InvalidStageId::class, InvalidHintId::class, StageNotFound::class, HintNotFound::class, HintOutOfOrder::class, StageNotCurrent::class)
         val coveredByStageOperations = setOf(SolutionNotRevealed::class, NoNextStage::class)
         val coveredBySolve = setOf(InvalidCharacterId::class, CharacterNotFound::class, StageNotFinal::class, InvestigationAlreadySolved::class)
         val coveredByFindCulprit = setOf(AccusationAttemptsNotExhausted::class)

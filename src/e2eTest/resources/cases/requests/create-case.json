@@ -10,7 +10,7 @@
       "number": 1,
       "title": "The arrival",
       "challenge": {"type": "question", "text": "Who rang the bell?", "solution": "The butler"},
-      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "text": "Look at the guest list"}, {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0002", "text": "Count the umbrellas"}],
+      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "number": 1, "text": "Look at the guest list"}, {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0002", "number": 2, "text": "Count the umbrellas"}],
       "evidences": [{"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01", "name": "Guest list"}, {"id": "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e02", "name": "Wet umbrella"}]
     },
     {

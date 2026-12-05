@@ -6,6 +6,7 @@ import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.DocumentClient
 import mystery.game.backend.cases.cases.domain.DocumentReference
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
+import mystery.game.backend.cases.cases.domain.Hint
 import mystery.game.backend.cases.cases.domain.MessageContent
 import mystery.game.backend.cases.cases.domain.PhoneAction
 import mystery.game.backend.cases.cases.domain.PhoneEvent
@@ -38,8 +39,10 @@ class CaseOutlineFinder(
 
     private fun stages(case: Case): CaseOutlineView.Stages =
         CaseOutlineView.Stages(
-            case.stages.map { StageOutlineView(it.id.value, it.number.value, it.hints.map { hint -> hint.id.value.toString() }) },
+            case.stages.map { StageOutlineView(it.id.value, it.number.value, it.hints.map { hint -> hint.view() }) },
         )
+
+    private fun Hint.view(): HintView = HintView(id.value.toString(), number.value, text.value)
 
     private suspend fun phoneDocuments(
         case: Case,
@@ -66,7 +69,6 @@ class CaseOutlineFinder(
                         is Challenge.Question -> ChallengeView.Question(challenge.text.value, challenge.solution.value)
                         is Challenge.CulpritSelection -> ChallengeView.CulpritSelection(challenge.walkthrough.value)
                     },
-                hints = stage.hints.map { HintView(it.id.value.toString(), it.text.value) },
             )
         }
 

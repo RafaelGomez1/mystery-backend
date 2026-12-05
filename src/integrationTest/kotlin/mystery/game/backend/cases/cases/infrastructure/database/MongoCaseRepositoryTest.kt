@@ -13,6 +13,7 @@ import mystery.game.backend.cases.cases.mother.CaseMother
 import mystery.game.backend.cases.cases.mother.CaseTitleMother
 import mystery.game.backend.cases.cases.mother.EvidenceIdMother
 import mystery.game.backend.cases.cases.mother.EvidenceMother
+import mystery.game.backend.cases.cases.mother.HintMother
 import mystery.game.backend.cases.cases.mother.StageMother
 import mystery.game.backend.cases.cases.mother.CharacterMother
 import mystery.game.backend.cases.cases.mother.ChallengeMother
@@ -239,6 +240,82 @@ class MongoCaseRepositoryTest(
         }
 
     @Test
+    fun `the numbered hints of each stage survive the round trip`() =
+        runTest {
+            val characters = CharacterMother.distinct(2)
+            val first = StageMother.random(id = StageIdMother.of("s1"), number = StageNumberMother.of(1), hints = HintMother.consecutive(3))
+            val last =
+                StageMother.random(
+                    id = StageIdMother.of("s2"),
+                    number = StageNumberMother.of(2),
+                    challenge = ChallengeMother.culpritSelection(characters.first().id),
+                    hints = HintMother.consecutive(1),
+                )
+            val case = CaseMother.random(characters = characters, stages = listOf(first, last))
+
+            repository.save(case)
+
+            val found = repository.find(ByPurchaseId(case.purchaseId))!!
+            assertEquals(first.hints, found.stages[0].hints)
+            assertEquals(last.hints, found.stages[1].hints)
+            assertEquals(case, found)
+            assertEquals(listOf(1, 2, 3), storedHintNumbers(case, stage = 0))
+        }
+
+    @Test
+    fun `the hints of a stage saved out of order come back ordered by number`() =
+        runTest {
+            val hints = HintMother.consecutive(3)
+            val characters = CharacterMother.distinct(1)
+            val stage =
+                StageMother.random(
+                    number = StageNumberMother.of(1),
+                    challenge = ChallengeMother.culpritSelection(characters.first().id),
+                    hints = listOf(hints[2], hints[0], hints[1]),
+                )
+            val case = CaseMother.random(characters = characters, stages = listOf(stage), phoneEvents = emptyList())
+
+            repository.save(case)
+
+            assertEquals(hints, repository.find(ByPurchaseId(case.purchaseId))!!.stages.single().hints)
+        }
+
+    @Test
+    fun `a legacy stored hint without a number loads with its position in the stage as number`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            jpaRepository.save(
+                document.copy(stages = document.stages.map { stage -> stage.copy(hints = stage.hints.map { it.copy(number = null) }) }),
+            )
+
+            val found = repository.find(ByPurchaseId(case.purchaseId))!!
+
+            found.stages.forEach { stage ->
+                assertEquals((1..stage.hints.size).toList(), stage.hints.map { it.number.value })
+            }
+            assertEquals(case.stages.map { stage -> stage.hints.map { it.id } }, found.stages.map { stage -> stage.hints.map { it.id } })
+            assertEquals(case, found)
+        }
+
+    @Test
+    fun `a stored hint number below one fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            jpaRepository.save(
+                document.copy(
+                    stages =
+                        document.stages.mapIndexed { index, stage ->
+                            if (index == 0) stage.copy(hints = stage.hints.map { it.copy(number = 0) }) else stage
+                        },
+                ),
+            )
+
+            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+        }
+
+    @Test
     fun `a stored document with an invalid evidence id fails as a data error`() =
         runTest {
             val case = CaseMother.random()
@@ -290,6 +367,11 @@ class MongoCaseRepositoryTest(
         runTest {
             assertEquals(emptyList(), repository.search(ByOwner(UserIdMother.random())))
         }
+
+    private suspend fun storedHintNumbers(
+        case: Case,
+        stage: Int,
+    ): List<Int?> = jpaRepository.findById(case.id.value.toString())!!.stages[stage].hints.map { it.number }
 
     private suspend fun storedStageNumbers(case: Case): List<Int> =
         jpaRepository.findById(case.id.value.toString())!!.stages.map { it.number }

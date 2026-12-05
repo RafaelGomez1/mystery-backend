@@ -10,7 +10,7 @@
       "number": 1,
       "title": "The arrival",
       "challenge": {"type": "question", "text": "Who rang the bell?", "solution": "The butler"},
-      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "text": "Look at the guest list"}]
+      "hints": [{"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0001", "number": 1, "text": "Look at the guest list"}]
     },
     {
       "id": "s2",

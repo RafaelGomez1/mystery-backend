@@ -62,12 +62,14 @@ Closed by decision: detectives' write operations (gap 8 of the product definitio
 
 All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless noted. Update `openapi.yaml` first.
 
-### A. Hint listing for the Lead (gaps 1 and 2), first priority
-- Changed: `investigation/application/find/` (state), `investigation/domain/DisclosedStage.kt`, `openapi.yaml`
-  (`CurrentStageResponse`: a lead-only outline of the stage's hints with id and revealed flag, no text, plus whether a solution
-  exists).
-- The role projection stays in the operation's REST mapper. No new ports.
-- Never leak unrevealed hint text or the solution to any role, nor any outline to a detective.
+### A. Hint listing, numbers and order (gaps 1 and 2), first priority
+- Done in code: hints have a `number` (consecutive from 1 in a stage); the investigation holds the hints of its current stage
+  (number, id, text), set at start and replaced on unlock, so reveal no longer asks the `cases` module; hints are revealed in
+  order (`409 HINT_OUT_OF_ORDER`); `GET /investigations/{id}` returns `currentStage.hints[]` (`number`, `id`, `text`,
+  `revealed`) to the Display and the Lead and only the revealed hints, without `revealed`, to a Detective; `stage.hintRevealed`
+  is for everyone and carries `hintNumber`.
+- Still open: whether a solution exists to reveal (`hasSolution`) and the remaining-hints count (derivable from `hints[]`).
+- Never leak the solution before it is revealed, nor an unrevealed hint to a detective.
 
 ### B. Member limit of 12 (decision 3)
 - Rule: 1 Lead + 1 Display + up to 10 detectives. **Recommended:** limit detectives to 10 and reserve the other two slots, so a
@@ -96,7 +98,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 ## 6. Tests
 
 - **Application behavior (fakes only):**
-  - A Lead state lists unrevealed hint ids; a detective state has none of them.
+  - A Lead state lists every hint of the stage with `revealed`; a detective state lists only the revealed ones.
   - The 10th detective joins; the 11th gets `InvestigationFull`.
   - The Lead and Display can still join a full lobby.
   - Replacing a Display does not change the count; removing a detective frees a slot.
@@ -127,7 +129,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 
 ## 8. Risks
 
-- Hint outlines must never leak hint text or the solution (mapper test must assert it).
+- Unrevealed hints must never reach a detective and the solution never before it is revealed (mapper and controller tests assert it).
 - A non-atomic count lets a race exceed the cap.
 - New event types and error codes are an API change for clients with strict switches.
 - Widening the board audience changes what a Lead stream receives.

@@ -18,6 +18,8 @@ import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.RevealedHintMother
+import mystery.game.backend.investigation.investigation.mother.StageHintsMother
+import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
@@ -135,6 +137,103 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
+    fun `the numbered hints of the current stage round-trip through the store`() = runTest {
+        val stageHints = StageHintsMother.consecutive(3)
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(stageHints = stageHints))
+
+        repository.save(investigation)
+
+        assertEquals(stageHints, repository.find(FindInvestigationCriteria.ById(investigation.id))!!.progress.stageHints)
+        assertEquals(investigation, repository.find(activeOf(investigation)))
+    }
+
+    @Test
+    fun `an investigation whose stage has no hints round-trips with an empty hint list`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(stageHints = StageHintsMother.none()))
+
+        repository.save(investigation)
+
+        assertEquals(investigation, repository.find(activeOf(investigation)))
+        assertEquals(emptyList(), stored(investigation).progress.stageHints)
+    }
+
+    @Test
+    fun `the hints of the current stage are stored with number, id and text`() = runTest {
+        val stageHints = StageHintsMother.consecutive(2)
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(stageHints = stageHints))
+        repository.save(investigation)
+
+        assertEquals(
+            stageHints.hints.map { JpaStageHint(it.number.value, it.id.value.toString(), it.text.value) },
+            stored(investigation).progress.stageHints,
+        )
+    }
+
+    @Test
+    fun `unlocking a stage replaces the stored hints with those of the new stage`() = runTest {
+        val original = InvestigationMother.ongoing(progress = ProgressMother.random(stageHints = StageHintsMother.consecutive(2)))
+        repository.save(original)
+        val nextHints = StageHintsMother.consecutive(3)
+        val unlocked =
+            InvestigationMother.ongoing(
+                id = original.id,
+                caseId = original.caseId,
+                userId = original.userId,
+                displayCode = original.displayCode,
+                startedAt = original.startedAt,
+                since = (original.status as InvestigationStatus.Ongoing).since,
+                progress = original.progress.copy(currentStage = StageIdMother.random(), stageHints = nextHints),
+            )
+
+        repository.save(unlocked)
+
+        assertEquals(nextHints, repository.find(activeOf(original))!!.progress.stageHints)
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when the stored hints repeat a number`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        val hint = JpaStageHint(1, HintIdMother.random().value.toString(), "A hint")
+        val other = JpaStageHint(1, HintIdMother.random().value.toString(), "Another hint")
+        jpaRepository.save(document.copy(progress = document.progress.copy(stageHints = listOf(hint, other))))
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when the stored hint numbers are not consecutive`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        val first = JpaStageHint(1, HintIdMother.random().value.toString(), "A hint")
+        val third = JpaStageHint(3, HintIdMother.random().value.toString(), "Another hint")
+        jpaRepository.save(document.copy(progress = document.progress.copy(stageHints = listOf(first, third))))
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when a stored hint number is below one`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        val hint = JpaStageHint(0, HintIdMother.random().value.toString(), "A hint")
+        jpaRepository.save(document.copy(progress = document.progress.copy(stageHints = listOf(hint))))
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when a stored hint id is not a uuid`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        jpaRepository.save(
+            document.copy(progress = document.progress.copy(stageHints = listOf(JpaStageHint(1, "not-a-uuid", "A hint")))),
+        )
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
     fun `revealed hints round-trip through the store`() = runTest {
         val stage = StageIdMother.random()
         val revealed = setOf(RevealedHintMother.random(stage), RevealedHintMother.random(stage), RevealedHintMother.random())
@@ -162,7 +261,7 @@ class MongoInvestigationRepositoryTest(
             displayCode,
             startedAt = original.startedAt,
             since = (original.status as InvestigationStatus.Ongoing).since,
-            progress = ProgressMother.random(stage, original.progress.hintsUsed, setOf(hint)),
+            progress = ProgressMother.random(currentStage = stage, hintsUsed = original.progress.hintsUsed, revealedHints = setOf(hint)),
         )
         repository.save(original)
 

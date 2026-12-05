@@ -1,16 +1,20 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.HintCount
+import mystery.game.backend.investigation.investigation.domain.HintOutline
+import mystery.game.backend.investigation.investigation.domain.HintText
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.RevealedHint
+import mystery.game.backend.investigation.investigation.domain.StageHints
 import mystery.game.backend.shared.id.UserId
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.index.Indexed
@@ -36,10 +40,17 @@ data class JpaInvestigation(
 
 data class JpaProgress(
     val stage: String,
+    val stageHints: List<JpaStageHint>,
     val hintsUsed: Int,
     val failedAccusations: Int,
     val revealedHints: List<JpaRevealedHint>,
     val revealedSolutions: List<String>,
+)
+
+data class JpaStageHint(
+    val number: Int,
+    val id: String,
+    val text: String,
 )
 
 data class JpaRevealedHint(
@@ -91,6 +102,7 @@ fun Investigation.toDocument(): JpaInvestigation {
         progress =
             JpaProgress(
                 stage = progress.currentStage.value,
+                stageHints = progress.stageHints.hints.map { JpaStageHint(it.number.value, it.id.value.toString(), it.text.value) },
                 hintsUsed = progress.hintsUsed.value,
                 failedAccusations = progress.failedAccusations.value,
                 revealedHints = progress.revealedHints.map { JpaRevealedHint(it.stage.value, it.hint.value.toString()) },
@@ -126,6 +138,16 @@ fun JpaInvestigation.toDomain(): Investigation {
                     StageId.createOrElse(progress.stage) {
                         IllegalStateException("Stored investigation $id has an invalid stage: ${progress.stage}")
                     },
+                stageHints =
+                    StageHints.createOrElse(
+                        progress.stageHints.map {
+                            HintOutline(
+                                HintNumber.createOrElse(it.number) { IllegalStateException("Stored investigation $id has an invalid hint number: ${it.number}") },
+                                HintId.createOrElse(it.id) { IllegalStateException("Stored investigation $id has an invalid stage hint: ${it.id}") },
+                                HintText.createOrElse(it.text) { IllegalStateException("Stored investigation $id has an invalid hint text") },
+                            )
+                        },
+                    ) { IllegalStateException("Stored investigation $id has invalid stage hints") },
                 hintsUsed =
                     HintCount.createOrElse(progress.hintsUsed) {
                         IllegalStateException("Stored investigation $id has an invalid hintsUsed: ${progress.hintsUsed}")

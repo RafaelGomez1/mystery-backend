@@ -7,6 +7,7 @@
     "number": 1,
     "title": "The arrival",
     "totalStages": 2,
-    "challenge": { "type": "question", "text": "Who rang the bell?" }
+    "challenge": { "type": "question", "text": "Who rang the bell?" },
+    "hints": []
   }
 }

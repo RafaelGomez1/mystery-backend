@@ -13,6 +13,7 @@ import mystery.game.backend.cases.cases.domain.EvidenceId
 import mystery.game.backend.cases.cases.domain.EvidenceName
 import mystery.game.backend.cases.cases.domain.Hint
 import mystery.game.backend.shared.id.HintId
+import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.cases.cases.domain.HintText
 import mystery.game.backend.cases.cases.domain.MessageContent
 import mystery.game.backend.cases.cases.domain.MessageText
@@ -68,6 +69,7 @@ data class JpaEvidence(
 
 data class JpaHint(
     val id: String,
+    val number: Int?,
     val text: String,
 )
 
@@ -154,7 +156,7 @@ private fun Stage.toDocument(): JpaStage =
                 is Challenge.CulpritSelection ->
                     JpaChallenge(CULPRIT_SELECTION, null, null, current.culprit.value, current.walkthrough.value)
             },
-        hints = hints.map { JpaHint(it.id.value.toString(), it.text.value) },
+        hints = hints.map { JpaHint(it.id.value.toString(), it.number.value, it.text.value) },
         evidences = evidences.map { JpaEvidence(it.id.value.toString(), it.name.value) },
     )
 
@@ -269,6 +271,7 @@ fun JpaCase.toDomain(): Case {
                         stage.hints.mapIndexed { hintIndex, hint ->
                             Hint(
                                 HintId.createOrElse(hint.id, invalid("$path.hints[$hintIndex].id")),
+                                HintNumber.createOrElse(hint.number ?: (hintIndex + 1), invalid("$path.hints[$hintIndex].number")),
                                 HintText.createOrElse(hint.text, invalid("$path.hints[$hintIndex].text")),
                             )
                         },

@@ -21,6 +21,7 @@ import mystery.game.backend.investigation.events.mother.PhoneMessageContentMothe
 import mystery.game.backend.investigation.events.mother.PhoneSenderMother
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -268,7 +269,7 @@ class MongoDelayedEventRepositoryTest(
             delayed(
                 investigationId,
                 now.minusSeconds(1),
-                payload = EventContentMother.notice(InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), HintIdMother.random())),
+                payload = EventContentMother.notice(InvestigationEventPayloadMother.hintRevealed(StageIdMother.of("3"), HintIdMother.random(), HintNumberMother.of(2))),
             )
         repository.save(saved)
 

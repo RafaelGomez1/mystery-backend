@@ -14,7 +14,9 @@ import mystery.game.backend.cases.cases.domain.exception.DocumentTargetNotFound
 import mystery.game.backend.cases.cases.domain.exception.DuplicateCharacterId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateEvidenceId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateHintId
+import mystery.game.backend.cases.cases.domain.exception.DuplicateHintNumber
 import mystery.game.backend.cases.cases.domain.exception.DuplicatePhoneEventId
+import mystery.game.backend.cases.cases.domain.exception.HintNumbersNotConsecutive
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageId
 import mystery.game.backend.cases.cases.domain.exception.DuplicateStageNumber
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
@@ -94,6 +96,14 @@ class CaseExceptionHandler(
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_CHARACTER_ID, "Duplicate character id")
             is DuplicateHintId ->
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_HINT_ID, "Duplicate hint id")
+            is DuplicateHintNumber ->
+                respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_HINT_NUMBER, "Duplicate hint number")
+            is HintNumbersNotConsecutive ->
+                respond(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    CaseErrorCode.HINT_NUMBERS_NOT_CONSECUTIVE,
+                    "Hint numbers must start at 1 and be consecutive",
+                )
             is DuplicateEvidenceId ->
                 respond(HttpStatus.UNPROCESSABLE_CONTENT, CaseErrorCode.DUPLICATE_EVIDENCE_ID, "Duplicate evidence id")
             is DuplicatePhoneEventId ->

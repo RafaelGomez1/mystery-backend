@@ -10,7 +10,10 @@
     "title": "The arrival",
     "totalStages": 2,
     "challenge": { "type": "question", "text": "Who rang the bell?" },
-    "revealedHints": [{ "id": "{{hintId}}", "text": "Look at the guest list" }],
+    "hints": [
+      { "id": "{{hintId}}", "number": 1, "text": "Look at the guest list", "revealed": true },
+      { "id": "{{secondHintId}}", "number": 2, "text": "Count the umbrellas", "revealed": false }
+    ],
     "solution": "The butler"
   }
 }
