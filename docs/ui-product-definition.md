@@ -88,7 +88,7 @@ All paths are under `/v1/api`. Errors share the shape `{timestamp, code, error}`
 | Start investigation | `POST /investigations` | Body `{caseId}`. Returns `{id, caseId, userId, displayCode, status, startedAt, progress{stage, hintsUsed}}`. Idempotent: an existing active investigation of that case is returned. Errors: `404 CASE_NOT_FOUND`, `422 CASE_WITHOUT_STAGES`, `503 DISPLAY_CODE_GENERATION_EXHAUSTED` (retry). |
 | Issue invite code | `POST /investigations/{id}/invite-code` | Returns `{code, expiresAt}`. Valid 10 minutes. Each call issues a new code and old ones stay valid until they expire. Not available once the investigation is solved. |
 | List members | `GET /investigations/{id}/members` | `[MemberResponse]`, display and detectives only, by `registeredAt`. |
-| Remove member | `DELETE /investigations/{id}/members/{memberId}` | `204`. An open stream of the removed member stays open until it disconnects. |
+| Remove member | `DELETE /investigations/{id}/members/{memberId}` | `204`. The removed member's open stream is closed by the server within about 5 seconds, and a reconnect is refused. |
 | Reveal hint | `POST /investigations/{id}/stages/{stageId}/hints/{hintId}/reveal` | `204`. Idempotent. |
 | Reveal solution | `POST /investigations/{id}/stages/{stageId}/reveal` | `204`. A stale `stageId` is a silent no-op that still returns `204`. |
 | Unlock next stage | `POST /investigations/{id}/stages/{stageId}/unlock` | `204`. Needs the solution revealed first, otherwise `409 SOLUTION_NOT_REVEALED`. On the last stage: `409 NO_NEXT_STAGE`. |
@@ -272,8 +272,8 @@ Items 1 to 5 are blocking for a full experience.
 4. **The case cover URL: closed.** `GET /cases` now returns a signed `coverUrl` (image/png, valid 4 hours, signed again on every read) on every case. The URL is not checked against storage, so a case whose cover was never uploaded gives a broken image.
 5. **The Lead cannot list board notes.** `GET .../board` is display-only, so after a refresh the Lead loses the `noteId`s it needs to edit or delete notes. The Lead UI would have to track its own notes locally.
 6. **The Display cannot find its investigation from the code.** `registerDisplay` needs `investigationId` in the path. The design needs a join link or QR that carries the id; the same applies to the Detective. Put the invite code in a URL fragment so it stays out of server logs.
-7. **Cookie `Path` contradiction.** The `PartSetCookie` header text in `openapi.yaml` says `Path=/v1/api/investigations/{investigationId}`, but `CLAUDE.md` and the `cookieAuth` scheme say `Path=/v1/api`. The characters route is outside `/investigations`, so `/v1/api` must be right; the header text should be corrected.
-8. **Removing a member does not close their stream** until they disconnect (documented follow-up).
+7. **Cookie `Path` contradiction.** The `PartSetCookie` header text in `openapi.yaml` says `Path=/v1/api/investigations/{investigationId}`, but `CLAUDE.md` and the `cookieAuth` scheme say `Path=/v1/api`. The characters route is outside `/investigations`, so `/v1/api` is right. **Closed: the header text now says `Path=/v1/api`.**
+8. **Removing a member does not close their stream** until they disconnect. **Closed: the server checks the connected seats every 5 seconds and closes the stream of a member that no longer exists (also a display replaced by a new one).**
 9. **Display-code guessing is not rate limited**, and detective invite codes are reusable until they expire (documented known gaps).
 10. **No Detective write operations.** If detectives should vote, take notes or suggest accusations, the API needs those operations.
 

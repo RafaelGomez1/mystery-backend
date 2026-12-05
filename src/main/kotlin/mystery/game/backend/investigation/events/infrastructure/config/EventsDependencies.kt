@@ -4,6 +4,7 @@ import mystery.game.backend.investigation.events.application.latest.FindLatestSe
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
+import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
@@ -13,6 +14,7 @@ import mystery.game.backend.investigation.events.infrastructure.database.MongoDe
 import mystery.game.backend.investigation.events.infrastructure.database.MongoInvestigationEventRepository
 import mystery.game.backend.investigation.events.infrastructure.database.MongoSequenceNumberAllocator
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.members.domain.MemberRepository
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
@@ -87,4 +89,7 @@ class EventsDependencies {
     @Bean
     fun findLatestSequenceQueryHandler(repository: InvestigationEventRepository): FindLatestSequenceQueryHandler =
         FindLatestSequenceQueryHandler(repository)
+
+    @Bean
+    fun searchSeatsQueryHandler(members: MemberRepository): SearchSeatsQueryHandler = SearchSeatsQueryHandler(members)
 }

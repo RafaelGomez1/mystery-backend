@@ -14,6 +14,7 @@ import mystery.game.backend.investigation.events.domain.exception.InvalidSequenc
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
 import mystery.game.backend.investigation.events.mother.CharacterIdMother
+import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
@@ -56,6 +57,9 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var promoteHandler: PromoteDueDelayedEventsCommandHandler
+
+    @MockitoBean
+    private lateinit var searchSeatsHandler: SearchSeatsQueryHandler
 
     @Test
     fun `subscribing answers 200 with a server-sent event per new event carrying its sequence and type`() =

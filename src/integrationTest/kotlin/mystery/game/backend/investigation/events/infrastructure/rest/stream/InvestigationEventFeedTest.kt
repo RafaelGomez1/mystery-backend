@@ -7,10 +7,12 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import mystery.game.backend.investigation.events.application.latest.FindLatestSequenceQueryHandler
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
@@ -18,6 +20,11 @@ import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.mother.EventContentMother
+import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
+import mystery.game.backend.investigation.members.domain.DeleteMemberCriteria
+import mystery.game.backend.investigation.members.domain.Member
+import mystery.game.backend.investigation.members.fakes.FakeMemberRepository
+import mystery.game.backend.investigation.members.mother.MemberMother
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.investigation.phone.mother.PhoneMother
@@ -56,6 +63,7 @@ class InvestigationEventFeedTest {
     private val delayedEvents = FakeDelayedEventRepository()
     private val phones = FakePhoneRepository()
     private val investigations = FakeInvestigationRepository()
+    private val members = FakeMemberRepository()
     private val allocator = FakeSequenceNumberAllocator()
     private val transactions = FakeTransactionRunner()
     private val investigationId = InvestigationIdMother.random()
@@ -68,6 +76,7 @@ class InvestigationEventFeedTest {
         delayedEvents.resetFake()
         phones.resetFake()
         investigations.resetFake()
+        members.resetFake()
         allocator.resetFake()
         transactions.resetFake()
         investigations.elements[investigationId] = InvestigationMother.ongoing(id = investigationId, userId = owner)
@@ -142,7 +151,7 @@ class InvestigationEventFeedTest {
             delayedEvents.shouldFailWith(IllegalStateException("database unavailable"))
             val feed = newFeed()
 
-            assertFailsWith<IllegalStateException> { feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null) }
+            assertFailsWith<IllegalStateException> { feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null) }
 
             feed.activeInvestigations() shouldBe 0
         }
@@ -316,10 +325,10 @@ class InvestigationEventFeedTest {
             val feed = newFeed()
 
             assertFailsWith<InvalidInvestigationId> {
-                feed.subscribe("not-an-investigation-id", ParticipantRole.DISPLAY, null)
+                feed.subscribe("not-an-investigation-id", seatedMemberId(), ParticipantRole.DISPLAY, null)
             }
             assertFailsWith<InvalidInvestigationId> {
-                feed.subscribe("not-an-investigation-id", ParticipantRole.DISPLAY, 3)
+                feed.subscribe("not-an-investigation-id", seatedMemberId(), ParticipantRole.DISPLAY, 3)
             }
 
             feed.activeInvestigations() shouldBe 0
@@ -331,7 +340,7 @@ class InvestigationEventFeedTest {
             val feed = newFeed()
 
             assertFailsWith<InvalidSequenceNumber> {
-                feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, -1)
+                feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, -1)
             }
 
             feed.activeInvestigations() shouldBe 0
@@ -344,7 +353,7 @@ class InvestigationEventFeedTest {
             repository.shouldFailWith(IllegalStateException("database unavailable"))
 
             assertFailsWith<IllegalStateException> {
-                feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+                feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null)
             }
 
             feed.activeInvestigations() shouldBe 0
@@ -354,7 +363,7 @@ class InvestigationEventFeedTest {
     fun `an event recorded after subscribing but before the stream is collected is delivered once`() =
         runTest {
             val feed = newFeed()
-            val events = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val events = feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null)
             record(1)
             val received = mutableListOf<FeedEvent>()
             backgroundScope.launch { events.toList(received) }
@@ -370,7 +379,7 @@ class InvestigationEventFeedTest {
             val feed = newFeed()
             val fast = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
             val slowReceived = mutableListOf<Long>()
-            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val slowEvents = feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null)
             backgroundScope.launch {
                 slowEvents.collect {
                     delay(1.seconds)
@@ -394,7 +403,7 @@ class InvestigationEventFeedTest {
         runTest {
             val feed = newFeed()
             val received = mutableListOf<Long>()
-            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val slowEvents = feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null)
             val slowSubscriber =
                 backgroundScope.launch {
                     slowEvents.collect {
@@ -421,7 +430,7 @@ class InvestigationEventFeedTest {
     fun `a kicked subscriber that finishes after the others have left does not fail`() =
         runTest {
             val feed = newFeed()
-            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val slowEvents = feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null)
             val slow = backgroundScope.launch { slowEvents.collect { delay(1.seconds) } }
             val fast = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
             runCurrent()
@@ -441,7 +450,7 @@ class InvestigationEventFeedTest {
     fun `a hub whose subscribers were all disconnected stops polling at once`() =
         runTest {
             val feed = newFeed()
-            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val slowEvents = feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null)
             backgroundScope.launch { slowEvents.collect { delay(1.seconds) } }
             runCurrent()
 
@@ -581,7 +590,7 @@ class InvestigationEventFeedTest {
     fun `subscribing after the ended event was published to a connected subscriber completes without emitting`() =
         runTest {
             val feed = newFeed()
-            val slowEvents = feed.subscribe(investigationId.value.toString(), ParticipantRole.DISPLAY, null)
+            val slowEvents = feed.subscribe(investigationId.value.toString(), seatedMemberId(), ParticipantRole.DISPLAY, null)
             backgroundScope.launch { slowEvents.collect { delay(100.seconds) } }
             runCurrent()
             record(1)
@@ -628,12 +637,127 @@ class InvestigationEventFeedTest {
             late.sequences() shouldBe listOf(2L)
         }
 
+    @Test
+    fun `a seated member keeps the stream open past several seat checks and still receives live events`() =
+        runTest {
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+
+            passTime(22.seconds)
+            record(1)
+            passTime(2.seconds)
+
+            subscription.job.isActive shouldBe true
+            subscription.sequences() shouldBe listOf(1L)
+        }
+
+    @Test
+    fun `a removed member's stream completes within a seat check and the investigation is released`() =
+        runTest {
+            val feed = newFeed()
+            val member = seat(ParticipantRole.DETECTIVE)
+            val subscription = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null, member = member)
+            passTime(2.seconds)
+
+            removeMember(member)
+            passTime(6.seconds)
+
+            subscription.job.isCompleted shouldBe true
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `removing one of two seats closes only that stream and the other keeps receiving events`() =
+        runTest {
+            val feed = newFeed()
+            val removed = seat(ParticipantRole.DETECTIVE)
+            val kept = seat(ParticipantRole.DETECTIVE)
+            val closing = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null, member = removed)
+            val staying = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null, member = kept)
+
+            removeMember(removed)
+            passTime(6.seconds)
+            record(1)
+            passTime(2.seconds)
+
+            closing.job.isCompleted shouldBe true
+            staying.job.isActive shouldBe true
+            staying.sequences() shouldBe listOf(1L)
+            feed.activeInvestigations() shouldBe 1
+        }
+
+    @Test
+    fun `a member removed from another investigation does not affect this stream`() =
+        runTest {
+            val otherInvestigation = InvestigationIdMother.random()
+            val feed = newFeed()
+            val foreignMember = seat(ParticipantRole.DETECTIVE, of = otherInvestigation)
+            val mine = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+            val foreign = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null, of = otherInvestigation, member = foreignMember)
+
+            removeMember(foreignMember)
+            passTime(6.seconds)
+            record(1)
+            passTime(2.seconds)
+
+            foreign.job.isCompleted shouldBe true
+            mine.job.isActive shouldBe true
+            mine.sequences() shouldBe listOf(1L)
+            feed.activeInvestigations() shouldBe 1
+        }
+
+    @Test
+    fun `a display replaced by a new display closes the old stream only`() =
+        runTest {
+            val feed = newFeed()
+            val oldDisplay = seat(ParticipantRole.DISPLAY)
+            val old = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null, member = oldDisplay)
+            removeMember(oldDisplay)
+            val replacement = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+
+            passTime(6.seconds)
+            record(1)
+            passTime(2.seconds)
+
+            old.job.isCompleted shouldBe true
+            replacement.job.isActive shouldBe true
+            replacement.sequences() shouldBe listOf(1L)
+        }
+
+    @Test
+    fun `a failing seat read is retried like a failing poll and does not close a healthy stream`() =
+        runTest {
+            val feed = newFeed()
+            val member = seat(ParticipantRole.DETECTIVE)
+            val subscription = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null, member = member)
+            passTime(4.seconds)
+
+            members.shouldFailWith(IllegalStateException("database unavailable"))
+            passTime(3.seconds)
+            record(1)
+            passTime(2.seconds)
+
+            subscription.job.isActive shouldBe true
+            subscription.sequences() shouldBe listOf(1L)
+
+            removeMember(member)
+            passTime(6.seconds)
+
+            subscription.job.isCompleted shouldBe true
+        }
+
+    private suspend fun removeMember(member: Member) {
+        members.delete(DeleteMemberCriteria.ById(member.id))
+    }
+
     private fun TestScope.newFeed() =
         InvestigationEventFeed(
             SearchInvestigationEventsQueryHandler(repository),
             FindLatestSequenceQueryHandler(repository),
             PromoteDueDelayedEventsCommandHandler(delayedEvents, repository, investigations, allocator, FakeIdGenerator(), virtualClock(), transactions, ReceivePhoneEntryCommandHandler(phones, virtualClock())),
+            SearchSeatsQueryHandler(members),
             backgroundScope,
+            timeSource = testTimeSource,
         )
 
     private fun TestScope.virtualClock(): Clock =
@@ -664,14 +788,32 @@ class InvestigationEventFeedTest {
         repository.save(InvestigationEventMother.of(payload, of, SequenceNumberMother.of(sequence)))
     }
 
+    private suspend fun seat(
+        role: ParticipantRole,
+        of: InvestigationId = investigationId,
+    ): Member {
+        val member =
+            when (role) {
+                ParticipantRole.DISPLAY -> MemberMother.display(investigationId = of)
+                ParticipantRole.LEAD -> MemberMother.lead(investigationId = of)
+                ParticipantRole.DETECTIVE -> MemberMother.detective(investigationId = of)
+            }
+        members.save(member)
+        return member
+    }
+
+    private suspend fun seatedMemberId(): String = seat(ParticipantRole.DISPLAY).id.value.toString()
+
     private fun TestScope.subscribe(
         feed: InvestigationEventFeed,
         role: ParticipantRole,
         lastEventId: Long?,
         of: InvestigationId = investigationId,
+        member: Member? = null,
     ): Subscription {
         val received = mutableListOf<FeedEvent>()
-        val job = backgroundScope.launch { feed.subscribe(of.value.toString(), role, lastEventId).toList(received) }
+        val memberId = (member ?: runBlocking { seat(role, of) }).id.value.toString()
+        val job = backgroundScope.launch { feed.subscribe(of.value.toString(), memberId, role, lastEventId).toList(received) }
         runCurrent()
         return Subscription(job, received)
     }

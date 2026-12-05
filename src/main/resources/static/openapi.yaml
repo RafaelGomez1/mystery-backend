@@ -745,8 +745,8 @@ paths:
         The seat is checked when the stream opens. `accusation.succeeded` and `accusation.failed` do not end the
         stream: it stays open after them, until the investigation is finished. When the investigation is finished the stream receives
         `investigation.ended` and the server then closes it, so clients must close their `EventSource` on that event
-        instead of reconnecting (a reconnect is answered `401`). A removed member keeps an open stream until it
-        disconnects and is refused on reconnect (revoking open streams is a known follow-up). The
+        instead of reconnecting (a reconnect is answered `401`). The stream of a removed member, or of a display
+        replaced by a new display, is closed by the server within about 5 seconds, and a reconnect is refused. The
         cookie is sent only if the frontend and the API share the same registrable domain (`SameSite=Lax`) and the
         frontend asks for it: `credentials: 'include'` with `fetch`, `withCredentials: true` with `EventSource`.
       security:
@@ -1961,7 +1961,7 @@ components:
       description: >
         The per-investigation cookie `part-{investigationId}` (the name carries the investigation's id) that identifies
         this browser as the registered member: `HttpOnly`, `Secure`, `SameSite=Lax`,
-        `Path=/v1/api/investigations/{investigationId}`, `Max-Age=86400`. Its value is opaque and secret; the browser
+        `Path=/v1/api`, `Max-Age=86400`. Its value is opaque and secret; the browser
         sends it back automatically. There is one cookie per investigation per browser: registering another seat of the
         same investigation in the same browser replaces it. It requires the frontend and the API to be on the same
         registrable domain (`SameSite=Lax`) and the frontend to use `credentials: 'include'` (`EventSource`:

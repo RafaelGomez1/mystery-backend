@@ -133,6 +133,44 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         )
     }
 
+    @Test
+    fun `the stream of a detective removed by the lead completes while the lead stays connected`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigationId = idOf(startInvestigation(owner, ownerId))
+        recordStageUnlocked(owner, investigationId, "stage-${UUID.randomUUID()}")
+        val inviteCode =
+            JsonPath.read<String>(
+                owner.post().uri("/v1/api/investigations/$investigationId/invite-code")
+                    .exchange()
+                    .expectStatus().isOk
+                    .expectBody(String::class.java)
+                    .returnResult()
+                    .responseBody!!,
+                "$.code",
+            )
+        val registered =
+            client.post().uri("/v1/api/investigations/members/detective")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to inviteCode))
+                .exchange()
+                .expectStatus().isCreated
+                .expectBody(String::class.java)
+                .returnResult()
+        val detectiveCookie = registered.responseCookies.getFirst("part-$investigationId")!!.value
+        val detectiveId = JsonPath.read<String>(registered.responseBody!!, "$.id")
+        val detectiveSeen = CompletableFuture<Unit>()
+        val detectiveStream = openStreamUntilClosed(client, investigationId, detectiveCookie, lastEventId = 0, firstEventSeen = detectiveSeen)
+        detectiveSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
+
+        owner.delete().uri("/v1/api/investigations/$investigationId/members/$detectiveId")
+            .exchange()
+            .expectStatus().isNoContent
+
+        val events = detectiveStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
+        assertEquals(1, events.size)
+    }
+
     private fun registerDisplay(
         investigationId: String,
         displayCode: String,

@@ -31,17 +31,23 @@ import mystery.game.backend.investigation.events.application.search.SearchInvest
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.PageSize
 import mystery.game.backend.investigation.events.domain.ParticipantRole
+import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQuery
+import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import org.slf4j.LoggerFactory
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class InvestigationEventFeed(
     private val search: SearchInvestigationEventsQueryHandler,
     private val latest: FindLatestSequenceQueryHandler,
     private val promote: PromoteDueDelayedEventsCommandHandler,
+    private val seats: SearchSeatsQueryHandler,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val pollInterval: Duration = 1.seconds,
     private val retryDelay: Duration = 1.seconds,
+    private val seatCheckInterval: Duration = 5.seconds,
+    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
     private val log = LoggerFactory.getLogger(InvestigationEventFeed::class.java)
     private val lock = Mutex()
@@ -50,6 +56,7 @@ class InvestigationEventFeed(
     // The reads before the stream exists validate the input and check the database, so errors still get a status code.
     suspend fun subscribe(
         investigationId: String,
+        memberId: String,
         role: ParticipantRole,
         lastEventId: Long?,
     ): Flow<FeedEvent> {
@@ -57,7 +64,7 @@ class InvestigationEventFeed(
         val latestAtConnect = latest.handle(FindLatestSequenceQuery(investigationId)).value
         if (lastEventId != null) search.handle(SearchInvestigationEventsQuery(investigationId, lastEventId, 1))
         return flow {
-            val subscription = join(investigationId, latestAtConnect)
+            val subscription = join(investigationId, memberId, latestAtConnect)
             try {
                 val events =
                     flow {
@@ -96,11 +103,12 @@ class InvestigationEventFeed(
     // disconnected afterwards; with the few events a game produces that cannot happen in practice.
     private suspend fun join(
         investigationId: String,
+        memberId: String,
         latestAtConnect: Long,
     ): Subscription =
         lock.withLock {
             val hub = hubs.getOrPut(investigationId) { startHub(investigationId, latestAtConnect) }
-            val subscription = Subscription(hub, joinedAt = hub.publishedUpTo, events = Channel(BUFFER))
+            val subscription = Subscription(hub, memberId, joinedAt = hub.publishedUpTo, events = Channel(BUFFER))
             hub.subscribers += subscription
             subscription
         }
@@ -161,8 +169,13 @@ class InvestigationEventFeed(
         hub: Hub,
     ) {
         var failures = 0
+        var lastSeatCheck = timeSource.markNow()
         flow<Nothing> {
             while (true) {
+                if (lastSeatCheck.elapsedNow() >= seatCheckInterval) {
+                    closeRemovedSeats(investigationId, hub)
+                    lastSeatCheck = timeSource.markNow()
+                }
                 promote.handle(PromoteDueDelayedEventsCommand(investigationId))
                 val page = search.handle(SearchInvestigationEventsQuery(investigationId, hub.publishedUpTo, PAGE))
                 failures = 0
@@ -205,6 +218,22 @@ class InvestigationEventFeed(
         }
     }
 
+    // Only subscribers connected before the read are judged: a member who registered and connected after it would be
+    // missing from the result and must not be disconnected. The client of a closed stream reconnects and is refused.
+    private suspend fun closeRemovedSeats(
+        investigationId: String,
+        hub: Hub,
+    ) {
+        val connected = lock.withLock { hub.subscribers.toSet() }
+        val seated = seats.handle(SearchSeatsQuery(investigationId))
+        lock.withLock {
+            val removed = connected.filter { it in hub.subscribers && !seated.isSeated(it.memberId) }
+            removed.forEach { it.events.close() }
+            hub.subscribers -= removed.toSet()
+            if (hub.subscribers.isEmpty()) stop(investigationId, hub)
+        }
+    }
+
     // After repeated failures the subscribers are disconnected: their clients reconnect and get a real status code.
     private suspend fun giveUp(
         investigationId: String,
@@ -219,6 +248,7 @@ class InvestigationEventFeed(
 
     private class Subscription(
         val hub: Hub,
+        val memberId: String,
         val joinedAt: Long,
         val events: Channel<InvestigationEvent>,
     )

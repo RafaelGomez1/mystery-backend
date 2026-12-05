@@ -16,6 +16,7 @@ import mystery.game.backend.investigation.members.application.registerdetective.
 import mystery.game.backend.investigation.members.application.registerdisplay.RegisterDisplayCommandHandler
 import mystery.game.backend.investigation.members.application.remove.RemoveMemberCommandHandler
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
+import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
 import mystery.game.backend.investigation.members.infrastructure.rest.registerdetective.RegisterDetectiveController
 import mystery.game.backend.investigation.members.infrastructure.rest.registerdisplay.RegisterDisplayController
@@ -70,6 +71,9 @@ class OldUnversionedPathsSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var promoteHandler: PromoteDueDelayedEventsCommandHandler
+
+    @MockitoBean
+    private lateinit var searchSeatsHandler: SearchSeatsQueryHandler
 
     @MockitoBean
     private lateinit var registerDisplayHandler: RegisterDisplayCommandHandler

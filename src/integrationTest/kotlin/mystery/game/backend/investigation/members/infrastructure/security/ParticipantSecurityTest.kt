@@ -36,6 +36,7 @@ import mystery.game.backend.investigation.investigation.mother.InvestigationStat
 import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticatedMember
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
+import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
 import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
@@ -98,6 +99,9 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var promoteHandler: PromoteDueDelayedEventsCommandHandler
+
+    @MockitoBean
+    private lateinit var searchSeatsHandler: SearchSeatsQueryHandler
 
     @MockitoBean
     private lateinit var searchMembersHandler: SearchMembersQueryHandler
