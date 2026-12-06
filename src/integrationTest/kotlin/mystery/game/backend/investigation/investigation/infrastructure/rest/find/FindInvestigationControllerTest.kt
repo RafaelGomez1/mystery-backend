@@ -104,7 +104,8 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                               {"id": "$HINT_2", "number": 2, "text": "Check the guest list", "revealed": true},
                               {"id": "$HINT_3", "number": 3, "text": "Ask the cook", "revealed": false}
                             ],
-                            "solution": "The butler had the key"
+                            "solution": "The butler had the key",
+                            "solutionRevealed": true
                           }
                         }
                         """.trimIndent(),
@@ -200,7 +201,8 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                               {"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": false},
                               {"id": "$HINT_2", "number": 2, "text": "Check the guest list", "revealed": false},
                               {"id": "$HINT_3", "number": 3, "text": "Ask the cook", "revealed": false}
-                            ]
+                            ],
+                            "solutionRevealed": false
                           }
                         }
                         """.trimIndent(),
@@ -231,7 +233,8 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "title": "The arrival",
                         "totalStages": 4,
                         "challenge": {"type": "question", "text": "Who opened the door?"},
-                        "hints": []
+                        "hints": [],
+                        "solutionRevealed": false
                       }
                     }
                     """.trimIndent(),
@@ -263,7 +266,8 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                             "totalStages": 4,
                             "challenge": {"type": "culpritSelection"},
                             "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}],
-                            "solution": "It was the gardener"
+                            "solution": "It was the gardener",
+                            "solutionRevealed": true
                           }
                         }
                         """.trimIndent(),
@@ -315,7 +319,8 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "title": "The accusation",
                         "totalStages": 4,
                         "challenge": {"type": "culpritSelection"},
-                        "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}]
+                        "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}],
+                        "solutionRevealed": false
                       }
                     }
                     """.trimIndent(),

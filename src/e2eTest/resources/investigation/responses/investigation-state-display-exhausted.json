@@ -9,6 +9,7 @@
     "number": 2,
     "title": "The accusation",
     "totalStages": 2,
-    "challenge": { "type": "culpritSelection" }
+    "challenge": { "type": "culpritSelection" },
+    "solutionRevealed": false
   }
 }

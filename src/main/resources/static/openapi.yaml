@@ -2791,7 +2791,9 @@ components:
       type: object
       description: >
         The stage the investigation is on. `hints` holds every hint of the stage for the display and the lead and only the
-        revealed ones for a detective. `solution` is absent for a detective and until the lead reveals it.
+        revealed ones for a detective. `solution` is absent for a detective and until the lead reveals it, and
+        `solutionRevealed` tells the display and the lead whether it was revealed; it is absent for a detective. Every
+        stage has a solution, so there is nothing else to wait for: the next stage can be unlocked once it is `true`.
       required:
         - id
         - number
@@ -2826,6 +2828,10 @@ components:
           description: >
             The answer of a question stage, or the walkthrough of the culprit selection stage, once the lead has revealed
             it. Absent before that and for a detective.
+        solutionRevealed:
+          type: boolean
+          description: >
+            Whether the lead has revealed the solution of this stage. Absent for a detective.
     StageChallengeResponse:
       type: object
       description: The challenge of the stage, discriminated by `type`.

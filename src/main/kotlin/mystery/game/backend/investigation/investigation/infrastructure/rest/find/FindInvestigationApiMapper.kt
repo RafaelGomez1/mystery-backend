@@ -55,6 +55,7 @@ class FindInvestigationApiMapper {
             challenge = challenge.toResponse(),
             hints = hintResponses(withProgress),
             solution = if (withProgress) challenge.solution() else null,
+            solutionRevealed = if (withProgress) challenge.solution() != null else null,
         )
 
     private fun DisclosedStage.hintResponses(withProgress: Boolean): List<StageHintResponse> =

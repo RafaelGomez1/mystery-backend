@@ -13,6 +13,7 @@
     "hints": [
       { "id": "{{hintId}}", "number": 1, "text": "Look at the guest list", "revealed": false },
       { "id": "{{secondHintId}}", "number": 2, "text": "Count the umbrellas", "revealed": false }
-    ]
+    ],
+    "solutionRevealed": false
   }
 }
