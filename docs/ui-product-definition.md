@@ -4,6 +4,7 @@ Source: `src/main/resources/static/openapi.yaml`, `SeatRoutes.kt`, `ScopeRules.k
 Endpoints, auth, scopes, payloads, event types and event audiences come from the spec and code. Which roles receive which
 event types on the stream is confirmed: `InvestigationEventFeed` filters with `isVisibleTo(role)`. Layout and UX are proposals.
 The open and closed gaps, and the decisions behind them, are tracked in `docs/ui-gaps-and-frontend-plan.md`.
+The look, sound, layout and device behavior of the three views are in `docs/ui-views-and-experience.md`.
 
 ## 1. Product summary
 
@@ -179,6 +180,8 @@ Rules:
 - A client that falls too far behind is disconnected. Reconnect with the last event id.
 
 ## 6. Experiences
+
+This section gives the data and journey of each view. Layout, theme, sound and device behavior are in `docs/ui-views-and-experience.md`.
 
 ### 6.1 Display (anonymous, big screen)
 
