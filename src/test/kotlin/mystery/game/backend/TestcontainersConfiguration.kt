@@ -11,8 +11,19 @@ class TestcontainersConfiguration {
 
     @Bean
     @ServiceConnection
-    fun mongoDbContainer(): MongoDBContainer {
-        return MongoDBContainer(DockerImageName.parse("mongo:8.0")).withReplicaSet()
+    fun mongoDbContainer(): MongoDBContainer = SharedMongoDbContainer.instance
+}
+
+object SharedMongoDbContainer {
+    val instance: MongoDBContainer = KeepAliveMongoDbContainer()
+}
+
+// One container serves every Spring context of the test JVM: a closing or evicted context must not stop it.
+// Testcontainers' Ryuk removes it when the JVM exits.
+private class KeepAliveMongoDbContainer : MongoDBContainer(DockerImageName.parse("mongo:8.0")) {
+    init {
+        withReplicaSet()
     }
 
+    override fun stop() = Unit
 }

@@ -207,4 +207,6 @@ tasks.withType<Test> {
     useJUnitPlatform()
     // Tests (test and integrationTest) run with the `test` profile: src/test/resources/application-test.properties.
     systemProperty("spring.profiles.active", "test")
+    // The build cache is for compilation only: a test run depends on Docker, so it must always really run.
+    outputs.doNotCacheIf("tests depend on Docker and must always run") { true }
 }
