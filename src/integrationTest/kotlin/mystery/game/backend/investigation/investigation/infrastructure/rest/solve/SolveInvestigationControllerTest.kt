@@ -19,7 +19,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
@@ -163,7 +162,7 @@ class SolveInvestigationControllerTest : AbstractControllerTest() {
 
     @Test
     fun `accusing a character with another scope is answered with 403 and the handler is not called`() {
-        client.mutateWith(jwtWithScopes(USER_ID, "investigations:finish")).post().uri(PATH)
+        client.mutateWith(jwtWithScopes(USER_ID, "investigations:abandon")).post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
             .expectStatus().isForbidden
             .expectBody().json(errorJson("FORBIDDEN", "Forbidden"), JsonCompareMode.STRICT)
@@ -237,12 +236,6 @@ class SolveInvestigationControllerTest : AbstractControllerTest() {
                     HttpStatus.CONFLICT,
                     "INVESTIGATION_ALREADY_CANCELED",
                     "Investigation is already canceled",
-                ),
-                Scenario(
-                    InvestigationAlreadySolved(id),
-                    HttpStatus.CONFLICT,
-                    "INVESTIGATION_ALREADY_SOLVED",
-                    "Investigation is already solved",
                 ),
                 Scenario(
                     InvestigationAlreadyFinished(id),

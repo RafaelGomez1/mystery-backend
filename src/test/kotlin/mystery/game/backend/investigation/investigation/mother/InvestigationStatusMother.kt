@@ -7,6 +7,9 @@ object InvestigationStatusMother {
     fun ongoing(since: OffsetDateTime = InvestigationMother.randomStartedAt()): InvestigationStatus.Ongoing =
         InvestigationStatus.Ongoing(since)
 
-    fun solved(at: OffsetDateTime = InvestigationMother.randomStartedAt()): InvestigationStatus.Solved =
-        InvestigationStatus.Solved(at)
+    fun canceled(at: OffsetDateTime = InvestigationMother.randomStartedAt()): InvestigationStatus.Canceled =
+        InvestigationStatus.Canceled(at)
+
+    fun finished(at: OffsetDateTime = InvestigationMother.randomStartedAt()): InvestigationStatus.Finished =
+        InvestigationStatus.Finished(at)
 }

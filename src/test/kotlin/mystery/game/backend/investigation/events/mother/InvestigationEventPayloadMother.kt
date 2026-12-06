@@ -5,6 +5,7 @@ import mystery.game.backend.investigation.events.domain.AccusationFailed
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.AttemptsLeft
 import mystery.game.backend.investigation.events.domain.CharacterId
+import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.JoinedRole
@@ -37,6 +38,7 @@ object InvestigationEventPayloadMother {
             StageSolutionRevealed::class to { stageSolutionRevealed() },
             HintRevealed::class to { hintRevealed() },
             InvestigationEnded::class to { investigationEnded() },
+            InvestigationCanceled::class to { investigationCanceled() },
             AccusationSucceeded::class to { accusationSucceeded() },
             AccusationFailed::class to { accusationFailed() },
             AccusationAttemptsExhausted::class to { accusationAttemptsExhausted() },
@@ -57,6 +59,8 @@ object InvestigationEventPayloadMother {
     }
 
     fun investigationEnded(): InvestigationEnded = InvestigationEnded
+
+    fun investigationCanceled(): InvestigationCanceled = InvestigationCanceled
 
     fun accusationSucceeded(
         character: CharacterId = CharacterIdMother.random(),

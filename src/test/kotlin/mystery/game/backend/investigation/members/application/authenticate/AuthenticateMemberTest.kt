@@ -8,21 +8,27 @@ import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.fakes.FakeMemberRepository
 import mystery.game.backend.investigation.members.mother.MemberMother
 import mystery.game.backend.investigation.members.mother.MemberTokenMother
+import mystery.game.backend.shared.fakes.FakeClock
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class AuthenticateMemberTest {
+    private val now = OffsetDateTime.parse("2030-03-01T10:00:00Z")
     private val members = FakeMemberRepository()
     private val investigations = FakeInvestigationRepository()
-    private val handler = AuthenticateMemberQueryHandler(members, investigations)
+    private val clock = FakeClock()
+    private val handler = AuthenticateMemberQueryHandler(members, investigations, clock)
 
     @BeforeEach
     fun setUp() {
         members.resetFake()
         investigations.resetFake()
+        clock.resetFake()
+        clock.willReturn(now, now)
     }
 
     private fun stored(investigation: Investigation): Investigation {
@@ -114,9 +120,9 @@ class AuthenticateMemberTest {
         }
 
     @Test
-    fun `a member of a solved investigation still authenticates`() =
+    fun `a member of a finished investigation still authenticates just before fifteen minutes after it finished`() =
         runTest {
-            val investigation = stored(InvestigationMother.solved())
+            val investigation = stored(InvestigationMother.finished(startedAt = now.minusHours(2), at = now.minusMinutes(14).minusSeconds(59)))
             val token = MemberTokenMother.random()
             val detective = storedMember(MemberMother.detective(investigationId = investigation.id, tokenHash = token.hash()))
 
@@ -124,9 +130,9 @@ class AuthenticateMemberTest {
         }
 
     @Test
-    fun `a member of a finished investigation does not authenticate`() =
+    fun `a member of a finished investigation does not authenticate exactly fifteen minutes after it finished`() =
         runTest {
-            val investigation = stored(InvestigationMother.finished())
+            val investigation = stored(InvestigationMother.finished(startedAt = now.minusHours(2), at = now.minusMinutes(15)))
             val token = MemberTokenMother.random()
             storedMember(MemberMother.display(investigationId = investigation.id, tokenHash = token.hash()))
 

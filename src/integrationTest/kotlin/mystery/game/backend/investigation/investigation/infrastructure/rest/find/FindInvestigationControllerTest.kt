@@ -23,7 +23,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.StageNo
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
@@ -253,7 +252,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         {
                           "id": "$INVESTIGATION_ID",
                           "caseId": "$CASE_ID",
-                          "status": "SOLVED",
+                          "status": "FINISHED",
                           "startedAt": "2026-11-28T09:00:00Z",
                           "hintsUsed": 1,
                           "accusationAttemptsLeft": 1,
@@ -278,7 +277,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                     {
                       "id": "$INVESTIGATION_ID",
                       "caseId": "$CASE_ID",
-                      "status": "SOLVED",
+                      "status": "FINISHED",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
                         "id": "accusation",
@@ -306,7 +305,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                     {
                       "id": "$INVESTIGATION_ID",
                       "caseId": "$CASE_ID",
-                      "status": "SOLVED",
+                      "status": "FINISHED",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "hintsUsed": 1,
                       "accusationAttemptsLeft": 1,
@@ -411,7 +410,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             id = InvestigationIdMother.of(INVESTIGATION_ID),
             caseId = CaseIdMother.of(CASE_ID),
             startedAt = STARTED_AT,
-            status = InvestigationStatusMother.solved(STARTED_AT.plusHours(1)),
+            status = InvestigationStatusMother.finished(STARTED_AT.plusHours(1)),
             hintsUsed = HintCountMother.of(1),
             accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
             stage =
@@ -471,7 +470,6 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
                 StageNotFinal::class,
-                InvestigationAlreadySolved::class,
                 InvalidCaseId::class,
                 InvalidStageId::class,
                 InvalidHintId::class,

@@ -1,6 +1,6 @@
-package mystery.game.backend.investigation.investigation.application.finish
+package mystery.game.backend.investigation.investigation.application.abandon
 
-import mystery.game.backend.investigation.events.application.record.RecordInvestigationEnded
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationCanceled
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
@@ -10,7 +10,7 @@ import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
 import mystery.game.backend.shared.transaction.TransactionRunner
 
-class InvestigationFinisher(
+class InvestigationAbandoner(
     private val repository: InvestigationRepository,
     private val recordEvents: RecordInvestigationEventsCommandHandler,
     private val clock: Clock,
@@ -22,10 +22,10 @@ class InvestigationFinisher(
     ) {
         transactions.inTransaction {
             val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
-            val finished = investigation.finish(clock.now())
-            if (finished != investigation) {
-                repository.save(finished)
-                recordEvents.handle(listOf(RecordInvestigationEnded(id.value.toString())), ownerId.value.toString())
+            val abandoned = investigation.abandon(clock.now())
+            if (abandoned != investigation) {
+                repository.save(abandoned)
+                recordEvents.handle(listOf(RecordInvestigationCanceled(id.value.toString())), ownerId.value.toString())
             }
         }
     }

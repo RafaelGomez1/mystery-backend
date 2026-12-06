@@ -23,7 +23,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.StageNo
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
@@ -183,7 +182,6 @@ class SearchEvidencesControllerTest : AbstractControllerTest() {
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
                 StageNotFinal::class,
-                InvestigationAlreadySolved::class,
                 InvalidCaseId::class,
                 InvalidStageId::class,
                 InvalidHintId::class,

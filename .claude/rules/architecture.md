@@ -27,7 +27,7 @@ live directly in the `domain` package; the domain and application layers never n
   subtype per variant holding exactly its own fields, and consume it with an exhaustive `when`
   (no `else`). Do not use an enum plus nullable fields or boolean flags.
 - **Aggregates are immutable.** Every state is a `val` in the primary constructor; there is no `var`, no
-  `private set` and no mutable collection. Every behavior (`accuse(...)`, `finish(at)`) is an intention-revealing
+  `private set` and no mutable collection. Every behavior (`accuse(...)`, `abandon(at)`) is an intention-revealing
   function that returns a **copy** of the aggregate with the change applied (`copy(...)`), and the caller keeps the
   returned value; a no-op transition returns `this`. Do not declare properties in the class body (backing state,
   caches, event lists) unless the user has explicitly approved that property. One repository per aggregate root.
@@ -172,8 +172,8 @@ class UserDependencies {
   port returns and call a read-only behavior of the returned aggregate (one that changes no state, such as `Case.characterDocument(id)`), but state changes to a sibling's aggregate stay in that module's own use cases. A module's `domain`
   never imports a sibling module.
 - **Changing a sibling module's state** goes through that module's **command handler**: the use case receives the
-  sibling's `<Verb><Noun>CommandHandler` and calls `handle(...)` with a sibling command (for example the finish use case
-  calls `RecordInvestigationEventsCommandHandler` with `RecordInvestigationEnded`). Never rebuild the sibling's use case
+  sibling's `<Verb><Noun>CommandHandler` and calls `handle(...)` with a sibling command (for example the abandon use case
+  calls `RecordInvestigationEventsCommandHandler` with `RecordInvestigationCanceled`). Never rebuild the sibling's use case
   from its ports, and never call a sibling's use case class directly. The command carries raw input, so the sibling
   keeps its own validation and exceptions. Query handlers of a sibling may be used the same way for reads. Use this
   only between modules of the same context; across contexts keep using application-level ports or domain events.

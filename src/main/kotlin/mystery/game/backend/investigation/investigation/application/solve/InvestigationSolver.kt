@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.application.solve
 import mystery.game.backend.investigation.events.application.record.RecordAccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.application.record.RecordAccusationFailed
 import mystery.game.backend.investigation.events.application.record.RecordAccusationSucceeded
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEnded
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.investigation.domain.Accusation
 import mystery.game.backend.investigation.investigation.domain.CaseRules
@@ -51,7 +52,7 @@ class InvestigationSolver(
                 when (val accusation = investigation.accuse(character, culprit, outline, clock.now())) {
                     is Accusation.Succeeded -> {
                         repository.save(accusation.investigation)
-                        listOf(RecordAccusationSucceeded(id.value.toString(), character.value))
+                        listOf(RecordAccusationSucceeded(id.value.toString(), character.value), RecordInvestigationEnded(id.value.toString()))
                     }
                     is Accusation.Failed -> {
                         repository.save(accusation.investigation)
@@ -59,7 +60,11 @@ class InvestigationSolver(
                     }
                     is Accusation.Exhausted -> {
                         repository.save(accusation.investigation)
-                        listOf(failed(accusation.investigation, character), RecordAccusationAttemptsExhausted(id.value.toString()))
+                        listOf(
+                            failed(accusation.investigation, character),
+                            RecordAccusationAttemptsExhausted(id.value.toString()),
+                            RecordInvestigationEnded(id.value.toString()),
+                        )
                     }
                 }
             recordEvents.handle(events, ownerId.value.toString())

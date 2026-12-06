@@ -33,9 +33,6 @@ class InvestigationAlreadyCanceled(id: InvestigationId) :
 class InvestigationAlreadyFinished(id: InvestigationId) :
     InvestigationException("Investigation is already finished: ${id.value}")
 
-class InvestigationAlreadySolved(id: InvestigationId) :
-    InvestigationException("Investigation is already solved: ${id.value}")
-
 class TransitionDateBeforeCurrentStatus(id: InvestigationId, at: OffsetDateTime, current: OffsetDateTime) :
     InvestigationException("Transition date $at is before the current state date $current of investigation ${id.value}")
 

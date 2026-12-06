@@ -35,7 +35,6 @@ class CreateInvestigationApiMapper {
         when (this) {
             is InvestigationStatus.Ongoing -> ApiInvestigationStatus.ONGOING
             is InvestigationStatus.Canceled -> ApiInvestigationStatus.CANCELED
-            is InvestigationStatus.Solved -> ApiInvestigationStatus.SOLVED
             is InvestigationStatus.Finished -> ApiInvestigationStatus.FINISHED
         }
 }

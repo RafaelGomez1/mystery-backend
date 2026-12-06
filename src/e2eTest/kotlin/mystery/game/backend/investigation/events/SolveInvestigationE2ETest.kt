@@ -16,12 +16,11 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SolveInvestigationE2ETest : AbstractE2ETest() {
     @Test
-    fun `the lead accuses the wrong then the right character and finishes while the stream stays open`() {
+    fun `the lead accuses the wrong then the right character and the investigation finishes and closes the stream`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
         val investigation = startInvestigation(owner, userId)
@@ -38,7 +37,6 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         accuse(owner, investigationId, RIGHT_CHARACTER)
         val succeeded = awaitEvent(received, "accusation.succeeded")
 
-        assertFalse(stream.isDone, "the stream must stay open after accusation.succeeded")
         assertEquals(2, JsonPath.read<Int>(failed.data(), "$.payload.attemptsLeft"))
         assertTrue(failed.id()!!.toLong() < succeeded.id()!!.toLong())
         JSONAssert.assertEquals(
@@ -60,18 +58,17 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
             JSONCompareMode.LENIENT,
         )
 
-        finishInvestigation(owner, investigationId)
-
         val types = stream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
         assertEquals("investigation.ended", types.last())
         assertEquals(
             listOf("accusation.failed", "accusation.succeeded", "investigation.ended"),
             types.filter { it.startsWith("accusation.") || it == "investigation.ended" },
         )
+        assertEquals("FINISHED", JsonPath.read<String>(readState(investigationId, leadCookie), "$.status"))
     }
 
     @Test
-    fun `the lead uses the three accusation attempts, the display reads the culprit and the lead finishes`() {
+    fun `the lead uses the three accusation attempts, the investigation finishes and the display still reads the state and the culprit`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
         val investigation = startInvestigation(owner, userId)
@@ -109,16 +106,19 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
             JSONCompareMode.LENIENT,
         )
         assertTrue(failed.last().id()!!.toLong() < exhausted.id()!!.toLong())
-        assertFalse(displayStream.isDone, "the stream must stay open after accusation.attemptsExhausted")
 
-        val exhaustedState =
-            client.get().uri("/v1/api/investigations/$investigationId")
-                .cookie("part-$investigationId", displayCookie)
-                .exchange()
-                .expectStatus().isOk
-                .expectBody(String::class.java)
-                .returnResult()
-                .responseBody!!
+        val displayTypes = displayStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
+        val leadTypes = leadStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
+        assertEquals(
+            listOf("accusation.failed", "accusation.failed", "accusation.failed", "accusation.attemptsExhausted", "investigation.ended"),
+            displayTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
+        )
+        assertEquals(
+            listOf("accusation.failed", "accusation.failed", "accusation.failed", "investigation.ended"),
+            leadTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
+        )
+
+        val exhaustedState = readState(investigationId, displayCookie)
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "investigation/responses/investigation-state-display-exhausted.json",
@@ -138,20 +138,19 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
                 .returnResult()
                 .responseBody!!
         JSONAssert.assertEquals(FileLoaderForTest.load("investigation/responses/culprit-revealed.json"), culprit, JSONCompareMode.LENIENT)
-
-        finishInvestigation(owner, investigationId)
-
-        val displayTypes = displayStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
-        val leadTypes = leadStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
-        assertEquals(
-            listOf("accusation.failed", "accusation.failed", "accusation.failed", "accusation.attemptsExhausted", "investigation.ended"),
-            displayTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
-        )
-        assertEquals(
-            listOf("accusation.failed", "accusation.failed", "accusation.failed", "investigation.ended"),
-            leadTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
-        )
     }
+
+    private fun readState(
+        investigationId: String,
+        cookieValue: String,
+    ): String =
+        client.get().uri("/v1/api/investigations/$investigationId")
+            .cookie("part-$investigationId", cookieValue)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
 
     private fun reachLastStage(
         owner: WebTestClient,

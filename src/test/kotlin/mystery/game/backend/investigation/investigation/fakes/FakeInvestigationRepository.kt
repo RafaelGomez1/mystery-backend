@@ -38,10 +38,10 @@ class FakeInvestigationRepository :
                 is FindInvestigationCriteria.ByIdAndOwner -> elements[criteria.id]?.takeIf { it.userId == criteria.userId }
                 is FindInvestigationCriteria.ActiveByUserAndCase ->
                     elements.values.firstOrNull {
-                        it.userId == criteria.userId && it.caseId == criteria.caseId && it.isActive()
+                        it.userId == criteria.userId && it.caseId == criteria.caseId && it.isOngoing()
                     }
                 is FindInvestigationCriteria.ActiveByDisplayCode ->
-                    elements.values.firstOrNull { it.displayCode == criteria.displayCode && it.isActive() }
+                    elements.values.firstOrNull { it.displayCode == criteria.displayCode && it.isOngoing() }
             }
         }
 

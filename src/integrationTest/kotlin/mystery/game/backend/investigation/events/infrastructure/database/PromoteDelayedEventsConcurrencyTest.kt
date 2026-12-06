@@ -21,7 +21,7 @@ import mystery.game.backend.investigation.events.mother.EventContentMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
-import mystery.game.backend.investigation.events.domain.InvestigationEnded
+import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
@@ -31,8 +31,8 @@ import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.DelayedEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
-import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommand
-import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommand
+import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
@@ -75,7 +75,7 @@ class PromoteDelayedEventsConcurrencyTest(
 ) {
     private val promote = PromoteDueDelayedEventsCommandHandler(delayedEvents, events, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val finish = FinishInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
+    private val abandon = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
 
     @Test
     fun `promoting a due event records it and removes it`() = runBlocking(Dispatchers.Default) {
@@ -122,7 +122,7 @@ class PromoteDelayedEventsConcurrencyTest(
     }
 
     @Test
-    fun `promotion racing with finishing never records a phone event after the ended event`() = runBlocking(Dispatchers.Default) {
+    fun `promotion racing with abandoning never records a phone event after the canceled event`() = runBlocking(Dispatchers.Default) {
         repeat(ROUNDS) {
             val investigation = ongoingInvestigation()
             dueEvent(investigation)
@@ -130,14 +130,14 @@ class PromoteDelayedEventsConcurrencyTest(
             coroutineScope {
                 listOf(
                     async { promote.handle(promoteCommand(investigation)) },
-                    async { finish.handle(FinishInvestigationCommand(investigation.id.value.toString(), investigation.userId.value.toString())) },
+                    async { abandon.handle(AbandonInvestigationCommand(investigation.id.value.toString(), investigation.userId.value.toString())) },
                     async { promote.handle(promoteCommand(investigation)) },
                 ).awaitAll()
             }
 
             val recorded = storedEvents(investigation.id)
-            val ended = recorded.single { it.payload == InvestigationEnded }
-            assertTrue(recorded.none { it.sequence.value > ended.sequence.value }, "an event follows the ended event: ${recorded.map { it.payload }}")
+            val canceled = recorded.single { it.payload == InvestigationCanceled }
+            assertTrue(recorded.none { it.sequence.value > canceled.sequence.value }, "an event follows the canceled event: ${recorded.map { it.payload }}")
             assertEquals(recorded.map { it.sequence.value }, (1L..recorded.size).toList())
             assertEquals(emptyList(), pending(investigation.id))
         }
@@ -146,12 +146,12 @@ class PromoteDelayedEventsConcurrencyTest(
     @Test
     fun `a due event of an investigation that already ended is dropped and never recorded`() = runBlocking(Dispatchers.Default) {
         val investigation = ongoingInvestigation()
-        finish.handle(FinishInvestigationCommand(investigation.id.value.toString(), investigation.userId.value.toString()))
+        abandon.handle(AbandonInvestigationCommand(investigation.id.value.toString(), investigation.userId.value.toString()))
         dueEvent(investigation)
 
         promote.handle(promoteCommand(investigation))
 
-        assertEquals(listOf(InvestigationEnded), storedEvents(investigation.id).map { it.payload })
+        assertEquals(listOf(InvestigationCanceled), storedEvents(investigation.id).map { it.payload })
         assertEquals(emptyList(), pending(investigation.id))
     }
 

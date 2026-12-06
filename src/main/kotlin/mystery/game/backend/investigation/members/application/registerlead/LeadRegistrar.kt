@@ -35,7 +35,7 @@ class LeadRegistrar(
     ): MemberRegistration {
         val investigation =
             investigations.find(ByIdAndOwner(investigationId, ownerId)) ?: throw InvestigationNotFound(investigationId)
-        if (!investigation.isActive()) throw InvestigationNotActive(investigationId)
+        if (!investigation.isReadableAt(clock.now())) throw InvestigationNotActive(investigationId)
 
         val existing = existingToken?.let { members.find(ByTokenHash(it.hash())) }?.takeIf { it.isLeadOf(investigationId) }
         if (existing != null) return MemberRegistration.Existing(existing)

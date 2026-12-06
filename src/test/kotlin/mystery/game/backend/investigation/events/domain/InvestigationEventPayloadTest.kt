@@ -16,6 +16,7 @@ class InvestigationEventPayloadTest {
             Triple(StageSolutionRevealed::class, "stage.solutionRevealed", Audience.DisplayAndLead),
             Triple(HintRevealed::class, "stage.hintRevealed", Audience.Everyone),
             Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
+            Triple(InvestigationCanceled::class, "investigation.canceled", Audience.Everyone),
             Triple(AccusationSucceeded::class, "accusation.succeeded", Audience.Everyone),
             Triple(AccusationFailed::class, "accusation.failed", Audience.Everyone),
             Triple(AccusationAttemptsExhausted::class, "accusation.attemptsExhausted", Audience.DisplayOnly),
@@ -58,15 +59,16 @@ class InvestigationEventPayloadTest {
     }
 
     @Test
-    fun `only the investigation ended payload is terminal`() {
+    fun `only the investigation ended and canceled payloads are terminal`() {
         val terminal = InvestigationEventPayloadMother.factories.filterValues { it().isTerminal() }.keys
 
-        assertEquals(setOf(InvestigationEnded::class), terminal)
+        assertEquals(setOf(InvestigationEnded::class, InvestigationCanceled::class), terminal)
     }
 
     @Test
     fun `an event is terminal exactly when its payload is`() {
         assertTrue(InvestigationEventMother.of(InvestigationEventPayloadMother.investigationEnded()).isTerminal())
+        assertTrue(InvestigationEventMother.of(InvestigationEventPayloadMother.investigationCanceled()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageUnlocked()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed()).isTerminal())
         assertFalse(InvestigationEventMother.of(InvestigationEventPayloadMother.hintRevealed()).isTerminal())

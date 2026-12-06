@@ -5,7 +5,7 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
 import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQueryHandler
-import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommandHandler
@@ -68,12 +68,12 @@ class InvestigationDependencies {
     ): IssueInviteCodeCommandHandler = IssueInviteCodeCommandHandler(repository, signer, clock)
 
     @Bean
-    fun finishInvestigationCommandHandler(
+    fun abandonInvestigationCommandHandler(
         repository: InvestigationRepository,
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
-    ): FinishInvestigationCommandHandler = FinishInvestigationCommandHandler(repository, recordEvents, clock, transactions)
+    ): AbandonInvestigationCommandHandler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions)
 
     @Bean
     fun revealHintCommandHandler(
@@ -125,7 +125,8 @@ class InvestigationDependencies {
     fun findInvestigationQueryHandler(
         repository: InvestigationRepository,
         caseRules: CaseRules,
-    ): FindInvestigationQueryHandler = FindInvestigationQueryHandler(repository, caseRules)
+        clock: Clock,
+    ): FindInvestigationQueryHandler = FindInvestigationQueryHandler(repository, caseRules, clock)
 
     @Bean
     fun findCulpritQueryHandler(

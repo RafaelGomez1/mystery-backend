@@ -7,13 +7,11 @@ import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
-import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Solved
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotCurrent
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
@@ -34,27 +32,28 @@ data class Investigation private constructor(
     val status: InvestigationStatus,
     val progress: Progress,
 ) {
-    fun isActive(): Boolean =
-        when (status) {
-            is Ongoing, is Solved -> true
-            is Canceled, is Finished -> false
-        }
-
     fun isOngoing(): Boolean =
         when (status) {
             is Ongoing -> true
-            is Canceled, is Finished, is Solved -> false
+            is Canceled, is Finished -> false
         }
 
-    fun finish(at: OffsetDateTime): Investigation {
+    fun isReadableAt(at: OffsetDateTime): Boolean =
+        when (status) {
+            is Ongoing -> true
+            is Finished -> at.isBefore(status.at.plus(READABLE_AFTER_FINISH))
+            is Canceled -> false
+        }
+
+    fun abandon(at: OffsetDateTime): Investigation {
         val now = at.utc()
         return when (status) {
-            is Ongoing, is Solved -> {
+            is Ongoing -> {
                 checkNotBeforeCurrentStatus(now)
-                copy(status = Finished(now))
+                copy(status = Canceled(now))
             }
-            is Canceled -> throw InvestigationAlreadyCanceled(id)
-            is Finished -> this
+            is Canceled -> this
+            is Finished -> throw InvestigationAlreadyFinished(id)
         }
     }
 
@@ -68,18 +67,18 @@ data class Investigation private constructor(
         val now = at.utc()
         checkNotBeforeCurrentStatus(now)
         if (!outline.isLastStage(progress.currentStage)) throw StageNotFinal(id, progress.currentStage)
-        if (character == culprit) return Accusation.Succeeded(copy(status = Solved(now)))
+        if (character == culprit) return Accusation.Succeeded(copy(status = Finished(now)))
         val failed = progress.failedAccusations.next()
         val withFailure = progress.copy(failedAccusations = failed)
         return if (failed.isExhausted()) {
-            Accusation.Exhausted(copy(status = Solved(now), progress = withFailure))
+            Accusation.Exhausted(copy(status = Finished(now), progress = withFailure))
         } else {
             Accusation.Failed(copy(progress = withFailure))
         }
     }
 
     fun requireAttemptsExhausted() {
-        if (status !is Solved || !progress.failedAccusations.isExhausted()) throw AccusationAttemptsNotExhausted(id)
+        if (status !is Finished || !progress.failedAccusations.isExhausted()) throw AccusationAttemptsNotExhausted(id)
     }
 
     fun revealHint(
@@ -149,7 +148,6 @@ data class Investigation private constructor(
             is Ongoing -> at.utc().plus(INVITE_VALIDITY)
             is Canceled -> throw InvestigationAlreadyCanceled(id)
             is Finished -> throw InvestigationAlreadyFinished(id)
-            is Solved -> throw InvestigationAlreadySolved(id)
         }
 
     private fun requireOngoing() {
@@ -157,7 +155,6 @@ data class Investigation private constructor(
             is Ongoing -> Unit
             is Canceled -> throw InvestigationAlreadyCanceled(id)
             is Finished -> throw InvestigationAlreadyFinished(id)
-            is Solved -> throw InvestigationAlreadySolved(id)
         }
     }
 
@@ -168,6 +165,7 @@ data class Investigation private constructor(
 
     companion object {
         val INVITE_VALIDITY: Duration = Duration.ofMinutes(10)
+        val READABLE_AFTER_FINISH: Duration = Duration.ofMinutes(15)
 
         fun start(
             id: InvestigationId,
@@ -204,7 +202,6 @@ data class Investigation private constructor(
                 is Ongoing -> since
                 is Canceled -> at
                 is Finished -> at
-                is Solved -> at
             }
 
         private fun InvestigationStatus.withDate(date: OffsetDateTime): InvestigationStatus =
@@ -212,7 +209,6 @@ data class Investigation private constructor(
                 is Ongoing -> copy(since = date)
                 is Canceled -> copy(at = date)
                 is Finished -> copy(at = date)
-                is Solved -> copy(at = date)
             }
     }
 }

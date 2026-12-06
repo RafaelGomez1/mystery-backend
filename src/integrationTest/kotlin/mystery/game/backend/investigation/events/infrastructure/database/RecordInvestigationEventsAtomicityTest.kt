@@ -30,6 +30,7 @@ import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
 import mystery.game.backend.investigation.investigation.infrastructure.database.SavesThenFailsDelayedEventRepository
 import mystery.game.backend.shared.id.IdGenerator
+import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.MemberJoined
 import mystery.game.backend.investigation.events.domain.MemberRemoved
@@ -288,7 +289,7 @@ class RecordInvestigationEventsAtomicityTest(
             is StageUnlocked -> payload.stage.value
             is StageSolutionRevealed -> payload.stage.value
             is HintRevealed -> payload.stage.value
-            is InvestigationEnded -> error("An ended event has no stage")
+            is InvestigationEnded, is InvestigationCanceled -> error("A terminal event has no stage")
             is PhoneMessageReceived, is PhoneCallReceived -> error("A phone event has no stage")
             is NoteAddedToBoard, is NoteEditedOnBoard, is NoteRemovedFromBoard -> error("A board event has no stage")
             is AccusationSucceeded, is AccusationFailed, is AccusationAttemptsExhausted -> error("An accusation event has no stage")

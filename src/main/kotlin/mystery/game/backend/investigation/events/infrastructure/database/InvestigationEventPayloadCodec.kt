@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.DetectiveName
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.HintRevealed
+import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.JoinedRole
@@ -45,6 +46,7 @@ object InvestigationEventPayloadCodec {
     private val decoders: Map<EventType, (Map<*, *>) -> InvestigationEventPayload> =
         mapOf(
             EventType.InvestigationEnded to { _ -> InvestigationEnded },
+            EventType.InvestigationCanceled to { _ -> InvestigationCanceled },
             EventType.AccusationSucceeded to { fields -> AccusationSucceeded(character(fields)) },
             EventType.AccusationFailed to { fields -> AccusationFailed(character(fields), attemptsLeft(fields)) },
             EventType.AccusationAttemptsExhausted to { _ -> AccusationAttemptsExhausted },
@@ -63,6 +65,7 @@ object InvestigationEventPayloadCodec {
     fun encode(payload: InvestigationEventPayload): Pair<EventType, Map<String, Any>> =
         when (payload) {
             is InvestigationEnded -> payload.type() to emptyMap()
+            is InvestigationCanceled -> payload.type() to emptyMap()
             is AccusationSucceeded -> payload.type() to mapOf(CHARACTER to payload.character.value)
             is AccusationFailed ->
                 payload.type() to mapOf(CHARACTER to payload.character.value, ATTEMPTS_LEFT to payload.attemptsLeft.value)
