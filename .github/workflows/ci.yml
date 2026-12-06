@@ -50,6 +50,19 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check Docker Hub credentials are set
+        env:
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USER }}
+          DOCKERHUB_PWD: ${{ secrets.DOCKERHUB_PWD }}
+        run: |
+          missing=0
+          for name in DOCKERHUB_USER DOCKERHUB_PWD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name is empty or not defined"
+              missing=1
+            fi
+          done
+          exit $missing
       - run: ./gradlew jib --console=plain
         env:
           IMAGE_TAG: ${{ github.sha }}

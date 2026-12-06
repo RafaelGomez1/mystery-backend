@@ -103,8 +103,8 @@ sourceSets.main {
 // Container image built without a Docker daemon. CI sets IMAGE_TAG to the commit SHA and the Docker Hub
 // credentials in DOCKERHUB_USER / DOCKERHUB_PASSWORD; locally Jib falls back to the docker credential helper.
 val imageTag = providers.environmentVariable("IMAGE_TAG").orElse("local").get()
-val dockerHubUser = providers.environmentVariable("DOCKERHUB_USER").orNull
-val dockerHubPassword = providers.environmentVariable("DOCKERHUB_PASSWORD").orNull
+val dockerHubUser = providers.environmentVariable("DOCKERHUB_USER").filter { it.isNotBlank() }.orNull
+val dockerHubPassword = providers.environmentVariable("DOCKERHUB_PASSWORD").filter { it.isNotBlank() }.orNull
 
 jib {
     from {
