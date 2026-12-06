@@ -158,7 +158,7 @@ Each SSE message has `id` = sequence, `event` = type, `data` = `{investigationId
 | `stage.unlocked` | everyone | `stage` | Re-read evidences and the investigation state. Animate "new stage". |
 | `stage.hintRevealed` | everyone | `stage`, `hint`, `hintNumber` | Re-read the investigation state and show the hint. |
 | `stage.solutionRevealed` | display and lead | `stage` | Re-read the investigation state and show the solution. |
-| `phone.messageReceived` | everyone | `phoneEventId` | Read `/phone?after=<last number held>`. The same id can arrive more than once; dedupe. |
+| `phone.messageReceived` | everyone | `phoneEventId` | Read `/phone?after=<last number held>`. `phoneEventId` is the case script's id for that message, not a per-delivery id. The server announces each one once, so it repeats only when a reconnect replays the same event (same sequence, `replayed: true`). Dedupe on the sequence, and on the phone entry when animating or playing a sound. |
 | `phone.callReceived` | everyone | `phoneEventId` | Same as above. |
 | `board.noteAdded` | display only | `noteId` | Animate the note, then re-read the board. The Lead is the only writer and re-reads the board after its own writes, so it gets no board events. |
 | `board.noteEdited` | display only | `noteId` | Same. |
