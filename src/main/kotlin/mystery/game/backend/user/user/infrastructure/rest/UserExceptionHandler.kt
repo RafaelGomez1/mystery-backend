@@ -1,6 +1,5 @@
 package mystery.game.backend.user.user.infrastructure.rest
 
-import mystery.game.backend.user.user.domain.exception.EmailAlreadyRegistered
 import mystery.game.backend.user.user.domain.exception.InvalidUserId
 import mystery.game.backend.user.user.domain.exception.MissingEmail
 import mystery.game.backend.user.user.domain.exception.UserException
@@ -27,7 +26,6 @@ class UserExceptionHandler(
         log.warn("User operation failed: {}", e.message)
         return when (e) {
             is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, UserErrorCode.INVALID_USER_ID, "Invalid user id")
-            is EmailAlreadyRegistered -> respond(HttpStatus.CONFLICT, UserErrorCode.EMAIL_ALREADY_REGISTERED, "Email already registered")
             is MissingEmail -> respond(HttpStatus.BAD_REQUEST, UserErrorCode.MISSING_EMAIL, "Email is required")
         }
     }

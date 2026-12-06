@@ -21,16 +21,6 @@ class RegisterUserE2ETest : AbstractE2ETest() {
     }
 
     @Test
-    fun `signing in again with a changed email refreshes the stored email`() {
-        val userId = UUID.randomUUID().toString()
-        val before = IdTokenProfile("Ada", "Lovelace", "ada-$userId@example.test")
-        val after = before.copy(email = "ada.lovelace-$userId@example.test")
-
-        JSONAssert.assertEquals(expectedUser(userId, before), register(clientAuthenticatedAs(userId, before)), JSONCompareMode.STRICT)
-        JSONAssert.assertEquals(expectedUser(userId, after), register(clientAuthenticatedAs(userId, after)), JSONCompareMode.STRICT)
-    }
-
-    @Test
     fun `signing in with the email in another case returns the same user`() {
         val userId = UUID.randomUUID().toString()
         val profile = IdTokenProfile("Ada", "Lovelace", "ada-$userId@example.test")

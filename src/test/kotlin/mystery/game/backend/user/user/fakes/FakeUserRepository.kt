@@ -22,7 +22,6 @@ class FakeUserRepository :
     override suspend fun find(criteria: FindUserCriteria): User? =
         willFailWith {
             when (criteria) {
-                is FindUserCriteria.ById -> elements[criteria.id]
                 is FindUserCriteria.ByEmail -> elements.values.firstOrNull { it.email == criteria.email }
             }
         }

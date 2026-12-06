@@ -13,7 +13,6 @@ class MongoUserRepository(
 
     override suspend fun find(criteria: FindUserCriteria): User? =
         when (criteria) {
-            is FindUserCriteria.ById -> repository.findById(criteria.id.value.toString())
             is FindUserCriteria.ByEmail -> repository.findByEmail(criteria.email.value)
         }?.toDomain()
 }

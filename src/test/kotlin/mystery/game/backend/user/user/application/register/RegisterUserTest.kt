@@ -7,7 +7,6 @@ import mystery.game.backend.user.user.domain.Email
 import mystery.game.backend.user.user.domain.GivenName
 import mystery.game.backend.user.user.domain.Surname
 import mystery.game.backend.user.user.domain.User
-import mystery.game.backend.user.user.domain.exception.EmailAlreadyRegistered
 import mystery.game.backend.user.user.domain.exception.InvalidUserId
 import mystery.game.backend.user.user.domain.exception.MissingEmail
 import mystery.game.backend.user.user.fakes.FakeUserRepository
@@ -162,108 +161,15 @@ class RegisterUserTest {
         }
 
     @Test
-    fun `a registered user signing in with an invalid email is rejected and the stored user is untouched`() =
+    fun `a registered user is returned untouched even when the sign-in claims differ`() =
         runTest {
-            val existing = UserMother.random(id = userId)
+            val existing = UserMother.random(id = UserIdMother.random(), email = email)
             repository.save(existing)
 
-            assertFailsWith<MissingEmail> { handler.handle(command(email = "not-an-email")) }
-
-            repository.assertCount(1)
-            repository.assertContains(existing)
-        }
-
-    @Test
-    fun `a registered user signing in with an over-length email is rejected and the stored user is untouched`() =
-        runTest {
-            val existing = UserMother.random(id = userId)
-            repository.save(existing)
-
-            assertFailsWith<MissingEmail> { handler.handle(command(email = overLengthEmail)) }
-
-            repository.assertContains(existing)
-        }
-
-    @Test
-    fun `a registered user without profile gets the profile filled and saved`() =
-        runTest {
-            val existing = UserMother.withoutProfile(id = userId, email = email)
-            repository.save(existing)
-
-            val result = handler.handle(command())
-
-            val expected = existing.updateProfile(UserProfileMother.provided(givenName, surname))
-            assertEquals(AlreadyRegistered(expected), result)
-            assertEquals(existing.registeredAt, result.user.registeredAt)
-            repository.assertCount(1)
-            repository.assertContains(expected)
-        }
-
-    @Test
-    fun `a registered user whose email changed gets it updated and saved`() =
-        runTest {
-            val existing = UserMother.random(id = userId, profile = UserProfileMother.provided(givenName, surname))
-            repository.save(existing)
-            val newEmail = EmailMother.of("changed-${existing.id.value}@example.com")
-
-            val result = handler.handle(command(email = newEmail.value))
-
-            val expected = UserMother.random(id = userId, email = newEmail, profile = existing.profile, registeredAt = existing.registeredAt)
-            assertEquals(AlreadyRegistered(expected), result)
-            repository.assertCount(1)
-            repository.assertContains(expected)
-            repository.assertDoesNotContain(existing)
-        }
-
-    @Test
-    fun `a registered user whose names changed gets the profile updated and saved`() =
-        runTest {
-            val existing = UserMother.random(id = userId, email = email, profile = UserProfileMother.provided(GivenNameMother.of("Old"), surname))
-            repository.save(existing)
-
-            val result = handler.handle(command(givenName = "New"))
-
-            val expected = UserMother.random(id = userId, email = email, profile = UserProfileMother.provided(GivenNameMother.of("New"), surname), registeredAt = existing.registeredAt)
-            assertEquals(AlreadyRegistered(expected), result)
-            repository.assertCount(1)
-            repository.assertContains(expected)
-            repository.assertDoesNotContain(existing)
-        }
-
-    @Test
-    fun `a registered user with unchanged email and profile is returned unchanged`() =
-        runTest {
-            val existing = UserMother.random(id = userId, email = email, profile = UserProfileMother.provided(givenName, surname))
-            repository.save(existing)
-
-            val result = handler.handle(command())
+            val result = handler.handle(command(givenName = "Other", surname = "Person"))
 
             assertEquals(AlreadyRegistered(existing), result)
             repository.assertCount(1)
-            repository.assertContains(existing)
-        }
-
-    @Test
-    fun `a registered user signing in without names keeps the stored profile`() =
-        runTest {
-            val existing = UserMother.random(id = userId, email = email)
-            repository.save(existing)
-
-            val result = handler.handle(command(givenName = null, surname = null))
-
-            assertEquals(AlreadyRegistered(existing), result)
-            repository.assertContains(existing)
-        }
-
-    @Test
-    fun `a registered user signing in with an invalid name keeps the stored profile`() =
-        runTest {
-            val existing = UserMother.random(id = userId, email = email)
-            repository.save(existing)
-
-            val result = handler.handle(command(surname = "a".repeat(Surname.MAX_LENGTH + 1)))
-
-            assertEquals(AlreadyRegistered(existing), result)
             repository.assertContains(existing)
         }
 
@@ -278,33 +184,6 @@ class RegisterUserTest {
             assertEquals(AlreadyRegistered(existing), result)
             repository.assertCount(1)
             repository.assertContains(existing)
-        }
-
-    @Test
-    fun `an email owned by another user is rejected and nothing changes`() =
-        runTest {
-            val owner = UserMother.random(email = email)
-            repository.save(owner)
-
-            assertFailsWith<EmailAlreadyRegistered> { handler.handle(command(email = email.value.uppercase())) }
-
-            repository.assertCount(1)
-            repository.assertContains(owner)
-        }
-
-    @Test
-    fun `an email owned by another user is rejected even when the id is already registered`() =
-        runTest {
-            val owner = UserMother.random(email = email)
-            val signedIn = UserMother.random(id = userId)
-            repository.save(owner)
-            repository.save(signedIn)
-
-            assertFailsWith<EmailAlreadyRegistered> { handler.handle(command()) }
-
-            repository.assertCount(2)
-            repository.assertContains(owner)
-            repository.assertContains(signedIn)
         }
 
     @Test

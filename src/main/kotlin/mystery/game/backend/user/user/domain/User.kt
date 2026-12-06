@@ -1,7 +1,6 @@
 package mystery.game.backend.user.user.domain
 
 import mystery.game.backend.shared.id.UserId
-import mystery.game.backend.user.user.domain.exception.EmailAlreadyRegistered
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -13,7 +12,6 @@ data class User private constructor(
     val profile: UserProfile,
     val registeredAt: OffsetDateTime,
 ) {
-
     companion object {
         fun register(
             id: UserId,
