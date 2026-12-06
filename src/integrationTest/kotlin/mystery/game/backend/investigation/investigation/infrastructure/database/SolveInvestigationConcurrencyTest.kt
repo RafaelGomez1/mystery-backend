@@ -93,7 +93,7 @@ class SolveInvestigationConcurrencyTest(
     private val innocent = CharacterIdMother.of("bob")
 
     @Test
-    fun `parallel wrong accusations store exactly three failures, record three failed events, one exhausted event and one ended event and finish the investigation`() {
+    fun `parallel wrong accusations store exactly three failures, record two failed events, one exhausted event and one ended event and finish the investigation`() {
         runBlocking(Dispatchers.Default) {
             val investigation = investigationOnLastStage()
 
@@ -105,11 +105,11 @@ class SolveInvestigationConcurrencyTest(
             assertEquals(FailedAccusationsMother.exhausted(), stored.progress.failedAccusations)
             assertIs<InvestigationStatus.Finished>(stored.status)
             val recorded = storedEvents(investigation.id)
-            assertEquals((1L..5L).toList(), recorded.map { it.sequence.value })
-            assertEquals(listOf(2, 1, 0), recorded.mapNotNull { (it.payload as? AccusationFailed)?.attemptsLeft?.value })
+            assertEquals((1L..4L).toList(), recorded.map { it.sequence.value })
+            assertEquals(listOf(2, 1), recorded.mapNotNull { (it.payload as? AccusationFailed)?.attemptsLeft?.value })
             assertEquals(1, recorded.count { it.payload is AccusationAttemptsExhausted })
             assertEquals(1, recorded.count { it.payload is InvestigationEnded })
-            assertIs<AccusationAttemptsExhausted>(recorded[3].payload)
+            assertIs<AccusationAttemptsExhausted>(recorded[2].payload)
             assertEquals(InvestigationEnded, recorded.last().payload)
         }
     }

@@ -82,7 +82,7 @@ class RecordInvestigationEventsCommandHandler(
             is RecordAccusationSucceeded -> EventContent.Notice(AccusationSucceeded(characterId(characterId)))
             is RecordAccusationFailed ->
                 EventContent.Notice(AccusationFailed(characterId(characterId), AttemptsLeft.createOrElse(attemptsLeft) { corrupt("attemptsLeft") }))
-            is RecordAccusationAttemptsExhausted -> EventContent.Notice(AccusationAttemptsExhausted)
+            is RecordAccusationAttemptsExhausted -> EventContent.Notice(AccusationAttemptsExhausted(characterId(characterId)))
             is RecordNoteAddedToBoard -> EventContent.Notice(NoteAddedToBoard(noteId(noteId)))
             is RecordNoteEditedOnBoard -> EventContent.Notice(NoteEditedOnBoard(noteId(noteId)))
             is RecordNoteRemovedFromBoard -> EventContent.Notice(NoteRemovedFromBoard(noteId(noteId)))

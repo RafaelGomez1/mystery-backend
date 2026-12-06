@@ -45,7 +45,7 @@ class InvestigationEventResponseMapper {
             is InvestigationCanceled -> ApiPayload()
             is AccusationSucceeded -> ApiPayload(characterId = character.value)
             is AccusationFailed -> ApiPayload(characterId = character.value, attemptsLeft = attemptsLeft.takeIf { role.seesAttempts() }?.value)
-            is AccusationAttemptsExhausted -> ApiPayload()
+            is AccusationAttemptsExhausted -> ApiPayload(characterId = character.value)
             is NoteAddedToBoard -> ApiPayload(noteId = note.value)
             is NoteEditedOnBoard -> ApiPayload(noteId = note.value)
             is NoteRemovedFromBoard -> ApiPayload(noteId = note.value)

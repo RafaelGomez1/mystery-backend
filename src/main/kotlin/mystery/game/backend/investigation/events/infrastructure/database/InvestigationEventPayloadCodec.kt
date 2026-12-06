@@ -49,7 +49,7 @@ object InvestigationEventPayloadCodec {
             EventType.InvestigationCanceled to { _ -> InvestigationCanceled },
             EventType.AccusationSucceeded to { fields -> AccusationSucceeded(character(fields)) },
             EventType.AccusationFailed to { fields -> AccusationFailed(character(fields), attemptsLeft(fields)) },
-            EventType.AccusationAttemptsExhausted to { _ -> AccusationAttemptsExhausted },
+            EventType.AccusationAttemptsExhausted to { fields -> AccusationAttemptsExhausted(character(fields)) },
             EventType.NoteAdded to { fields -> NoteAddedToBoard(note(fields)) },
             EventType.NoteEdited to { fields -> NoteEditedOnBoard(note(fields)) },
             EventType.NoteRemoved to { fields -> NoteRemovedFromBoard(note(fields)) },
@@ -69,7 +69,7 @@ object InvestigationEventPayloadCodec {
             is AccusationSucceeded -> payload.type() to mapOf(CHARACTER to payload.character.value)
             is AccusationFailed ->
                 payload.type() to mapOf(CHARACTER to payload.character.value, ATTEMPTS_LEFT to payload.attemptsLeft.value)
-            is AccusationAttemptsExhausted -> payload.type() to emptyMap()
+            is AccusationAttemptsExhausted -> payload.type() to mapOf(CHARACTER to payload.character.value)
             is NoteAddedToBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
             is NoteEditedOnBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())
             is NoteRemovedFromBoard -> payload.type() to mapOf(NOTE to payload.note.value.toString())

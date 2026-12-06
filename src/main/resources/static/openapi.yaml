@@ -1089,13 +1089,12 @@ paths:
         character must be one of the case (`404` `CHARACTER_NOT_FOUND`). Both a correct and a wrong accusation answer
         `204`: the client learns the outcome only from the event stream. The lead has 3 wrong accusations per
         investigation. A wrong accusation records the `accusation.failed` event, with the attempts left for the display
-        and the lead (`payload.attemptsLeft`), and the lead can accuse again until none is left. The third wrong
-        accusation moves the investigation to `FINISHED`, like a correct one, and records `accusation.failed` with
-        `attemptsLeft` 0 followed by `accusation.attemptsExhausted`, which only the display receives, and then
-        `investigation.ended`; the display then
+        and the lead (`payload.attemptsLeft`, always 1 or 2), and the lead can accuse again until none is left. The
+        third wrong accusation moves the investigation to `FINISHED`, like a correct one, and records
+        `accusation.attemptsExhausted` instead of `accusation.failed`, followed by `investigation.ended`; the display then
         reads the culprit and the walkthrough from `GET /v1/api/investigations/{investigationId}/culprit`. A correct accusation moves the investigation to
-        `FINISHED` and records `accusation.succeeded` followed by `investigation.ended`, all in one transaction. Both
-        `accusation` events are for everyone and carry the accused character in `payload.characterId`.
+        `FINISHED` and records `accusation.succeeded` followed by `investigation.ended`, all in one transaction.
+        The three `accusation` events are for everyone and carry the accused character in `payload.characterId`.
         `investigation.ended` is terminal: every open event stream receives it and is then closed by the server. A finished
         investigation cannot be accused again (`409` `INVESTIGATION_ALREADY_FINISHED`). For 15 minutes after the
         accusation its seats keep working, the lead can still register a seat and a stream can reconnect, so a refresh
@@ -1769,7 +1768,8 @@ paths:
         Returns the notes of the board: the general notes, and the notes about characters grouped by character. Notes
         keep the order they were added in, and the character groups follow the order of their first note. The
         `board.noteAdded`, `board.noteEdited` and `board.noteRemoved` events on the event stream tell the display which note
-        changed (`payload.noteId`); it then reads the board again.
+        changed (`payload.noteId`); it then reads the board again. The lead gets none of these events: it is the only seat
+        that writes the board, so it reads the board again after each of its own writes.
         The caller is identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the
         event stream; the `Authorization` header is ignored. Only the display and lead seats can read the board: a
         detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`.
@@ -2951,8 +2951,8 @@ components:
       type: object
       description: >
         Facts of the event. `stage` is set on stage and hint events and `hint` and `hintNumber` only on hint events; all are `null`
-        on events that carry no data, such as `investigation.ended`. `characterId` is set only on `accusation.succeeded`
-        and `accusation.failed`. `attemptsLeft` is set only on `accusation.failed` for the display and the lead. `phone.messageReceived` and
+        on events that carry no data, such as `investigation.ended`. `characterId` is set only on `accusation.succeeded`,
+        `accusation.failed` and `accusation.attemptsExhausted`. `attemptsLeft` is set only on `accusation.failed` for the display and the lead. `phone.messageReceived` and
         `phone.callReceived` events only announce a new phone entry: they set only `phoneEventId`, and the
         content is read from `GET /v1/api/investigations/{investigationId}/phone`. The same `phoneEventId` can be
         announced more than once, so clients treat it as "something new arrived" and ignore entries they already have. A field that
@@ -2974,15 +2974,15 @@ components:
         characterId:
           type: string
           description: >
-            Character the lead accused. Set only on `accusation.succeeded` and `accusation.failed`; the type tells
-            whether the accusation was right.
+            Character the lead accused. Set only on `accusation.succeeded`, `accusation.failed` and
+            `accusation.attemptsExhausted`; the type tells whether the accusation was right and whether it was the last attempt.
         attemptsLeft:
           type: integer
           format: int32
-          minimum: 0
+          minimum: 1
           description: >
             Wrong accusations the lead can still make. Set only on `accusation.failed`, and absent for a detective.
-            0 means the last attempt was just used.
+            It is never 0: using the last attempt records `accusation.attemptsExhausted` instead.
         noteId:
           type: string
           format: uuid
@@ -3243,7 +3243,7 @@ components:
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`, `investigation.canceled`,
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
-            `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for the display only (`DISPLAY_ONLY`).
+            `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
@@ -3280,7 +3280,7 @@ components:
           description: >
             One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`, `investigation.canceled`,
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
-            `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for the display only (`DISPLAY_ONLY`).
+            `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the

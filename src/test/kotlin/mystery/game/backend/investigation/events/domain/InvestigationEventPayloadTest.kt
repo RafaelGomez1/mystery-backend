@@ -19,7 +19,7 @@ class InvestigationEventPayloadTest {
             Triple(InvestigationCanceled::class, "investigation.canceled", Audience.Everyone),
             Triple(AccusationSucceeded::class, "accusation.succeeded", Audience.Everyone),
             Triple(AccusationFailed::class, "accusation.failed", Audience.Everyone),
-            Triple(AccusationAttemptsExhausted::class, "accusation.attemptsExhausted", Audience.DisplayOnly),
+            Triple(AccusationAttemptsExhausted::class, "accusation.attemptsExhausted", Audience.Everyone),
             Triple(PhoneMessageReceived::class, "phone.messageReceived", Audience.Everyone),
             Triple(PhoneCallReceived::class, "phone.callReceived", Audience.Everyone),
             Triple(NoteAddedToBoard::class, "board.noteAdded", Audience.DisplayOnly),

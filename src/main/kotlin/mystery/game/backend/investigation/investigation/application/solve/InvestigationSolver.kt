@@ -61,8 +61,7 @@ class InvestigationSolver(
                     is Accusation.Exhausted -> {
                         repository.save(accusation.investigation)
                         listOf(
-                            failed(accusation.investigation, character),
-                            RecordAccusationAttemptsExhausted(id.value.toString()),
+                            RecordAccusationAttemptsExhausted(id.value.toString(), character.value),
                             RecordInvestigationEnded(id.value.toString()),
                         )
                     }

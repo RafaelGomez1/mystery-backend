@@ -86,9 +86,9 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
 
         repeat(MAX_ATTEMPTS) { accuse(owner, investigationId, WRONG_CHARACTER) }
 
-        val failed = awaitEvents(displayReceived, "accusation.failed", MAX_ATTEMPTS)
+        val failed = awaitEvents(displayReceived, "accusation.failed", MAX_ATTEMPTS - 1)
         val exhausted = awaitEvents(displayReceived, "accusation.attemptsExhausted", 1).single()
-        assertEquals(listOf(2, 1, 0), failed.map { JsonPath.read<Int>(it.data(), "$.payload.attemptsLeft") })
+        assertEquals(listOf(2, 1), failed.map { JsonPath.read<Int>(it.data(), "$.payload.attemptsLeft") })
         failed.forEach {
             JSONAssert.assertEquals(
                 FileLoaderForTest.load(
@@ -101,7 +101,11 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
             )
         }
         JSONAssert.assertEquals(
-            FileLoaderForTest.load("events/responses/streamed-accusation-attempts-exhausted-event.json", "investigationId" to investigationId),
+            FileLoaderForTest.load(
+                "events/responses/streamed-accusation-attempts-exhausted-event.json",
+                "investigationId" to investigationId,
+                "characterId" to WRONG_CHARACTER,
+            ),
             exhausted.data(),
             JSONCompareMode.LENIENT,
         )
@@ -109,14 +113,9 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
 
         val displayTypes = displayStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
         val leadTypes = leadStream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!.map { it.event()!! }
-        assertEquals(
-            listOf("accusation.failed", "accusation.failed", "accusation.failed", "accusation.attemptsExhausted", "investigation.ended"),
-            displayTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
-        )
-        assertEquals(
-            listOf("accusation.failed", "accusation.failed", "accusation.failed", "investigation.ended"),
-            leadTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" },
-        )
+        val expectedTypes = listOf("accusation.failed", "accusation.failed", "accusation.attemptsExhausted", "investigation.ended")
+        assertEquals(expectedTypes, displayTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" })
+        assertEquals(expectedTypes, leadTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" })
 
         val exhaustedState = readState(investigationId, displayCookie)
         JSONAssert.assertEquals(

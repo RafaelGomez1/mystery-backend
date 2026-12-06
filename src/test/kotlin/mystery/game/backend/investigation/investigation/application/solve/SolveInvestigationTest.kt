@@ -137,6 +137,8 @@ class SolveInvestigationTest {
 
     private fun succeeded(character: CharacterId) = InvestigationEventPayloadMother.accusationSucceeded(EventCharacterIdMother.of(character.value))
 
+    private fun exhausted(character: CharacterId) = InvestigationEventPayloadMother.accusationAttemptsExhausted(EventCharacterIdMother.of(character.value))
+
     private fun failed(
         character: CharacterId,
         attemptsLeft: Int,
@@ -240,7 +242,7 @@ class SolveInvestigationTest {
         }
 
     @Test
-    fun `a third wrong accusation finishes the investigation with three failures and records failed, attempts exhausted then ended`() =
+    fun `a third wrong accusation finishes the investigation with three failures and records attempts exhausted then ended and no failed event`() =
         runTest {
             val investigation = onLastStage()
             clock.willReturn(now, now, now, now, now, now)
@@ -251,12 +253,9 @@ class SolveInvestigationTest {
 
             repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3)))
             repository.assertCount(1)
-            events.assertCount(5)
-            events.assertContains(event(investigation, failed(bob, 0), SequenceNumber.first().next().next()))
-            events.assertContains(
-                event(investigation, InvestigationEventPayloadMother.accusationAttemptsExhausted(), SequenceNumber.first().next().next().next()),
-            )
-            events.assertContains(event(investigation, ended(), SequenceNumber.first().next().next().next().next()))
+            events.assertCount(4)
+            events.assertContains(event(investigation, exhausted(bob), SequenceNumber.first().next().next()))
+            events.assertContains(event(investigation, ended(), SequenceNumber.first().next().next().next()))
         }
 
     @Test
@@ -269,7 +268,7 @@ class SolveInvestigationTest {
             assertFailsWith<InvestigationAlreadyFinished> { handler.handle(command(investigation, bob.value)) }
 
             repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3)))
-            events.assertCount(3)
+            events.assertCount(2)
         }
 
     @Test
@@ -282,7 +281,7 @@ class SolveInvestigationTest {
             assertFailsWith<InvestigationAlreadyFinished> { handler.handle(command(investigation, ada.value)) }
 
             repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3)))
-            events.assertCount(3)
+            events.assertCount(2)
         }
 
     @Test

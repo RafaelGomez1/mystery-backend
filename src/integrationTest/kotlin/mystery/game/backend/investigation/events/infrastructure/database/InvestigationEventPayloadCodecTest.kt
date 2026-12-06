@@ -100,15 +100,6 @@ class InvestigationEventPayloadCodecTest {
         assertCorrupt(case.payload, replace("characterId", 12))
 
     @Test
-    fun `the exhausted attempts event is encoded with no fields and decodes back ignoring leftover fields`() {
-        val exhausted = InvestigationEventPayloadMother.accusationAttemptsExhausted()
-
-        assertEquals(EventType.AccusationAttemptsExhausted to emptyMap(), InvestigationEventPayloadCodec.encode(exhausted))
-        assertEquals(exhausted, InvestigationEventPayloadCodec.decode(EventType.AccusationAttemptsExhausted, emptyMap<String, Any>()))
-        assertEquals(exhausted, InvestigationEventPayloadCodec.decode(EventType.AccusationAttemptsExhausted, mapOf("extra" to 1)))
-    }
-
-    @Test
     fun `a failed accusation without valid attempts left is corrupt`() {
         val failed = InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(2))
 
@@ -280,6 +271,11 @@ class InvestigationEventPayloadCodecTest {
                     EventType.AccusationFailed,
                     InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(2)),
                     mapOf("characterId" to "ada", "attemptsLeft" to 2),
+                ),
+                AccusationCase(
+                    EventType.AccusationAttemptsExhausted,
+                    InvestigationEventPayloadMother.accusationAttemptsExhausted(CharacterIdMother.of("ada")),
+                    mapOf("characterId" to "ada"),
                 ),
             )
 

@@ -1,5 +1,6 @@
 {
   "investigationId": "{{investigationId}}",
   "type": "accusation.attemptsExhausted",
-  "audience": "DISPLAY_ONLY"
+  "audience": "EVERYONE",
+  "payload": { "characterId": "{{characterId}}" }
 }

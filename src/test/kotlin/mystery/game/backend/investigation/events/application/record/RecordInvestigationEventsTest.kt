@@ -87,7 +87,7 @@ class RecordInvestigationEventsTest {
             RecordInvestigationCanceled::class to { id -> RecordInvestigationCanceled(id) },
             RecordAccusationSucceeded::class to { id -> RecordAccusationSucceeded(id, "ada") },
             RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada", 2) },
-            RecordAccusationAttemptsExhausted::class to { id -> RecordAccusationAttemptsExhausted(id) },
+            RecordAccusationAttemptsExhausted::class to { id -> RecordAccusationAttemptsExhausted(id, "ada") },
             RecordNoteAddedToBoard::class to { id -> RecordNoteAddedToBoard(id, note.value.toString()) },
             RecordNoteEditedOnBoard::class to { id -> RecordNoteEditedOnBoard(id, note.value.toString()) },
             RecordNoteRemovedFromBoard::class to { id -> RecordNoteRemovedFromBoard(id, note.value.toString()) },
@@ -323,16 +323,16 @@ class RecordInvestigationEventsTest {
         }
 
     @Test
-    fun `an accusation attempts exhausted command saves the notice for the display only`() =
+    fun `an accusation attempts exhausted command saves the notice for everyone with the accused character`() =
         runTest {
             clock.willReturn(now)
 
-            handler.handle(listOf(RecordAccusationAttemptsExhausted(investigationId.value.toString())), ownerRaw)
+            handler.handle(listOf(RecordAccusationAttemptsExhausted(investigationId.value.toString(), "ada")), ownerRaw)
 
             repository.assertCount(1)
-            val expected = event(InvestigationEventPayloadMother.accusationAttemptsExhausted(), 1)
+            val expected = event(InvestigationEventPayloadMother.accusationAttemptsExhausted(CharacterIdMother.of("ada")), 1)
             repository.assertContains(expected)
-            assertEquals(Audience.DisplayOnly, expected.audience())
+            assertEquals(Audience.Everyone, expected.audience())
         }
 
     @Test

@@ -71,7 +71,9 @@ object InvestigationEventPayloadMother {
         attemptsLeft: AttemptsLeft = AttemptsLeftMother.random(),
     ): AccusationFailed = AccusationFailed(character, attemptsLeft)
 
-    fun accusationAttemptsExhausted(): AccusationAttemptsExhausted = AccusationAttemptsExhausted
+    fun accusationAttemptsExhausted(
+        character: CharacterId = CharacterIdMother.random(),
+    ): AccusationAttemptsExhausted = AccusationAttemptsExhausted(character)
 
     fun noteAddedToBoard(
         note: NoteId = NoteIdMother.random(),

@@ -41,8 +41,8 @@ Out of scope for now: same-device Lead and Display (post-beta follow-up), detect
 | 1 | The Lead cannot reveal a hint it has not seen | **Solved** | `GET /investigations/{id}` returns `currentStage.hints[]` (`id`, `number`, `text`, `revealed`) to Display and Lead; a Detective gets only revealed hints. Hints are revealed in order (`409 HINT_OUT_OF_ORDER`). The investigation snapshots the hints of its current stage. |
 | 2 | No signal that a solution exists to reveal | **Solved** | Every stage has a solution (required, non-blank, in both challenge types), so `hasSolution` would always be true and was not added. Instead `currentStage.solutionRevealed` (Display and Lead; absent for a detective) says whether it was revealed; remaining hints are derivable from `hints[]`. Unlocking needs `solutionRevealed` (`409 SOLUTION_NOT_REVEALED` otherwise). |
 | 3 | No member events | **Solved** | `member.joined` and `member.removed` (audience Display and Lead), recorded by `LeadRegistrar`, `DetectiveRegistrar`, `DisplayRegistrar` and `MemberRemover`. A display replacement records removed then joined, so no separate "replaced" event. |
-| 4 | The Lead gets no board events | **Open** | `NoteAddedToBoard`, `NoteEditedOnBoard`, `NoteRemovedFromBoard` are still `Audience.DisplayOnly`. |
-| 5 | Undefined rules | **Partly solved** | Wrong accusations: 3 attempts (`accusationAttemptsLeft`, `accusation.failed`, `accusation.attemptsExhausted`, `investigation.ended`). Still undecided: whether hints affect scoring (`hintsUsed` is consumed by nothing). End screen: see new gap 10. |
+| 4 | The Lead gets no board events | **Closed by decision** | The board events stay `Audience.DisplayOnly`. The Lead is the only writer and its UI reads `GET .../board` after every board write, so it needs no events. A second Lead device is not supported in beta (nothing in `registerLead` prevents it) and refreshes to catch up. |
+| 5 | Undefined rules | **Partly solved** | Wrong accusations: 3 attempts (`accusationAttemptsLeft`). The 1st and 2nd wrong ones record `accusation.failed` (`attemptsLeft` 2 then 1); the 3rd records only `accusation.attemptsExhausted` (for everyone, with the accused `characterId`) then `investigation.ended`. Still undecided: whether hints affect scoring (`hintsUsed` is consumed by nothing). End screen: see new gap 10. |
 | 6 | No "resume" for the Lead | **Open** | `POST /investigations` is idempotent for the active case; there is no "list my investigations". |
 | 7 | No way to abandon | **Solved** | `POST .../abandon` (scope `investigations:abandon`): `ONGOING` to `CANCELED` plus `investigation.canceled` in one transaction; streams are closed afterwards. |
 | 8 | Seat friction | **Open** | Unchanged: one cookie per investigation per browser. Needs a guided "open the Display on another device" step in the UI. |
@@ -51,9 +51,9 @@ Out of scope for now: same-device Lead and Display (post-beta follow-up), detect
 New gaps found on this revisit:
 
 10. **The end state is ambiguous.** `FINISHED` covers both a correct accusation and exhausted attempts; a client must infer it
-    from `accusationAttemptsLeft == 0` or from the events.
-11. **The Lead and detectives do not receive `accusation.attemptsExhausted`** (Display only). They do get `accusation.failed`
-    with `attemptsLeft` 0 and `investigation.ended`.
+    from `accusationAttemptsLeft == 0` or from which accusation event arrived (`accusation.attemptsExhausted` means exhausted).
+11. ~~The Lead and detectives do not receive `accusation.attemptsExhausted`.~~ **Solved:** it is for everyone and carries the
+    accused `characterId`; the 3rd wrong accusation no longer records `accusation.failed` with `attemptsLeft` 0.
 12. **A canceled investigation looks like an unknown one.** After a refresh a seat gets `401` either way, and likewise once the
     15-minute post-finish window has passed.
 13. **The 15-minute post-finish seat window** makes the end screen and the culprit reveal time-limited for every seat.
@@ -96,8 +96,8 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 ### C. Member events (gap 3), done
 - `member.joined` and `member.removed` exist with codecs, mapper and recorder. Closed without a "replaced" event.
 
-### D. Lead board events (gap 4), open
-- Change the three board payloads' audience from `DisplayOnly` to `DisplayAndLead`. Smallest change.
+### D. Lead board events (gap 4), closed by decision
+- No change: the board events stay `DisplayOnly`. The Lead UI re-reads the board after each of its own writes.
 
 ### E. Documentation, open
 - Fix `docs/ui-product-definition.md`: sections 4.2 and 6 (register paths and flows), close gaps 5, 6 and 8, add the cap and
@@ -105,7 +105,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 
 ### F. Possible follow-ups from the new gaps
 - Gap 10: expose the end reason (solved or attempts exhausted) in the state, or document the inference rule.
-- Gap 11: widen `accusation.attemptsExhausted` to `DisplayAndLead` if the Lead UI needs it.
+- Gap 11: done, see below.
 
 ## 6. Tests
 
@@ -144,7 +144,6 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 - Unrevealed hints must never reach a detective and the solution never before it is revealed (mapper and controller tests assert it).
 - A non-atomic count lets a race exceed the cap.
 - New event types and error codes are an API change for clients with strict switches.
-- Widening the board audience changes what a Lead stream receives.
 - The documented behavior lives in uncommitted work until it is merged.
 
 ## 9. Acceptance criteria
@@ -152,7 +151,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 - [x] A Lead can reveal a hint using only ids returned by the API.
 - [ ] An 11th detective gets `409 INVESTIGATION_FULL`; the Lead and Display never do; the concurrency test passes.
 - [x] The Lead lobby updates without polling (member events).
-- [ ] The Lead board updates without polling (item D).
+- [x] The Lead board is current after its own writes (it re-reads after each one); no events needed (gap 4).
 - [x] No detective response contains unrevealed hints or the solution; the board is Display and Lead only.
 - [ ] `docs/ui-product-definition.md` matches the spec.
 

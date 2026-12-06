@@ -5,7 +5,6 @@ import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
-import mystery.game.backend.investigation.events.domain.AccusationFailed
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
@@ -109,7 +108,7 @@ class SolveInvestigationAtomicityTest(
     }
 
     @Test
-    fun `the last wrong accusation stores the finished investigation with its failed, exhausted and ended events together`() = runTest {
+    fun `the last wrong accusation stores the finished investigation with its exhausted and ended events together`() = runTest {
         val investigation = investigationOnLastStage(failedAccusations = FailedAccusationsMother.of(2))
 
         handler.handle(commandFor(investigation, innocent.value))
@@ -118,10 +117,9 @@ class SolveInvestigationAtomicityTest(
         assertIs<InvestigationStatus.Finished>(stored.status)
         assertEquals(FailedAccusationsMother.exhausted(), stored.progress.failedAccusations)
         val recorded = storedEvents(investigation.id).map { it.payload }
-        assertEquals(3, recorded.size)
-        assertIs<AccusationFailed>(recorded[0])
-        assertIs<AccusationAttemptsExhausted>(recorded[1])
-        assertEquals(InvestigationEnded, recorded[2])
+        assertEquals(2, recorded.size)
+        assertEquals(innocent.value, assertIs<AccusationAttemptsExhausted>(recorded[0]).character.value)
+        assertEquals(InvestigationEnded, recorded[1])
     }
 
     @Test

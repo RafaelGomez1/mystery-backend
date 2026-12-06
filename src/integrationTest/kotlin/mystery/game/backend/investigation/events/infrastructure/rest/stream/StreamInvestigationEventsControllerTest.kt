@@ -585,43 +585,23 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `the last failed accusation is streamed to the display and the lead with zero attempts left`() =
+    fun `the exhausted attempts event is streamed to every role with the accused character`() =
         runTest {
             stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(failedAccusation(attemptsLeft = 0)), unlocked(2))
+            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationAttemptsExhausted(CharacterIdMother.of("ada"))), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val streamed = firstEvent(stream(PATH, ParticipantRole.LEAD))
+            listOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
+                val streamed = firstEvent(stream(PATH, role))
 
-            JSONAssert.assertEquals(
-                accusationEventJson("accusation.failed", """"characterId": "ada", "attemptsLeft": 0"""),
-                streamed.data(),
-                JSONCompareMode.STRICT,
-            )
-        }
-
-    @Test
-    fun `the exhausted attempts event is streamed to the display only with an empty payload`() =
-        runTest {
-            stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationAttemptsExhausted()), unlocked(2))
-            stubSearch(after = 2, limit = 100)
-
-            val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
-
-            assertEquals("1", streamed.id())
-            assertEquals("accusation.attemptsExhausted", streamed.event())
-            JSONAssert.assertEquals(
-                accusationEventJson(
-                    "accusation.attemptsExhausted",
-                    """"characterId": null, "attemptsLeft": null""",
-                    audience = "DISPLAY_ONLY",
-                ),
-                streamed.data(),
-                JSONCompareMode.STRICT,
-            )
-            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.LEAD)).id())
-            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.DETECTIVE)).id())
+                assertEquals("1", streamed.id())
+                assertEquals("accusation.attemptsExhausted", streamed.event())
+                JSONAssert.assertEquals(
+                    accusationEventJson("accusation.attemptsExhausted", """"characterId": "ada", "attemptsLeft": null"""),
+                    streamed.data(),
+                    JSONCompareMode.STRICT,
+                )
+            }
         }
 
     private fun failedAccusation(attemptsLeft: Int) =
