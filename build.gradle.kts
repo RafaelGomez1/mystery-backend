@@ -4,6 +4,7 @@ plugins {
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.openapi.generator") version "7.28.0"
+    id("com.google.cloud.tools.jib") version "3.5.5"
 }
 
 group = "mystery.game"
@@ -97,6 +98,41 @@ openApiGenerate {
 
 sourceSets.main {
     kotlin.srcDir(openApiOutputDir.map { it.dir("src/main/kotlin") })
+}
+
+// Container image built without a Docker daemon. CI sets IMAGE_TAG to the commit SHA and the Docker Hub
+// credentials in DOCKERHUB_USER / DOCKERHUB_PASSWORD; locally Jib falls back to the docker credential helper.
+val imageTag = providers.environmentVariable("IMAGE_TAG").orElse("local").get()
+val dockerHubUser = providers.environmentVariable("DOCKERHUB_USER").orNull
+val dockerHubPassword = providers.environmentVariable("DOCKERHUB_PASSWORD").orNull
+
+jib {
+    from {
+        image = "eclipse-temurin:25-jre"
+        platforms {
+            platform {
+                architecture = "amd64"
+                os = "linux"
+            }
+        }
+    }
+    to {
+        image = "rafagomezp/mystery-backend:$imageTag"
+        if (dockerHubUser != null && dockerHubPassword != null) {
+            auth {
+                username = dockerHubUser
+                password = dockerHubPassword
+            }
+        }
+    }
+    container {
+        // Explicit: Jib would otherwise scan class files to find it.
+        mainClass = "mystery.game.backend.MysteryApplicationKt"
+        ports = listOf("8080")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+        user = "1000"
+        creationTime.set("USE_CURRENT_TIMESTAMP")
+    }
 }
 
 tasks.named("compileKotlin") {

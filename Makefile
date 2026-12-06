@@ -1,4 +1,8 @@
-.PHONY: help spotless clean-build compile compilation-check integration-test check dev-local all
+IMAGE_TAG ?= local
+IMAGE ?= rafagomezp/mystery-backend:$(IMAGE_TAG)
+ENV_FILE ?= local.env
+
+.PHONY: help spotless clean-build compile compilation-check integration-test check dev-local docker-build docker-push docker-run image-tar all
 
 help:
 	@echo "Available targets:"
@@ -8,6 +12,10 @@ help:
 	@echo "  clean-build         - Clean and build the project"
 	@echo "  check               - Run spotless check and clean build"
 	@echo "  dev-local           - Build and run dev-local in one shot (re-run on every code change)"
+	@echo "  docker-build        - Build the image into the local Docker daemon (Jib, tag IMAGE_TAG, default local)"
+	@echo "  image-tar           - Build the image as build/jib-image.tar without Docker"
+	@echo "  docker-push         - Build and push the image to Docker Hub (IMAGE_TAG, docker login required)"
+	@echo "  docker-run          - Run $(IMAGE) on port 8080 with the variables from $(ENV_FILE) (ENV_FILE=, IMAGE_TAG= to override)"
 
 spotless:
 	./gradlew spotlessKotlinApply
@@ -20,6 +28,19 @@ integration-test:
 
 clean-build:
 	./gradlew clean build
+
+docker-build:
+	./gradlew jibDockerBuild
+
+image-tar:
+	./gradlew jibBuildTar
+
+docker-push:
+	./gradlew jib
+
+docker-run:
+	@test -f $(ENV_FILE) || { echo "$(ENV_FILE) not found: create it with NAME=value lines (see CLAUDE.md)"; exit 1; }
+	docker run --rm -p 8080:8080 --env-file $(ENV_FILE) -e COOKIE_SECURE=false $(IMAGE)
 
 stop:
 	./gradlew --stop
