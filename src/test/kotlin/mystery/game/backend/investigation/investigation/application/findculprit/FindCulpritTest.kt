@@ -67,7 +67,7 @@ class FindCulpritTest {
 
     private fun solvedWith(failures: Int): Investigation =
         store(
-            InvestigationMother.solved(
+            InvestigationMother.finished(
                 caseId = caseId,
                 userId = owner,
                 startedAt = now.minusDays(1),

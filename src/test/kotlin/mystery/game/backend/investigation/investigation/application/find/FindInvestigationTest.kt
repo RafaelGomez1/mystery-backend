@@ -33,6 +33,7 @@ import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
@@ -44,7 +45,8 @@ import kotlin.test.assertFailsWith
 class FindInvestigationTest {
     private val repository = FakeInvestigationRepository()
     private val caseRules = FakeCaseRules()
-    private val handler = FindInvestigationQueryHandler(repository, caseRules)
+    private val clock = FakeClock()
+    private val handler = FindInvestigationQueryHandler(repository, caseRules, clock)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
@@ -79,6 +81,7 @@ class FindInvestigationTest {
     fun setUp() {
         repository.resetFake()
         caseRules.resetFake()
+        clock.resetFake()
     }
 
     private fun ongoingAt(
@@ -110,8 +113,13 @@ class FindInvestigationTest {
         revealed: Boolean,
     ) = DisclosedHint(hint.number, hint.id, hint.text, revealed)
 
-    private suspend fun find(investigation: Investigation) =
-        handler.handle(FindInvestigationQuery(investigation.id.value.toString(), owner.value.toString()))
+    private suspend fun find(
+        investigation: Investigation,
+        at: OffsetDateTime = now,
+    ): InvestigationState {
+        clock.willReturn(at)
+        return handler.handle(FindInvestigationQuery(investigation.id.value.toString(), owner.value.toString()))
+    }
 
     @Test
     fun `a fresh investigation shows the stage title challenge and total stages with every hint unrevealed and no solution`() =
@@ -234,12 +242,12 @@ class FindInvestigationTest {
         }
 
     @Test
-    fun `the status of a solved investigation is returned`() =
+    fun `the status of a finished investigation is returned`() =
         runTest {
             givenCase(secondContent)
             val investigation =
                 store(
-                    InvestigationMother.solved(
+                    InvestigationMother.finished(
                         caseId = caseId,
                         userId = owner,
                         at = now,
@@ -248,7 +256,47 @@ class FindInvestigationTest {
                     ),
                 )
 
-            assertEquals(InvestigationStatusMother.solved(now), find(investigation).status)
+            assertEquals(InvestigationStatusMother.finished(now), find(investigation).status)
+        }
+
+    private fun finishedAt(at: OffsetDateTime) =
+        store(
+            InvestigationMother.finished(
+                caseId = caseId,
+                userId = owner,
+                at = at,
+                startedAt = now,
+                progress = ProgressMother.random(currentStage = secondStage, stageHints = secondHints),
+            ),
+        )
+
+    @Test
+    fun `a finished investigation is still readable just before fifteen minutes after it finished`() =
+        runTest {
+            givenCase(secondContent)
+            val investigation = finishedAt(now.plusHours(1))
+
+            val state = find(investigation, at = now.plusHours(1).plusMinutes(14).plusSeconds(59))
+
+            assertEquals(InvestigationStatusMother.finished(now.plusHours(1)), state.status)
+        }
+
+    @Test
+    fun `a finished investigation is not found exactly fifteen minutes after it finished`() =
+        runTest {
+            givenCase(secondContent)
+            val investigation = finishedAt(now.plusHours(1))
+
+            assertFailsWith<InvestigationNotFound> { find(investigation, at = now.plusHours(1).plusMinutes(15)) }
+        }
+
+    @Test
+    fun `a canceled investigation is not found`() =
+        runTest {
+            givenCase(firstContent)
+            val investigation = store(InvestigationMother.canceled(caseId = caseId, userId = owner, startedAt = now, at = now))
+
+            assertFailsWith<InvestigationNotFound> { find(investigation) }
         }
 
     @Test

@@ -1,10 +1,10 @@
-package mystery.game.backend.investigation.investigation.infrastructure.rest.finish
+package mystery.game.backend.investigation.investigation.infrastructure.rest.abandon
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommand
-import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommand
+import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
@@ -23,14 +23,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import java.time.OffsetDateTime
 
-@WebFluxTest(controllers = [FinishInvestigationController::class])
+@WebFluxTest(controllers = [AbandonInvestigationController::class])
 @Import(InvestigationExceptionHandler::class)
-class FinishInvestigationControllerTest : AbstractControllerTest() {
+class AbandonInvestigationControllerTest : AbstractControllerTest() {
     @MockitoBean
-    private lateinit var handler: FinishInvestigationCommandHandler
+    private lateinit var handler: AbandonInvestigationCommandHandler
 
     @Test
-    fun `finishing an investigation is answered with 204 and no body`() =
+    fun `abandoning an investigation is answered with 204 and no body`() =
         runTest {
             post()
                 .expectStatus().isNoContent
@@ -61,7 +61,7 @@ class FinishInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `finishing an investigation without a token is answered with 401 and the handler is not called`() {
+    fun `abandoning an investigation without a token is answered with 401 and the handler is not called`() {
         client.post().uri(PATH).exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
@@ -70,7 +70,7 @@ class FinishInvestigationControllerTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `finishing an investigation without the scope is answered with 403 and the handler is not called`() {
+    fun `abandoning an investigation without the scope is answered with 403 and the handler is not called`() {
         client.mutateWith(jwtWithScopes(USER_ID)).post().uri(PATH).exchange()
             .expectStatus().isForbidden
             .expectHeader().contentType(MediaType.APPLICATION_JSON)
@@ -79,7 +79,7 @@ class FinishInvestigationControllerTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(handler)
     }
 
-    private fun post() = client.mutateWith(jwtWithScopes(USER_ID, "investigations:finish")).post().uri(PATH).exchange()
+    private fun post() = client.mutateWith(jwtWithScopes(USER_ID, "investigations:abandon")).post().uri(PATH).exchange()
 
     data class Scenario(
         val exception: InvestigationException,
@@ -90,9 +90,9 @@ class FinishInvestigationControllerTest : AbstractControllerTest() {
 
     companion object {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/finish"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/abandon"
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
-        private val COMMAND = FinishInvestigationCommand(INVESTIGATION_ID, USER_ID)
+        private val COMMAND = AbandonInvestigationCommand(INVESTIGATION_ID, USER_ID)
 
         private fun errorJson(
             code: String,
@@ -107,10 +107,10 @@ class FinishInvestigationControllerTest : AbstractControllerTest() {
                 Scenario(InvalidInvestigationId("x"), HttpStatus.BAD_REQUEST, "INVALID_INVESTIGATION_ID", "Invalid investigation id"),
                 Scenario(InvestigationNotFound(id), HttpStatus.NOT_FOUND, "INVESTIGATION_NOT_FOUND", "Investigation not found"),
                 Scenario(
-                    InvestigationAlreadyCanceled(id),
+                    InvestigationAlreadyFinished(id),
                     HttpStatus.CONFLICT,
-                    "INVESTIGATION_ALREADY_CANCELED",
-                    "Investigation is already canceled",
+                    "INVESTIGATION_ALREADY_FINISHED",
+                    "Investigation is already finished",
                 ),
                 Scenario(
                     TransitionDateBeforeCurrentStatus(id, at, at.plusHours(1)),

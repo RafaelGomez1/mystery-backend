@@ -56,20 +56,11 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `a solved investigation is stored and restored unchanged`() = runTest {
-        val solved = InvestigationMother.solved(progress = progressWithHints(2))
-
-        repository.save(solved)
-
-        assertEquals(solved, repository.find(FindInvestigationCriteria.ById(solved.id)))
-    }
-
-    @Test
-    fun `an ongoing investigation that becomes solved is restored as solved and keeps the user and case taken`() = runTest {
+    fun `an ongoing investigation that becomes finished is restored as finished and leaves the active lookups`() = runTest {
         val ongoing = InvestigationMother.ongoing()
         repository.save(ongoing)
-        val solved =
-            InvestigationMother.solved(
+        val finished =
+            InvestigationMother.finished(
                 id = ongoing.id,
                 caseId = ongoing.caseId,
                 userId = ongoing.userId,
@@ -78,62 +69,34 @@ class MongoInvestigationRepositoryTest(
                 progress = ongoing.progress,
             )
 
-        repository.save(solved)
-
-        assertEquals(solved, repository.find(FindInvestigationCriteria.ById(ongoing.id)))
-        assertEquals(solved, repository.find(activeOf(ongoing)))
-        assertEquals(solved, repository.find(FindInvestigationCriteria.ActiveByDisplayCode(ongoing.displayCode)))
-    }
-
-    @Test
-    fun `a second active investigation for the user and case of a solved one fails with a driver exception`() = runTest {
-        val solved = InvestigationMother.solved()
-        repository.save(solved)
-
-        assertFailsWith<DuplicateKeyException> {
-            repository.save(InvestigationMother.ongoing(caseId = solved.caseId, userId = solved.userId))
-        }
-    }
-
-    @Test
-    fun `a solved investigation becomes finished through the port`() = runTest {
-        val solved = InvestigationMother.solved()
-        repository.save(solved)
-        val finished =
-            InvestigationMother.finished(
-                id = solved.id,
-                caseId = solved.caseId,
-                userId = solved.userId,
-                displayCode = solved.displayCode,
-                startedAt = solved.startedAt,
-                progress = solved.progress,
-            )
-
         repository.save(finished)
 
-        assertEquals(finished, repository.find(FindInvestigationCriteria.ById(solved.id)))
+        assertEquals(finished, repository.find(FindInvestigationCriteria.ById(ongoing.id)))
+        assertNull(repository.find(activeOf(ongoing)))
+        assertNull(repository.find(FindInvestigationCriteria.ActiveByDisplayCode(ongoing.displayCode)))
     }
 
     @Test
-    fun `a solved investigation is stored with its solve date only as status date`() = runTest {
-        val solved = InvestigationMother.solved()
-        repository.save(solved)
+    fun `an ongoing investigation that becomes canceled is restored as canceled with its cancel date and no active key`() = runTest {
+        val ongoing = InvestigationMother.ongoing()
+        repository.save(ongoing)
+        val canceled =
+            InvestigationMother.canceled(
+                id = ongoing.id,
+                caseId = ongoing.caseId,
+                userId = ongoing.userId,
+                displayCode = ongoing.displayCode,
+                startedAt = ongoing.startedAt,
+                progress = ongoing.progress,
+            )
 
-        val document = stored(solved)
+        repository.save(canceled)
 
-        assertEquals("SOLVED", document.status)
-        assertEquals((solved.status as InvestigationStatus.Solved).at.toInstant(), document.statusAt)
-        assertNull(document.finishedAt)
-        assertNull(document.canceledAt)
-        assertEquals("${solved.userId.value}:${solved.caseId.value}", document.activeKey)
-    }
-
-    @Test
-    fun `exists is true for the display code of a solved investigation`() = runTest {
-        val solved = InvestigationMother.solved()
-        repository.save(solved)
-
-        assertTrue(repository.exists(ExistsInvestigationCriteria.ByDisplayCode(solved.displayCode)))
+        assertEquals(canceled, repository.find(FindInvestigationCriteria.ById(ongoing.id)))
+        assertNull(repository.find(activeOf(ongoing)))
+        val document = stored(canceled)
+        assertEquals((canceled.status as InvestigationStatus.Canceled).at.toInstant(), document.canceledAt)
+        assertNull(document.activeKey)
     }
 
     @Test
@@ -734,12 +697,12 @@ class MongoInvestigationRepositoryTest(
     }
 
     @Test
-    fun `an exhausted solved investigation round-trips through the store`() = runTest {
-        val solved = InvestigationMother.solved(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.exhausted()))
+    fun `an exhausted finished investigation round-trips through the store`() = runTest {
+        val finished = InvestigationMother.finished(progress = ProgressMother.random(failedAccusations = FailedAccusationsMother.exhausted()))
 
-        repository.save(solved)
+        repository.save(finished)
 
-        assertEquals(solved, repository.find(FindInvestigationCriteria.ById(solved.id)))
+        assertEquals(finished, repository.find(FindInvestigationCriteria.ById(finished.id)))
     }
 
     @Test

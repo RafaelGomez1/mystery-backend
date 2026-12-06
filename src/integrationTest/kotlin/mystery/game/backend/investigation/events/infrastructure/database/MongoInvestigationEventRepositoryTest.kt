@@ -5,6 +5,7 @@ import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.FindInvestigationEventCriteria
+import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
@@ -249,6 +250,31 @@ class MongoInvestigationEventRepositoryTest(
         val document = stored(investigationId, 1)
 
         assertEquals("investigation.ended", document.type)
+        assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
+        assertEquals(emptyMap(), document.payload)
+    }
+
+    @Test
+    fun `an investigation canceled event round-trips through the store`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val saved = event(investigationId, 3, InvestigationEventPayloadMother.investigationCanceled())
+        repository.save(saved)
+
+        val found = searchAll(investigationId).single()
+
+        assertEquals(saved, found)
+        assertEquals(InvestigationCanceled, found.payload)
+        assertEquals(saved, repository.find(FindInvestigationEventCriteria.LatestOf(investigationId)))
+    }
+
+    @Test
+    fun `a stored investigation canceled event has an empty payload and every audience`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.investigationCanceled()))
+
+        val document = stored(investigationId, 1)
+
+        assertEquals("investigation.canceled", document.type)
         assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
         assertEquals(emptyMap(), document.payload)
     }

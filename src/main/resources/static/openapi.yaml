@@ -30,9 +30,9 @@ tags:
   - name: FindInvestigation
     x-displayName: Get an investigation
     description: Read the status of an investigation and the content of its current stage, as the seat's role may see it.
-  - name: FinishInvestigation
-    x-displayName: Finish an investigation
-    description: Finish an investigation and close every open event stream.
+  - name: AbandonInvestigation
+    x-displayName: Abandon an investigation
+    description: Abandon an ongoing investigation and close every open event stream.
   - name: SolveInvestigation
     x-displayName: Accuse the culprit
     description: Name the culprit on the last stage; the outcome arrives as an accusation event.
@@ -105,7 +105,7 @@ x-tagGroups:
     tags:
       - CreateInvestigation
       - FindInvestigation
-      - FinishInvestigation
+      - AbandonInvestigation
       - SolveInvestigation
       - FindCulprit
       - RevealHint
@@ -613,13 +613,13 @@ paths:
         Returns the investigation's status and its current stage: title, number, the challenge and the number of stages
         of the case. Only the current stage is returned, never the ones before it. The caller is identified only by the
         per-investigation seat cookie `part-{investigationId}`, exactly as on the event stream; the `Authorization`
-        header is ignored and any role of the seat may read it. A seat exists only for an active investigation, so a
-        finished or unknown investigation is answered `401`. What the answer holds depends on the seat's role. The
+        header is ignored and any role of the seat may read it. A seat exists only for an ongoing investigation or
+        one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`. What the answer holds depends on the seat's role. The
         display and the lead also get `hintsUsed`, `accusationAttemptsLeft`, every hint of the current stage (`hints`,
         ordered by `number`, each with its `id`, `number`, `text` and whether it is `revealed`) and, once the solution is
         revealed, `solution` (the answer of a question stage or the walkthrough of the culprit selection stage). A
         detective gets neither `hintsUsed`, `accusationAttemptsLeft` nor `solution`, and only the hints already revealed
-        (without `revealed`); `SOLVED` with `accusationAttemptsLeft` 0 means the lead used every accusation attempt. A hint
+        (without `revealed`); `FINISHED` with `accusationAttemptsLeft` 0 means the lead used every accusation attempt. A hint
         that has not been revealed is never returned to a detective, nor is the solution before it is revealed, the culprit,
         the display code or the owner. The `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded` events on
         the event stream tell a client when to read this again.
@@ -749,10 +749,11 @@ paths:
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
         gets no body. A seat exists only for a real investigation, so an unknown investigation is answered `401`. A
         client that falls too far behind is disconnected; reconnecting with the last event id resumes from the log.
-        The seat is checked when the stream opens. `accusation.succeeded`, `accusation.failed` and `accusation.attemptsExhausted` do not end the
-        stream: it stays open after them, until the investigation is finished. When the investigation is finished the stream receives
-        `investigation.ended` and the server then closes it, so clients must close their `EventSource` on that event
-        instead of reconnecting (a reconnect is answered `401`). The stream of a removed member, or of a display
+        The seat is checked when the stream opens. `accusation.succeeded` and `accusation.attemptsExhausted` are followed by
+        `investigation.ended`, which finishes the investigation; abandoning it records `investigation.canceled` instead.
+        Both are terminal: the server sends the event and then closes the stream, so clients must close their `EventSource`
+        on either event instead of reconnecting (a reconnect after `investigation.canceled`, or more than 15 minutes after
+        `investigation.ended`, is answered `401`; within 15 minutes it receives the missed events and is closed again). The stream of a removed member, or of a display
         replaced by a new display, is closed by the server within about 5 seconds, and a reconnect is refused. The
         cookie is sent only if the frontend and the API share the same registrable domain (`SameSite=Lax`) and the
         frontend asks for it: `credentials: 'include'` with `fetch`, `withCredentials: true` with `EventSource`.
@@ -824,7 +825,7 @@ paths:
         URL the audio can be downloaded from; it expires after 4 hours and is signed again on every read. `recording` and the
         image and voice-note `key` are object keys in the media storage, never URLs, and an image has no URL yet. The caller is identified only by the per-investigation seat cookie
         `part-{investigationId}`, exactly as on the event stream; the `Authorization` header is ignored and any role
-        of the seat may read the phone. A seat exists only for an active investigation, so a finished or unknown
+        of the seat may read the phone. A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown
         investigation is answered `401`.
       security:
         - cookieAuth: []
@@ -897,8 +898,7 @@ paths:
         ordered by stage number and then in the order of the stage. Unlocking the next stage adds its evidences to the
         answer. `documentUrl` is a signed URL the document can be downloaded from; it expires after 4 hours. The caller is
         identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the event stream;
-        the `Authorization` header is ignored and any role of the seat may read the evidences. A seat exists only for
-        an active investigation, so a finished or unknown investigation is answered `401`.
+        the `Authorization` header is ignored and any role of the seat may read the evidences. A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`.
       security:
         - cookieAuth: []
       parameters:
@@ -998,7 +998,7 @@ paths:
         '409':
           description: >
             The investigation can no longer be joined: `INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_SOLVED` or `INVESTIGATION_ALREADY_FINISHED`.
+            or `INVESTIGATION_ALREADY_FINISHED`.
           content:
             application/json:
               schema:
@@ -1009,26 +1009,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /v1/api/investigations/{investigationId}/finish:
+  /v1/api/investigations/{investigationId}/abandon:
     post:
       tags:
-        - FinishInvestigation
-      operationId: finishInvestigation
-      summary: Finish the investigation.
+        - AbandonInvestigation
+      operationId: abandonInvestigation
+      summary: Abandon the investigation.
       description: >
-        Marks the investigation as finished (from `ONGOING` or from `SOLVED`) and records the `investigation.ended`
-        event, both in one transaction. Every open event stream of the investigation receives that event and is then closed by the server, and the seats
-        of the investigation stop being accepted. Finishing an already finished investigation changes nothing and
-        records no new event. Only the user who owns the investigation can finish it.
+        Moves an `ONGOING` investigation to `CANCELED` and records the `investigation.canceled` event, both in one
+        transaction. The progress is lost: a canceled investigation cannot be read again and its seats stop being accepted.
+        Every open event stream of the investigation receives `investigation.canceled` and is then closed by the server.
+        The case can be started again afterwards. Abandoning an already canceled investigation changes nothing and
+        records no new event. A finished (solved) investigation cannot be abandoned (`409`
+        `INVESTIGATION_ALREADY_FINISHED`). Only the user who owns the investigation can abandon it.
       x-required-scopes:
-        - investigations:finish
+        - investigations:abandon
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/InvestigationIdPath'
       responses:
         '204':
-          description: The investigation is finished.
+          description: The investigation is canceled.
         '400':
           description: The investigation id is not a UUID (`INVALID_INVESTIGATION_ID`, `InvestigationErrorResponse`).
           content:
@@ -1056,7 +1058,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
-          description: The investigation was canceled (`INVESTIGATION_ALREADY_CANCELED`).
+          description: The investigation is finished (`INVESTIGATION_ALREADY_FINISHED`).
           content:
             application/json:
               schema:
@@ -1088,17 +1090,17 @@ paths:
         `204`: the client learns the outcome only from the event stream. The lead has 3 wrong accusations per
         investigation. A wrong accusation records the `accusation.failed` event, with the attempts left for the display
         and the lead (`payload.attemptsLeft`), and the lead can accuse again until none is left. The third wrong
-        accusation moves the investigation to `SOLVED`, like a correct one, and records `accusation.failed` with
-        `attemptsLeft` 0 followed by `accusation.attemptsExhausted`, which only the display receives; the display then
+        accusation moves the investigation to `FINISHED`, like a correct one, and records `accusation.failed` with
+        `attemptsLeft` 0 followed by `accusation.attemptsExhausted`, which only the display receives, and then
+        `investigation.ended`; the display then
         reads the culprit and the walkthrough from `GET /v1/api/investigations/{investigationId}/culprit`. A correct accusation moves the investigation to
-        `SOLVED` and records the `accusation.succeeded` event, both in one transaction. Both events are for everyone
-        and carry the accused character in `payload.characterId`. Neither event ends the stream: the open event streams
-        stay open after `accusation.succeeded`. A solved investigation is closed by `POST
-        /v1/api/investigations/{investigationId}/finish`, which moves it to `FINISHED` and records `investigation.ended`.
-        A solved investigation cannot be accused again (`409` `INVESTIGATION_ALREADY_SOLVED`). A solved investigation
-        stays active until it is finished: its seats keep working, the lead can still register a seat, and a stream can
-        reconnect, but no detective can join it and no invite code can be issued. Only the user who owns the
-        investigation (the lead) can accuse.
+        `FINISHED` and records `accusation.succeeded` followed by `investigation.ended`, all in one transaction. Both
+        `accusation` events are for everyone and carry the accused character in `payload.characterId`.
+        `investigation.ended` is terminal: every open event stream receives it and is then closed by the server. A finished
+        investigation cannot be accused again (`409` `INVESTIGATION_ALREADY_FINISHED`). For 15 minutes after the
+        accusation its seats keep working, the lead can still register a seat and a stream can reconnect, so a refresh
+        still shows the result; after that the investigation can no longer be read. No detective can join it and no
+        invite code can be issued. Only the user who owns the investigation (the lead) can accuse.
       x-required-scopes:
         - investigations:solve
       security:
@@ -1149,8 +1151,7 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled, solved or is finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`) or the current stage is not the last
+            The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`) or the current stage is not the last
             stage of the case (`STAGE_NOT_FINAL`).
           content:
             application/json:
@@ -1180,11 +1181,10 @@ paths:
         Returns the character who did it and the walkthrough of the final stage. It is answered only after the lead used
         the 3 accusation attempts without naming the culprit: before that, and after a correct accusation, the answer is
         `409` `ACCUSATION_ATTEMPTS_NOT_EXHAUSTED`. The display reads it when it receives `accusation.attemptsExhausted`,
-        and again after a refresh when `GET /v1/api/investigations/{investigationId}` shows `SOLVED` with
+        and again after a refresh when `GET /v1/api/investigations/{investigationId}` shows `FINISHED` with
         `accusationAttemptsLeft` 0. The caller is identified only by the per-investigation seat cookie
         `part-{investigationId}`; the `Authorization` header is ignored. Only the display seat can read it for now: a lead
-        or detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
-        unknown investigation is answered `401`.
+        or detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`.
       x-seat-roles:
         - DISPLAY
       security:
@@ -1290,8 +1290,7 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled, solved or finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`), the stage is not the current stage (`STAGE_NOT_CURRENT`)
+            The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`), the stage is not the current stage (`STAGE_NOT_CURRENT`)
             or the hint before this one is not revealed yet (`HINT_OUT_OF_ORDER`).
           content:
             application/json:
@@ -1363,8 +1362,7 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled, solved or finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`).
+            The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`).
           content:
             application/json:
               schema:
@@ -1397,7 +1395,7 @@ paths:
         canceled or finished investigation answers `409`, a missing case `404` `CASE_NOT_FOUND`). For the current
         stage, its solution must have been revealed first, otherwise the answer is
         `409` `SOLUTION_NOT_REVEALED`. On the last stage of the case there is nothing to unlock (`409`
-        `NO_NEXT_STAGE`); finishing the investigation stays on `/finish`. On success the investigation moves to
+        `NO_NEXT_STAGE`); abandoning the investigation is `/abandon`. On success the investigation moves to
         the next stage and the `stage.unlocked` event is recorded, both in one transaction. Only the user who owns
         the investigation (the lead) can unlock a stage.
       x-required-scopes:
@@ -1440,8 +1438,7 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled, solved or finished (`INVESTIGATION_ALREADY_CANCELED`,
-            `INVESTIGATION_ALREADY_SOLVED`, `INVESTIGATION_ALREADY_FINISHED`), the solution of the current stage is not revealed
+            The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`), the solution of the current stage is not revealed
             (`SOLUTION_NOT_REVEALED`) or the current stage is the last one
             (`NO_NEXT_STAGE`).
           content:
@@ -1658,8 +1655,7 @@ paths:
         investigation without members answers an empty list.
         The caller is identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the
         event stream; the `Authorization` header is ignored. Only the display and lead seats can list the members: a
-        detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
-        unknown investigation is answered `401`. The `member.joined` and `member.removed` events on the event stream tell
+        detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`. The `member.joined` and `member.removed` events on the event stream tell
         the display and the lead when the list changed; they then read it again.
       x-seat-roles:
         - DISPLAY
@@ -1776,8 +1772,7 @@ paths:
         changed (`payload.noteId`); it then reads the board again.
         The caller is identified only by the per-investigation seat cookie `part-{investigationId}`, exactly as on the
         event stream; the `Authorization` header is ignored. Only the display and lead seats can read the board: a
-        detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an active investigation, so a finished or
-        unknown investigation is answered `401`.
+        detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`.
       x-seat-roles:
         - DISPLAY
         - LEAD
@@ -2648,7 +2643,6 @@ components:
         - NO_NEXT_STAGE
         - INVESTIGATION_ALREADY_CANCELED
         - INVESTIGATION_ALREADY_FINISHED
-        - INVESTIGATION_ALREADY_SOLVED
         - STAGE_NOT_FINAL
         - ACCUSATION_ATTEMPTS_NOT_EXHAUSTED
         - CHARACTER_NOT_FOUND
@@ -2674,7 +2668,6 @@ components:
       enum:
         - ONGOING
         - CANCELED
-        - SOLVED
         - FINISHED
     SolveInvestigationRequest:
       type: object
@@ -2768,7 +2761,7 @@ components:
           minimum: 0
           maximum: 3
           description: >
-            Wrong accusations the lead can still make. Absent for a detective. With status `SOLVED` and 0 left, the
+            Wrong accusations the lead can still make. Absent for a detective. With status `FINISHED` and 0 left, the
             attempts were used up and the culprit is read with the culprit operation.
         currentStage:
           $ref: '#/components/schemas/CurrentStageResponse'
@@ -3242,7 +3235,7 @@ components:
           type: string
           example: stage.unlocked
           description: >
-            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
+            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`, `investigation.canceled`,
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for the display only (`DISPLAY_ONLY`).
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
@@ -3279,7 +3272,7 @@ components:
           type: string
           example: stage.unlocked
           description: >
-            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`,
+            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`, `investigation.canceled`,
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for the display only (`DISPLAY_ONLY`).
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.

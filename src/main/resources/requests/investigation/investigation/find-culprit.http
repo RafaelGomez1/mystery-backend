@@ -5,7 +5,7 @@
 #
 # It answers only after the lead used the 3 accusation attempts (see solve-investigation.http) without naming the culprit; before that, and
 # after a correct accusation, it answers 409 ACCUSATION_ATTEMPTS_NOT_EXHAUSTED. The display reads it when the accusation.attemptsExhausted
-# event arrives on the event stream, and again after a refresh when the investigation shows SOLVED with accusationAttemptsLeft 0.
+# event arrives on the event stream, and again after a refresh when the investigation shows FINISHED with accusationAttemptsLeft 0.
 
 ### The culprit and the walkthrough (200)
 GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/culprit

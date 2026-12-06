@@ -1,20 +1,20 @@
-package mystery.game.backend.investigation.investigation.application.finish
+package mystery.game.backend.investigation.investigation.application.abandon
 
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
-import mystery.game.backend.investigation.events.domain.InvestigationEnded
+import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.SequenceNumber
 import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRepository
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
+import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
@@ -28,8 +28,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
-class FinishInvestigationTest {
+class AbandonInvestigationTest {
     private val repository = FakeInvestigationRepository()
     private val events = FakeInvestigationEventRepository()
     private val delayedEvents = FakeDelayedEventRepository()
@@ -49,7 +50,7 @@ class FinishInvestigationTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = FinishInvestigationCommandHandler(repository, recordEvents, clock, transactions)
+    private val handler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions)
 
     private val owner = UserIdMother.random()
     private val now = OffsetDateTime.parse("2030-03-01T10:00:00Z")
@@ -74,28 +75,29 @@ class FinishInvestigationTest {
     private fun command(
         investigation: Investigation,
         userId: String = owner.value.toString(),
-    ) = FinishInvestigationCommand(investigation.id.value.toString(), userId)
+    ) = AbandonInvestigationCommand(investigation.id.value.toString(), userId)
 
-    private fun endedEvent(
+    private fun canceledEvent(
         investigation: Investigation,
         sequence: SequenceNumber,
         at: OffsetDateTime = now,
-    ) = InvestigationEvent.record(investigation.id, sequence, InvestigationEnded, at)
+    ) = InvestigationEvent.record(investigation.id, sequence, InvestigationCanceled, at)
 
     @Test
-    fun `the owner finishing an ongoing investigation marks it finished`() =
+    fun `the owner abandoning an ongoing investigation cancels it`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
             clock.willReturn(now, now)
 
             handler.handle(command(investigation))
 
-            repository.assertContains(investigation.finish(now))
+            repository.assertContains(investigation.abandon(now))
+            repository.assertDoesNotContain(investigation)
             repository.assertCount(1)
         }
 
     @Test
-    fun `finishing records exactly one investigation ended event with the next sequence`() =
+    fun `abandoning records exactly one investigation canceled event with the next sequence`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
             allocator.startAfter(investigation.id, SequenceNumber.first())
@@ -104,23 +106,34 @@ class FinishInvestigationTest {
             handler.handle(command(investigation))
 
             events.assertCount(1)
-            events.assertContains(endedEvent(investigation, SequenceNumber.first().next()))
+            events.assertContains(canceledEvent(investigation, SequenceNumber.first().next()))
             allocator.assertLastAllocated(investigation.id, SequenceNumber.first().next())
         }
 
     @Test
-    fun `finishing the first event of an investigation records the first sequence`() =
+    fun `abandoning the first event of an investigation records the first sequence`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
             clock.willReturn(now, now)
 
             handler.handle(command(investigation))
 
-            events.assertContains(endedEvent(investigation, SequenceNumber.first()))
+            events.assertContains(canceledEvent(investigation, SequenceNumber.first()))
         }
 
     @Test
-    fun `finishing an already finished investigation again records nothing more`() =
+    fun `abandoning releases the active slot of the owner for the case`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation))
+
+            assertNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(owner, investigation.caseId)))
+        }
+
+    @Test
+    fun `abandoning an investigation again changes nothing and records no second event`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
             clock.willReturn(now, now, now.plusMinutes(5))
@@ -129,14 +142,14 @@ class FinishInvestigationTest {
             handler.handle(command(investigation))
 
             events.assertCount(1)
-            events.assertContains(endedEvent(investigation, SequenceNumber.first()))
-            repository.assertContains(investigation.finish(now))
+            events.assertContains(canceledEvent(investigation, SequenceNumber.first()))
+            repository.assertContains(investigation.abandon(now))
         }
 
     @Test
-    fun `finishing an investigation that was stored as finished is a no-op`() =
+    fun `abandoning an investigation stored as canceled is a no-op`() =
         runTest {
-            val investigation = stored(InvestigationMother.finished(userId = owner))
+            val investigation = stored(InvestigationMother.canceled(userId = owner, startedAt = now.minusDays(1), at = now.minusHours(1)))
             clock.willReturn(now)
 
             handler.handle(command(investigation))
@@ -147,21 +160,20 @@ class FinishInvestigationTest {
         }
 
     @Test
-    fun `finishing a solved investigation marks it finished and records the investigation ended event`() =
+    fun `a finished investigation cannot be abandoned and nothing is recorded`() =
         runTest {
-            val investigation = stored(InvestigationMother.solved(userId = owner, startedAt = now.minusDays(1), at = now.minusHours(1)))
-            clock.willReturn(now, now)
+            val investigation = stored(InvestigationMother.finished(userId = owner, startedAt = now.minusDays(1), at = now.minusHours(1)))
+            clock.willReturn(now)
 
-            handler.handle(command(investigation))
+            assertFailsWith<InvestigationAlreadyFinished> { handler.handle(command(investigation)) }
 
-            repository.assertContains(investigation.finish(now))
-            repository.assertDoesNotContain(investigation)
-            events.assertCount(1)
-            events.assertContains(endedEvent(investigation, SequenceNumber.first()))
+            repository.assertContains(investigation)
+            events.assertEmpty()
+            allocator.assertNothingAllocated()
         }
 
     @Test
-    fun `another user cannot finish the investigation and nothing is recorded`() =
+    fun `another user cannot abandon the investigation and nothing is recorded`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner))
             clock.willReturn(now)
@@ -181,7 +193,7 @@ class FinishInvestigationTest {
             clock.willReturn(now)
 
             assertFailsWith<InvestigationNotFound> {
-                handler.handle(FinishInvestigationCommand(InvestigationIdMother.random().value.toString(), owner.value.toString()))
+                handler.handle(AbandonInvestigationCommand(InvestigationIdMother.random().value.toString(), owner.value.toString()))
             }
 
             repository.assertEmpty()
@@ -189,20 +201,7 @@ class FinishInvestigationTest {
         }
 
     @Test
-    fun `a canceled investigation cannot be finished and nothing is recorded`() =
-        runTest {
-            val investigation = stored(InvestigationMother.canceled(userId = owner, startedAt = now.minusDays(1), at = now.minusHours(1)))
-            clock.willReturn(now)
-
-            assertFailsWith<InvestigationAlreadyCanceled> { handler.handle(command(investigation)) }
-
-            repository.assertContains(investigation)
-            events.assertEmpty()
-            allocator.assertNothingAllocated()
-        }
-
-    @Test
-    fun `finishing before the current status date is rejected and nothing is recorded`() =
+    fun `abandoning before the current status date is rejected and nothing is recorded`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(2), since = now.minusDays(1)))
             clock.willReturn(now.minusDays(1).minusMinutes(1))
@@ -218,7 +217,7 @@ class FinishInvestigationTest {
     fun `an invalid investigation id is rejected`() =
         runTest {
             assertFailsWith<InvalidInvestigationId> {
-                handler.handle(FinishInvestigationCommand("not-a-uuid", owner.value.toString()))
+                handler.handle(AbandonInvestigationCommand("not-a-uuid", owner.value.toString()))
             }
 
             events.assertEmpty()

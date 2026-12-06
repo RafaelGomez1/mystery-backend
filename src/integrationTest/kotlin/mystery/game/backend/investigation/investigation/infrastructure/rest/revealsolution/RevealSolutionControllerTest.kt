@@ -25,7 +25,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.StageNo
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCharacterId
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
@@ -110,7 +109,7 @@ class RevealSolutionControllerTest : AbstractControllerTest() {
 
     @Test
     fun `revealing the solution with another scope is answered with 403 and the handler is not called`() {
-        client.mutateWith(jwtWithScopes(USER_ID, "investigations:finish")).post().uri(PATH).exchange()
+        client.mutateWith(jwtWithScopes(USER_ID, "investigations:abandon")).post().uri(PATH).exchange()
             .expectStatus().isForbidden
             .expectBody().json(errorJson("FORBIDDEN", "Forbidden"), JsonCompareMode.STRICT)
 
@@ -177,12 +176,6 @@ class RevealSolutionControllerTest : AbstractControllerTest() {
                     HttpStatus.CONFLICT,
                     "INVESTIGATION_ALREADY_FINISHED",
                     "Investigation is already finished",
-                ),
-                Scenario(
-                    InvestigationAlreadySolved(id),
-                    HttpStatus.CONFLICT,
-                    "INVESTIGATION_ALREADY_SOLVED",
-                    "Investigation is already solved",
                 ),
                 Scenario(
                     TransitionDateBeforeCurrentStatus(id, at, at.plusHours(1)),

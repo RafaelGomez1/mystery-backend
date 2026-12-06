@@ -11,7 +11,7 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.infrastructure.database.MongoDelayedEventRepository
 import mystery.game.backend.shared.id.IdGenerator
-import mystery.game.backend.investigation.events.domain.InvestigationEnded
+import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
@@ -24,8 +24,8 @@ import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
-import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommand
-import mystery.game.backend.investigation.investigation.application.finish.FinishInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommand
+import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
@@ -57,7 +57,7 @@ import kotlin.test.assertTrue
     MongoDelayedEventRepository::class,
     MongoPhoneRepository::class,
 )
-class FinishInvestigationAtomicityTest(
+class AbandonInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val events: InvestigationEventRepository,
     @Autowired private val allocator: SequenceNumberAllocator,
@@ -68,22 +68,32 @@ class FinishInvestigationAtomicityTest(
     @Autowired transactions: TransactionRunner,
 ) {
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val handler = FinishInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
+    private val handler = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
 
     @Test
-    fun `finishing stores the finished investigation and its ended event together`() = runTest {
+    fun `abandoning stores the canceled investigation and its canceled event together`() = runTest {
         val investigation = ongoingInvestigation()
 
         handler.handle(commandFor(investigation))
 
-        val finished = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
-        assertTrue(finished.status is InvestigationStatus.Finished)
+        val canceled = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
+        assertTrue(canceled.status is InvestigationStatus.Canceled)
         assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
-        assertEquals(InvestigationEnded, storedEvents(investigation.id).single().payload)
+        assertEquals(InvestigationCanceled, storedEvents(investigation.id).single().payload)
     }
 
     @Test
-    fun `a failing recording rolls the finished investigation back with it`() = runTest {
+    fun `abandoning an already canceled investigation records nothing`() = runTest {
+        val investigation = ongoingInvestigation()
+        handler.handle(commandFor(investigation))
+
+        handler.handle(commandFor(investigation))
+
+        assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
+    }
+
+    @Test
+    fun `a failing recording rolls the canceled investigation back with it`() = runTest {
         val investigation = ongoingInvestigation()
         val colliding = collidingEvent(investigation.id)
         events.save(colliding)
@@ -103,7 +113,7 @@ class FinishInvestigationAtomicityTest(
     }
 
     private fun commandFor(investigation: Investigation) =
-        FinishInvestigationCommand(investigation.id.value.toString(), investigation.userId.value.toString())
+        AbandonInvestigationCommand(investigation.id.value.toString(), investigation.userId.value.toString())
 
     private fun collidingEvent(investigationId: InvestigationId): InvestigationEvent =
         InvestigationEventMother.random(

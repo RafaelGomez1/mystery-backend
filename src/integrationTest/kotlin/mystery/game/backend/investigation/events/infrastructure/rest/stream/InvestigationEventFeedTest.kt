@@ -622,6 +622,102 @@ class InvestigationEventFeedTest {
         }
 
     @Test
+    fun `the stream of every role completes after the canceled event and the events before it are delivered`() =
+        runTest {
+            val feed = newFeed()
+            val subscriptions = ParticipantRole.entries.associateWith { subscribe(feed, it, lastEventId = null) }
+
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationCanceled())
+            passTime(2.seconds)
+
+            subscriptions.values.forEach { subscription ->
+                subscription.sequences() shouldBe listOf(1L, 2L)
+                subscription.job.isCompleted shouldBe true
+                subscription.job.isCancelled shouldBe false
+            }
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `events recorded after the canceled event are not delivered`() =
+        runTest {
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+
+            record(1, InvestigationEventPayloadMother.investigationCanceled())
+            record(2)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe listOf(1L)
+            subscription.job.isCompleted shouldBe true
+        }
+
+    @Test
+    fun `a replay stops at the canceled event and the stream completes`() =
+        runTest {
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationCanceled())
+            record(3)
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = 0)
+
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe listOf(1L, 2L)
+            subscription.replayed() shouldBe listOf(true, true)
+            subscription.job.isCompleted shouldBe true
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `subscribing after the canceled event when no hub exists completes without emitting`() =
+        runTest {
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationCanceled())
+            val feed = newFeed()
+
+            val subscription = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe emptyList()
+            subscription.job.isCompleted shouldBe true
+            subscription.job.isCancelled shouldBe false
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `subscribing with the sequence of the canceled event as last event id completes without emitting`() =
+        runTest {
+            record(1)
+            record(2, InvestigationEventPayloadMother.investigationCanceled())
+            val feed = newFeed()
+
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = 2)
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe emptyList()
+            subscription.job.isCompleted shouldBe true
+            feed.activeInvestigations() shouldBe 0
+        }
+
+    @Test
+    fun `a failed accusation does not close the stream but the ended event after the last attempt does`() =
+        runTest {
+            val feed = newFeed()
+            val subscription = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+
+            record(1, InvestigationEventPayloadMother.accusationAttemptsExhausted())
+            passTime(2.seconds)
+            subscription.job.isActive shouldBe true
+            record(2, InvestigationEventPayloadMother.investigationEnded())
+            passTime(2.seconds)
+
+            subscription.sequences() shouldBe listOf(1L, 2L)
+            subscription.job.isCompleted shouldBe true
+        }
+
+    @Test
     fun `a late subscriber of an investigation that has not ended stays open`() =
         runTest {
             val otherInvestigation = InvestigationIdMother.random()

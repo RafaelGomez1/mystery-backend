@@ -11,6 +11,7 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
+import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
@@ -26,7 +27,7 @@ import mystery.game.backend.investigation.investigation.domain.FindInvestigation
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
@@ -92,22 +93,24 @@ class SolveInvestigationConcurrencyTest(
     private val innocent = CharacterIdMother.of("bob")
 
     @Test
-    fun `parallel wrong accusations store exactly three failures, record three failed events and one exhausted event and solve the investigation`() {
+    fun `parallel wrong accusations store exactly three failures, record three failed events, one exhausted event and one ended event and finish the investigation`() {
         runBlocking(Dispatchers.Default) {
             val investigation = investigationOnLastStage()
 
             val outcomes = accuseInParallel(investigation, PARALLEL_ACCUSATIONS)
 
             assertEquals(3, outcomes.count { it == Outcome.Accepted })
-            assertEquals(PARALLEL_ACCUSATIONS - 3, outcomes.count { it == Outcome.RejectedAsSolved })
+            assertEquals(PARALLEL_ACCUSATIONS - 3, outcomes.count { it == Outcome.RejectedAsFinished })
             val stored = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
             assertEquals(FailedAccusationsMother.exhausted(), stored.progress.failedAccusations)
-            assertIs<InvestigationStatus.Solved>(stored.status)
+            assertIs<InvestigationStatus.Finished>(stored.status)
             val recorded = storedEvents(investigation.id)
-            assertEquals((1L..4L).toList(), recorded.map { it.sequence.value })
+            assertEquals((1L..5L).toList(), recorded.map { it.sequence.value })
             assertEquals(listOf(2, 1, 0), recorded.mapNotNull { (it.payload as? AccusationFailed)?.attemptsLeft?.value })
             assertEquals(1, recorded.count { it.payload is AccusationAttemptsExhausted })
-            assertIs<AccusationAttemptsExhausted>(recorded.last().payload)
+            assertEquals(1, recorded.count { it.payload is InvestigationEnded })
+            assertIs<AccusationAttemptsExhausted>(recorded[3].payload)
+            assertEquals(InvestigationEnded, recorded.last().payload)
         }
     }
 
@@ -121,8 +124,8 @@ class SolveInvestigationConcurrencyTest(
                     try {
                         handler.handle(commandFor(investigation))
                         Outcome.Accepted
-                    } catch (_: InvestigationAlreadySolved) {
-                        Outcome.RejectedAsSolved
+                    } catch (_: InvestigationAlreadyFinished) {
+                        Outcome.RejectedAsFinished
                     }
                 }
             }.awaitAll()
@@ -149,7 +152,7 @@ class SolveInvestigationConcurrencyTest(
     private suspend fun storedEvents(investigationId: InvestigationId): List<InvestigationEvent> =
         events.search(SearchInvestigationEventsCriteria.AfterSequence(investigationId, LastSeenSequence.none(), PageSizeMother.of(50)))
 
-    private enum class Outcome { Accepted, RejectedAsSolved }
+    private enum class Outcome { Accepted, RejectedAsFinished }
 
     private companion object {
         const val PARALLEL_ACCUSATIONS = 5

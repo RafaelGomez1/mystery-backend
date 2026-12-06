@@ -84,6 +84,7 @@ class RecordInvestigationEventsTest {
             RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString(), hintNumber.value) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
+            RecordInvestigationCanceled::class to { id -> RecordInvestigationCanceled(id) },
             RecordAccusationSucceeded::class to { id -> RecordAccusationSucceeded(id, "ada") },
             RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada", 2) },
             RecordAccusationAttemptsExhausted::class to { id -> RecordAccusationAttemptsExhausted(id) },
@@ -184,6 +185,17 @@ class RecordInvestigationEventsTest {
 
             repository.assertCount(1)
             repository.assertContains(event(InvestigationEventPayloadMother.hintRevealed(stage, hint, hintNumber), 1))
+        }
+
+    @Test
+    fun `one investigation canceled command saves the canceled payload`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordInvestigationCanceled(investigationId.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            repository.assertContains(event(InvestigationEventPayloadMother.investigationCanceled(), 1))
         }
 
     @Test

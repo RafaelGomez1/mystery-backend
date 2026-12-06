@@ -84,6 +84,7 @@ class RegisterLeadTest {
         tokenGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
+        clock.willReturn(now)
     }
 
     private fun stored(investigation: Investigation): Investigation {
@@ -108,7 +109,7 @@ class RegisterLeadTest {
     ) {
         tokenGenerator.willReturn(token)
         idGenerator.generateIds(id)
-        clock.willReturn(now, now)
+        clock.willReturn(now, now, now)
     }
 
     @Test
@@ -154,9 +155,9 @@ class RegisterLeadTest {
         }
 
     @Test
-    fun `the owner registers a lead seat on a solved investigation`() =
+    fun `the owner registers a lead seat on an investigation finished minutes ago`() =
         runTest {
-            val investigation = stored(InvestigationMother.solved(userId = owner))
+            val investigation = stored(InvestigationMother.finished(userId = owner, startedAt = now.minusDays(1), at = now.minusMinutes(1)))
             val token = MemberTokenMother.random()
             declareNewSeat(token)
 
@@ -167,9 +168,9 @@ class RegisterLeadTest {
         }
 
     @Test
-    fun `a valid lead token of a solved investigation returns the same seat`() =
+    fun `a valid lead token of an investigation finished minutes ago returns the same seat`() =
         runTest {
-            val investigation = stored(InvestigationMother.solved(userId = owner))
+            val investigation = stored(InvestigationMother.finished(userId = owner, startedAt = now.minusDays(1), at = now.minusMinutes(1)))
             val token = MemberTokenMother.random()
             val lead = storedMember(MemberMother.lead(investigationId = investigation.id, tokenHash = token.hash()))
 
@@ -190,9 +191,9 @@ class RegisterLeadTest {
         }
 
     @Test
-    fun `a finished investigation is not active and nothing is stored`() =
+    fun `an investigation finished fifteen minutes ago is not readable and nothing is stored`() =
         runTest {
-            val investigation = stored(InvestigationMother.finished(userId = owner))
+            val investigation = stored(InvestigationMother.finished(userId = owner, startedAt = now.minusDays(1), at = now.minusMinutes(15)))
             declareNewSeat(MemberTokenMother.random())
 
             assertFailsWith<InvestigationNotActive> { handler.handle(command(investigation)) }
@@ -200,9 +201,9 @@ class RegisterLeadTest {
         }
 
     @Test
-    fun `an inactive investigation is rejected even when a valid lead token is supplied`() =
+    fun `an investigation finished fifteen minutes ago is rejected even when a valid lead token is supplied`() =
         runTest {
-            val investigation = stored(InvestigationMother.finished(userId = owner))
+            val investigation = stored(InvestigationMother.finished(userId = owner, startedAt = now.minusDays(1), at = now.minusMinutes(15)))
             val token = MemberTokenMother.random()
             val lead = storedMember(MemberMother.lead(investigationId = investigation.id, tokenHash = token.hash()))
 

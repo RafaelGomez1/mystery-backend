@@ -13,11 +13,13 @@ import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
+import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
@@ -34,6 +36,7 @@ import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -107,41 +110,40 @@ class InvestigationTest {
     }
 
     @Test
-    fun `finishing an ongoing investigation returns a finished one and leaves the original ongoing`() {
+    fun `abandoning an ongoing investigation returns a canceled one and leaves the original ongoing`() {
         val investigation = ongoing()
 
-        val finished = investigation.finish(transitionDate)
+        val abandoned = investigation.abandon(transitionDate)
 
-        assertEquals(Finished(transitionDate), finished.status)
+        assertEquals(Canceled(transitionDate), abandoned.status)
         assertEquals(Ongoing(stateDate), investigation.status)
     }
 
     @Test
-    fun `finishing a canceled investigation is rejected as already canceled`() {
+    fun `abandoning a canceled investigation is a no-op that keeps the original date`() {
         val investigation = canceled()
 
-        assertFailsWith<InvestigationAlreadyCanceled> { investigation.finish(transitionDate) }
+        val abandonedAgain = investigation.abandon(transitionDate)
 
-        assertEquals(Canceled(stateDate), investigation.status)
+        assertSame(investigation, abandonedAgain)
+        assertEquals(Canceled(stateDate), abandonedAgain.status)
     }
 
     @Test
-    fun `finishing a finished investigation is a no-op that keeps the original date`() {
+    fun `abandoning a finished investigation is rejected as already finished`() {
         val investigation = finished()
 
-        val finishedAgain = investigation.finish(transitionDate)
+        assertFailsWith<InvestigationAlreadyFinished> { investigation.abandon(transitionDate) }
 
-        assertEquals(investigation, finishedAgain)
-        assertSame(investigation, finishedAgain)
-        assertEquals(Finished(stateDate), finishedAgain.status)
+        assertEquals(Finished(stateDate), investigation.status)
     }
 
     @Test
-    fun `startedAt is unchanged after finish`() {
+    fun `startedAt is unchanged after abandon`() {
         val investigation =
             Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageOutlineMother.random(), startedAt)
 
-        assertEquals(startedAt, investigation.finish(transitionDate).startedAt)
+        assertEquals(startedAt, investigation.abandon(transitionDate).startedAt)
     }
 
     @Test
@@ -149,10 +151,10 @@ class InvestigationTest {
         val investigation = ongoing()
         val local = OffsetDateTime.parse("2026-01-01T14:00:00+02:00")
 
-        val finished = investigation.finish(local)
+        val abandoned = investigation.abandon(local)
 
-        val status = finished.status
-        assertTrue(status is Finished)
+        val status = abandoned.status
+        assertTrue(status is Canceled)
         assertEquals(ZoneOffset.UTC, status.at.offset)
         assertEquals(transitionDate, status.at)
     }
@@ -161,18 +163,18 @@ class InvestigationTest {
     fun `a transition date equal to the current state date is accepted`() {
         val investigation = ongoing()
 
-        val finished = investigation.finish(stateDate)
+        val abandoned = investigation.abandon(stateDate)
 
-        assertEquals(Finished(stateDate), finished.status)
+        assertEquals(Canceled(stateDate), abandoned.status)
     }
 
     @Test
     fun `a transition date before the current state date fails and changes nothing`() {
         val beforeState = stateDate.minusSeconds(1)
 
-        val ongoingForFinish = ongoing()
-        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForFinish.finish(beforeState) }
-        assertEquals(Ongoing(stateDate), ongoingForFinish.status)
+        val ongoingForAbandon = ongoing()
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForAbandon.abandon(beforeState) }
+        assertEquals(Ongoing(stateDate), ongoingForAbandon.status)
 
         val ongoingForHint = ongoing()
         assertFailsWith<TransitionDateBeforeCurrentStatus> { ongoingForHint.revealHint(stage, hint, beforeState) }
@@ -482,7 +484,7 @@ class InvestigationTest {
                 investigation.progress,
             )
 
-        investigation.finish(transitionDate)
+        investigation.abandon(transitionDate)
         investigation.revealHint(stage, hint, transitionDate)
         investigation.revealSolution(stage, transitionDate)
         investigation.revealSolution(stage, transitionDate).unlockStage(stage, outline, transitionDate)
@@ -512,26 +514,72 @@ class InvestigationTest {
     }
 
     @Test
-    fun `an ongoing investigation is active`() {
-        assertTrue(ongoing().isActive())
-    }
-
-    @Test
-    fun `a solved investigation is active`() {
-        assertTrue(InvestigationMother.solved().isActive())
-    }
-
-    @Test
-    fun `canceled and finished investigations are not active`() {
-        assertFalse(canceled().isActive())
-        assertFalse(finished().isActive())
-    }
-
-    @Test
     fun `only an ongoing investigation is ongoing`() {
         assertTrue(ongoing().isOngoing())
-        assertFalse(InvestigationMother.solved().isOngoing())
         assertFalse(canceled().isOngoing())
         assertFalse(finished().isOngoing())
+    }
+
+    @Test
+    fun `an ongoing investigation is readable at any time`() {
+        assertTrue(ongoing().isReadableAt(stateDate.plusYears(1)))
+    }
+
+    @Test
+    fun `a canceled investigation is never readable`() {
+        assertFalse(canceled().isReadableAt(stateDate))
+        assertFalse(canceled().isReadableAt(stateDate.plusSeconds(1)))
+    }
+
+    @Test
+    fun `a finished investigation is readable until fifteen minutes after it finished`() {
+        val investigation = finished()
+
+        assertTrue(investigation.isReadableAt(stateDate))
+        assertTrue(investigation.isReadableAt(stateDate.plusMinutes(14).plusSeconds(59)))
+        assertFalse(investigation.isReadableAt(stateDate.plusMinutes(15)))
+        assertFalse(investigation.isReadableAt(stateDate.plusMinutes(15).plusSeconds(1)))
+    }
+
+    private fun onLastStage(failures: Int = 0) =
+        InvestigationMother.ongoing(
+            startedAt = startedAt,
+            since = stateDate,
+            progress = ProgressMother.random(currentStage = lastStage, failedAccusations = FailedAccusationsMother.of(failures)),
+        )
+
+    private val ada = CharacterIdMother.of("ada")
+    private val bob = CharacterIdMother.of("bob")
+
+    @Test
+    fun `accusing the culprit finishes the investigation at the accusation date`() {
+        val accusation = onLastStage().accuse(ada, ada, outline, transitionDate)
+
+        assertEquals(Finished(transitionDate), assertIs<Accusation.Succeeded>(accusation).investigation.status)
+    }
+
+    @Test
+    fun `the last failed attempt finishes the investigation at the accusation date`() {
+        val accusation = onLastStage(failures = 2).accuse(bob, ada, outline, transitionDate)
+
+        assertEquals(Finished(transitionDate), assertIs<Accusation.Exhausted>(accusation).investigation.status)
+    }
+
+    @Test
+    fun `a wrong accusation with attempts left keeps the investigation ongoing`() {
+        val accusation = onLastStage().accuse(bob, ada, outline, transitionDate)
+
+        assertEquals(Ongoing(stateDate), assertIs<Accusation.Failed>(accusation).investigation.status)
+    }
+
+    @Test
+    fun `attempts exhausted are required to be finished and exhausted`() {
+        val exhausted = assertIs<Accusation.Exhausted>(onLastStage(failures = 2).accuse(bob, ada, outline, transitionDate)).investigation
+        exhausted.requireAttemptsExhausted()
+
+        assertFailsWith<AccusationAttemptsNotExhausted> { onLastStage(failures = 3).requireAttemptsExhausted() }
+        assertFailsWith<AccusationAttemptsNotExhausted> {
+            assertIs<Accusation.Succeeded>(onLastStage().accuse(ada, ada, outline, transitionDate)).investigation.requireAttemptsExhausted()
+        }
     }
 }

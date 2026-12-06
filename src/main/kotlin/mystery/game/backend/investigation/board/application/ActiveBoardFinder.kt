@@ -26,7 +26,7 @@ class ActiveBoardFinder(
         ownerId: UserId,
     ): ActiveBoard {
         val investigation = investigations.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
-        if (!investigation.isActive()) throw InvestigationNotActive(id)
+        if (!investigation.isOngoing()) throw InvestigationNotActive(id)
         val board = boards.find(ByInvestigation(id)) ?: throw BoardNotFound(id)
         return ActiveBoard(board, investigation.caseId)
     }

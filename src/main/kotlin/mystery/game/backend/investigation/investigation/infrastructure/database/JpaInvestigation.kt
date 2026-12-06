@@ -63,7 +63,7 @@ internal fun activeKeyOf(
     caseId: CaseId,
 ): String = "${userId.value}:${caseId.value}"
 
-private enum class StoredStatus { ONGOING, CANCELED, SOLVED, FINISHED }
+private enum class StoredStatus { ONGOING, CANCELED, FINISHED }
 
 fun Investigation.toDocument(): JpaInvestigation {
     val current = status
@@ -78,10 +78,6 @@ fun Investigation.toDocument(): JpaInvestigation {
             stored = StoredStatus.CANCELED
             at = current.at
         }
-        is InvestigationStatus.Solved -> {
-            stored = StoredStatus.SOLVED
-            at = current.at
-        }
         is InvestigationStatus.Finished -> {
             stored = StoredStatus.FINISHED
             at = current.at
@@ -93,7 +89,7 @@ fun Investigation.toDocument(): JpaInvestigation {
         caseId = caseId.value.toString(),
         userId = userId.value.toString(),
         displayCode = displayCode.value,
-        activeKey = if (isActive()) activeKeyOf(userId, caseId) else null,
+        activeKey = if (isOngoing()) activeKeyOf(userId, caseId) else null,
         status = stored.name,
         statusAt = statusAt,
         startedAt = startedAt.toInstant(),
@@ -129,7 +125,6 @@ fun JpaInvestigation.toDomain(): Investigation {
             when (storedStatus) {
                 StoredStatus.ONGOING -> InvestigationStatus.Ongoing(at)
                 StoredStatus.CANCELED -> InvestigationStatus.Canceled(at)
-                StoredStatus.SOLVED -> InvestigationStatus.Solved(at)
                 StoredStatus.FINISHED -> InvestigationStatus.Finished(at)
             },
         progress =

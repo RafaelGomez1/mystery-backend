@@ -20,7 +20,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
@@ -182,7 +181,6 @@ class FindCulpritControllerTest : AbstractControllerTest() {
                 NoNextStage::class,
                 InvestigationAlreadyCanceled::class,
                 InvestigationAlreadyFinished::class,
-                InvestigationAlreadySolved::class,
                 TransitionDateBeforeCurrentStatus::class,
             )
 

@@ -1,7 +1,7 @@
 {
   "id": "{{investigationId}}",
   "caseId": "{{caseId}}",
-  "status": "SOLVED",
+  "status": "FINISHED",
   "hintsUsed": 0,
   "accusationAttemptsLeft": 0,
   "currentStage": {

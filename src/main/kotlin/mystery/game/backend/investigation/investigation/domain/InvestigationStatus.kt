@@ -7,7 +7,5 @@ sealed interface InvestigationStatus {
 
     data class Canceled(val at: OffsetDateTime) : InvestigationStatus
 
-    data class Solved(val at: OffsetDateTime) : InvestigationStatus
-
     data class Finished(val at: OffsetDateTime) : InvestigationStatus
 }

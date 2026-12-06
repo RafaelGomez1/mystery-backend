@@ -18,7 +18,6 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadySolved
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
@@ -91,8 +90,6 @@ class InvestigationExceptionHandler(
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_CANCELED, "Investigation is already canceled")
             is InvestigationAlreadyFinished ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_FINISHED, "Investigation is already finished")
-            is InvestigationAlreadySolved ->
-                respond(HttpStatus.CONFLICT, InvestigationErrorCode.INVESTIGATION_ALREADY_SOLVED, "Investigation is already solved")
             is TransitionDateBeforeCurrentStatus ->
                 respond(
                     HttpStatus.UNPROCESSABLE_CONTENT,

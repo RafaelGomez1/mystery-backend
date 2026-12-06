@@ -106,11 +106,11 @@ fun openStream(
         .collectList()
         .toFuture()
 
-fun finishInvestigation(
+fun abandonInvestigation(
     owner: WebTestClient,
     investigationId: String,
 ) {
-    owner.post().uri("/v1/api/investigations/$investigationId/finish")
+    owner.post().uri("/v1/api/investigations/$investigationId/abandon")
         .exchange()
         .expectStatus().isNoContent
 }

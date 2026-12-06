@@ -14,6 +14,10 @@ data class RecordInvestigationEnded(
     override val investigationId: String,
 ) : RecordInvestigationEventCommand
 
+data class RecordInvestigationCanceled(
+    override val investigationId: String,
+) : RecordInvestigationEventCommand
+
 data class RecordAccusationSucceeded(
     override val investigationId: String,
     val characterId: String,

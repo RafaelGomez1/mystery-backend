@@ -99,5 +99,6 @@ class MembersDependencies {
     fun authenticateMemberQueryHandler(
         members: MemberRepository,
         investigations: InvestigationRepository,
-    ): AuthenticateMemberQueryHandler = AuthenticateMemberQueryHandler(members, investigations)
+        clock: Clock,
+    ): AuthenticateMemberQueryHandler = AuthenticateMemberQueryHandler(members, investigations, clock)
 }

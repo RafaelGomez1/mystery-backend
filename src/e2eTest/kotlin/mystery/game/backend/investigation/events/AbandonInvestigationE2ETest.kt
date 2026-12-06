@@ -14,9 +14,9 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 
-class FinishInvestigationE2ETest : AbstractE2ETest() {
+class AbandonInvestigationE2ETest : AbstractE2ETest() {
     @Test
-    fun `finishing the investigation ends the event stream of the lead and of the display`() {
+    fun `abandoning the investigation ends the event stream of the lead and of the display`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(owner, ownerId)
@@ -32,24 +32,24 @@ class FinishInvestigationE2ETest : AbstractE2ETest() {
         leadSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
         displaySeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
 
-        finishInvestigation(owner, investigationId)
+        abandonInvestigation(owner, investigationId)
 
         listOf(leadStream, displayStream).forEach { stream ->
             val events = stream.get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
-            assertEquals(listOf("stage.unlocked", "investigation.ended"), events.map { it.event() })
-            val ended = events.last()
-            assertEquals("4", ended.id())
+            assertEquals(listOf("stage.unlocked", "investigation.canceled"), events.map { it.event() })
+            val canceled = events.last()
+            assertEquals("4", canceled.id())
             JSONAssert.assertEquals(
                 FileLoaderForTest.load(
-                    "events/responses/streamed-investigation-ended-event.json",
+                    "events/responses/streamed-investigation-canceled-event.json",
                     "investigationId" to investigationId,
                     "sequence" to "4",
                     "replayed" to "false",
                 ),
-                ended.data(),
+                canceled.data(),
                 JSONCompareMode.LENIENT,
             )
-            OffsetDateTime.parse(JsonPath.read<String>(ended.data()!!, "$.createdAt"))
+            OffsetDateTime.parse(JsonPath.read<String>(canceled.data()!!, "$.createdAt"))
         }
     }
 

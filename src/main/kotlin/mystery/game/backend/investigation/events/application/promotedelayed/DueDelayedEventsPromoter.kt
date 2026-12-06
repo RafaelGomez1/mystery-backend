@@ -38,7 +38,7 @@ class DueDelayedEventsPromoter(
         transactions.inTransaction {
             val due = delayedEvents.search(SearchDelayedEventsCriteria.DueOf(investigationId, now, limit))
             if (due.isNotEmpty()) {
-                val active = investigations.find(ById(investigationId))?.isActive() == true
+                val active = investigations.find(ById(investigationId))?.isOngoing() == true
                 due.forEach { event ->
                     delayedEvents.delete(DeleteDelayedEventCriteria.ById(event.id))
                     if (active) eventRecorder(listOf(EventToRecord(investigationId, event.payload)), event.ownerId)

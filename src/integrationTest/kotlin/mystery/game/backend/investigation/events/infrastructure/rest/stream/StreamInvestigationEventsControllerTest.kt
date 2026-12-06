@@ -125,6 +125,34 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `the canceled event is sent to a detective with no payload facts`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, canceled(1))
+            stubSearch(after = 1, limit = 100)
+
+            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+
+            assertEquals("1", event.id())
+            assertEquals("investigation.canceled", event.event())
+            JSONAssert.assertEquals(
+                """
+                {
+                  "investigationId": "$INVESTIGATION_ID",
+                  "sequence": 1,
+                  "type": "investigation.canceled",
+                  "audience": "EVERYONE",
+                  "createdAt": "2026-11-29T10:30:00Z",
+                  "payload": {"stage": null, "hint": null, "hintNumber": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
+                  "replayed": false
+                }
+                """.trimIndent(),
+                event.data(),
+                JSONCompareMode.STRICT,
+            )
+        }
+
+    @Test
     fun `a display is sent events of the display and lead audience`() =
         runTest {
             stubLatest(0)
@@ -719,6 +747,14 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:00:00Z"),
+        )
+
+    private fun canceled(sequence: Long) =
+        InvestigationEventMother.of(
+            payload = InvestigationEventPayloadMother.investigationCanceled(),
+            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            sequence = SequenceNumberMother.of(sequence),
+            createdAt = OffsetDateTime.parse("2026-11-29T10:30:00Z"),
         )
 
     private fun ended(sequence: Long) =
