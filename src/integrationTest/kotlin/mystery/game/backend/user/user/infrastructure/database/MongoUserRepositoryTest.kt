@@ -3,6 +3,7 @@ package mystery.game.backend.user.user.infrastructure.database
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.user.user.domain.FindUserCriteria.ByEmail
 import mystery.game.backend.user.user.domain.FindUserCriteria.ById
 import mystery.game.backend.user.user.domain.UserRepository
 import mystery.game.backend.user.user.domain.UserProfile
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
 import org.springframework.context.annotation.Import
+import org.springframework.dao.DuplicateKeyException
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -59,7 +61,7 @@ class MongoUserRepositoryTest(
     fun `a user with a profile round-trips its profile and email`() =
         runTest {
             val profile = UserProfileMother.provided(givenName = GivenNameMother.of("Ada"), surname = SurnameMother.of("Lovelace"))
-            val user = UserMother.random(email = EmailMother.of("ada@example.test"), profile = profile)
+            val user = UserMother.random(profile = profile)
 
             repository.save(user)
 
@@ -82,7 +84,7 @@ class MongoUserRepositoryTest(
     fun `a document with only part of the profile loads as not provided`() =
         runTest {
             val id = UserIdMother.random()
-            documents.save(stored(id.value.toString(), email = "ada@example.test", givenName = "Ada"))
+            documents.save(stored(id.value.toString(), email = "ada-${id.value}@example.test", givenName = "Ada"))
 
             assertEquals(UserProfile.NotProvided, repository.find(ById(id))?.profile)
         }
@@ -91,7 +93,7 @@ class MongoUserRepositoryTest(
     fun `a stored name that is not valid fails loudly`() =
         runTest {
             val id = UserIdMother.random()
-            documents.save(stored(id.value.toString(), email = "ada@example.test", givenName = " ", surname = "Lovelace"))
+            documents.save(stored(id.value.toString(), email = "ada-${id.value}@example.test", givenName = " ", surname = "Lovelace"))
 
             assertFailsWith<IllegalStateException> { repository.find(ById(id)) }
         }
@@ -115,6 +117,34 @@ class MongoUserRepositoryTest(
             repository.save(changed)
 
             assertEquals(changed, repository.find(ById(first.id)))
+        }
+
+    @Test
+    fun `find by email returns the user and null for an unknown email`() =
+        runTest {
+            val user = UserMother.random()
+            repository.save(user)
+
+            assertEquals(user, repository.find(ByEmail(user.email)))
+            assertNull(repository.find(ByEmail(EmailMother.random())))
+        }
+
+    @Test
+    fun `find by email ignores the case of a legacy stored email`() =
+        runTest {
+            val id = UserIdMother.random()
+            documents.save(stored(id.value.toString(), email = "Legacy.Ada-${id.value}@Example.Test"))
+
+            assertEquals(id, repository.find(ByEmail(EmailMother.of("legacy.ada-${id.value}@example.test")))?.id)
+        }
+
+    @Test
+    fun `two users cannot share an email`() =
+        runTest {
+            val first = UserMother.random()
+            repository.save(first)
+
+            assertFailsWith<DuplicateKeyException> { repository.save(UserMother.random(email = first.email)) }
         }
 
     private fun stored(

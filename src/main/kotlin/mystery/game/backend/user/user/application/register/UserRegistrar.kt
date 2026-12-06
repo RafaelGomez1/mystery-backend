@@ -1,12 +1,12 @@
 package mystery.game.backend.user.user.application.register
 
+import mystery.game.backend.shared.clock.Clock
+import mystery.game.backend.shared.id.UserId
 import mystery.game.backend.user.user.domain.Email
-import mystery.game.backend.user.user.domain.FindUserCriteria.ById
+import mystery.game.backend.user.user.domain.FindUserCriteria.ByEmail
 import mystery.game.backend.user.user.domain.User
 import mystery.game.backend.user.user.domain.UserProfile
 import mystery.game.backend.user.user.domain.UserRepository
-import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.id.UserId
 
 class UserRegistrar(
     private val repository: UserRepository,
@@ -16,16 +16,15 @@ class UserRegistrar(
         id: UserId,
         email: Email,
         profile: UserProfile,
-    ): RegisterUserResult {
-        val existing = repository.find(ById(id))
-        if (existing == null) {
-            val user = User.register(id, email, profile, clock.now())
-            repository.save(user)
-            return RegisterUserResult.Registered(user)
-        }
+    ): RegisterUserResult =
+        repository.find(ByEmail(email))
+            ?.let { user -> RegisterUserResult.AlreadyRegistered(user) }
+            ?: createUser(id, email, profile)
 
-        val updated = existing.changeEmail(email).updateProfile(profile)
-        if (updated != existing) repository.save(updated)
-        return RegisterUserResult.AlreadyRegistered(updated)
-    }
+    private suspend fun createUser(id: UserId, email: Email, profile: UserProfile): RegisterUserResult =
+        User.register(id, email, profile, clock.now())
+            .let { user ->
+                repository.save(user)
+                RegisterUserResult.Registered(user)
+            }
 }

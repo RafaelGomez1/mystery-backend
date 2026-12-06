@@ -10,4 +10,6 @@ interface UserRepository {
 
 sealed interface FindUserCriteria {
     data class ById(val id: UserId) : FindUserCriteria
+
+    data class ByEmail(val email: Email) : FindUserCriteria
 }

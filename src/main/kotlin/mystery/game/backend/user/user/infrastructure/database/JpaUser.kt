@@ -7,6 +7,7 @@ import mystery.game.backend.user.user.domain.User
 import mystery.game.backend.user.user.domain.UserProfile
 import mystery.game.backend.shared.id.UserId
 import org.springframework.data.annotation.Id
+import org.springframework.data.mongodb.core.index.Indexed
 import org.springframework.data.mongodb.core.mapping.Document
 import java.time.Instant
 import java.time.ZoneOffset
@@ -15,6 +16,7 @@ import java.time.ZoneOffset
 data class JpaUser(
     @Id val id: String,
     val registeredAt: Instant,
+    @Indexed(unique = true, collation = "{ 'locale': 'en', 'strength': 2 }")
     val email: String,
     val givenName: String? = null,
     val surname: String? = null,

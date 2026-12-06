@@ -30,6 +30,16 @@ class RegisterUserE2ETest : AbstractE2ETest() {
         JSONAssert.assertEquals(expectedUser(userId, after), register(clientAuthenticatedAs(userId, after)), JSONCompareMode.STRICT)
     }
 
+    @Test
+    fun `signing in with the email in another case returns the same user`() {
+        val userId = UUID.randomUUID().toString()
+        val profile = IdTokenProfile("Ada", "Lovelace", "ada-$userId@example.test")
+        val expected = expectedUser(userId, profile)
+
+        JSONAssert.assertEquals(expected, register(clientAuthenticatedAs(userId, profile)), JSONCompareMode.STRICT)
+        JSONAssert.assertEquals(expected, register(clientAuthenticatedAs(userId, profile.copy(email = profile.email.uppercase()))), JSONCompareMode.STRICT)
+    }
+
     private fun expectedUser(
         userId: String,
         profile: IdTokenProfile,

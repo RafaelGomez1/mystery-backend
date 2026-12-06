@@ -1,6 +1,7 @@
 package mystery.game.backend.user.user.domain
 
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.user.user.domain.exception.EmailAlreadyRegistered
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -12,13 +13,6 @@ data class User private constructor(
     val profile: UserProfile,
     val registeredAt: OffsetDateTime,
 ) {
-    fun changeEmail(newEmail: Email): User = if (newEmail == email) this else copy(email = newEmail)
-
-    fun updateProfile(newProfile: UserProfile): User =
-        when (newProfile) {
-            UserProfile.NotProvided -> this
-            is UserProfile.Provided -> if (newProfile == profile) this else copy(profile = newProfile)
-        }
 
     companion object {
         fun register(

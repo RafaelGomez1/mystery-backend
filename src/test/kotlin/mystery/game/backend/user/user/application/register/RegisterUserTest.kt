@@ -7,6 +7,7 @@ import mystery.game.backend.user.user.domain.Email
 import mystery.game.backend.user.user.domain.GivenName
 import mystery.game.backend.user.user.domain.Surname
 import mystery.game.backend.user.user.domain.User
+import mystery.game.backend.user.user.domain.exception.EmailAlreadyRegistered
 import mystery.game.backend.user.user.domain.exception.InvalidUserId
 import mystery.game.backend.user.user.domain.exception.MissingEmail
 import mystery.game.backend.user.user.fakes.FakeUserRepository
@@ -264,6 +265,46 @@ class RegisterUserTest {
 
             assertEquals(AlreadyRegistered(existing), result)
             repository.assertContains(existing)
+        }
+
+    @Test
+    fun `a registered user is found by email ignoring case and no second user is stored`() =
+        runTest {
+            val existing = UserMother.random(id = userId, email = EmailMother.of("ada@example.test"), profile = UserProfileMother.provided(givenName, surname))
+            repository.save(existing)
+
+            val result = handler.handle(command(email = " ADA@Example.TEST "))
+
+            assertEquals(AlreadyRegistered(existing), result)
+            repository.assertCount(1)
+            repository.assertContains(existing)
+        }
+
+    @Test
+    fun `an email owned by another user is rejected and nothing changes`() =
+        runTest {
+            val owner = UserMother.random(email = email)
+            repository.save(owner)
+
+            assertFailsWith<EmailAlreadyRegistered> { handler.handle(command(email = email.value.uppercase())) }
+
+            repository.assertCount(1)
+            repository.assertContains(owner)
+        }
+
+    @Test
+    fun `an email owned by another user is rejected even when the id is already registered`() =
+        runTest {
+            val owner = UserMother.random(email = email)
+            val signedIn = UserMother.random(id = userId)
+            repository.save(owner)
+            repository.save(signedIn)
+
+            assertFailsWith<EmailAlreadyRegistered> { handler.handle(command()) }
+
+            repository.assertCount(2)
+            repository.assertContains(owner)
+            repository.assertContains(signedIn)
         }
 
     @Test

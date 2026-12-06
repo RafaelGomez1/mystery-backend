@@ -39,7 +39,7 @@ Content-Type: image/png
 --document--
 
 ### Phone recording (204): targetId is a phone event id of the case
-POST {{baseUrl}}/v1/api/cases/{{caseId}}/documents?kind=phone&targetId=e3
+POST {{baseUrl}}/v1/api/cases/{{caseId}}/documents?kind=phone&targetId=4e8a7b02-3d9c-4c5f-9a20-000000000003
 Content-Type: multipart/form-data; boundary=document
 
 --document

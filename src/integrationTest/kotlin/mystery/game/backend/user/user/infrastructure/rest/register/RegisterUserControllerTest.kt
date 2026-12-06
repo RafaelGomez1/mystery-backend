@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.user.user.application.register.RegisterUserCommand
 import mystery.game.backend.user.user.application.register.RegisterUserCommandHandler
 import mystery.game.backend.user.user.application.register.RegisterUserResult
+import mystery.game.backend.user.user.domain.exception.EmailAlreadyRegistered
 import mystery.game.backend.user.user.domain.exception.InvalidUserId
 import mystery.game.backend.user.user.domain.exception.MissingEmail
 import mystery.game.backend.user.user.domain.exception.UserException
@@ -100,10 +101,20 @@ class RegisterUserControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `an email owned by another user is answered with 409 EMAIL_ALREADY_REGISTERED`() =
+        runTest {
+            Mockito.`when`(handler.handle(COMMAND)).thenThrow(EmailAlreadyRegistered(USER_ID))
+
+            registerWith(ID_TOKEN)
+                .expectStatus().isEqualTo(409)
+                .expectBody().json(errorJson("EMAIL_ALREADY_REGISTERED", "Email already registered"), JsonCompareMode.STRICT)
+        }
+
+    @Test
     fun `every UserException subclass has a controller scenario`() {
         assertEquals(
             UserException::class.sealedSubclasses.toSet(),
-            setOf(InvalidUserId::class, MissingEmail::class),
+            setOf(InvalidUserId::class, MissingEmail::class, EmailAlreadyRegistered::class),
         )
     }
 

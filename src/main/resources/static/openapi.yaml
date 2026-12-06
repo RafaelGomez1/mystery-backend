@@ -141,7 +141,9 @@ paths:
       operationId: registerUser
       summary: Register the signed-in user, or return the already registered one.
       description: >
-        Registers the user identified by the access token. The user id is the token's user id claim; the
+        Registers the user identified by the access token. The user id is the token's user id claim; an existing
+        user is matched by the ID token's email, ignoring case, and otherwise by that id; an email that belongs to
+        a user with another id is answered `409` (`EMAIL_ALREADY_REGISTERED`). The
         request has no body. The signed-in user's ID token travels in the `X-Id-Token` header. The ID token
         is only read here, never stored. Its email claim is required and stored on the user, refreshed on every
         call; it counts only when the ID token's `email_verified` claim is true. An email that is missing,
@@ -173,6 +175,14 @@ paths:
           description: >
             The token's user id is not a UUID (`INVALID_USER_ID`), the ID token has no verified valid email
             (`MISSING_EMAIL`) or the ID token header is missing (`INVALID_REQUEST`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserErrorResponse'
+        '409':
+          description: >
+            The ID token's email already belongs to a user with another id (`EMAIL_ALREADY_REGISTERED`).
+            Nothing is stored.
           content:
             application/json:
               schema:
@@ -2146,6 +2156,7 @@ components:
       enum:
         - INVALID_USER_ID
         - MISSING_EMAIL
+        - EMAIL_ALREADY_REGISTERED
     UserErrorResponse:
       type: object
       required:
