@@ -1,8 +1,8 @@
 # UI gaps and frontend plan
 
 Output of `/plan-feature` on `docs/ui-product-definition.md`, checked against `openapi.yaml`, `SeatRoutes.kt`, `ScopeRules.kt`
-and the event classes. Revisited on 2026-12-06 against the **working tree** of branch `hint-numbers-and-stage-hints`, which
-holds uncommitted abandon, solve and `investigation.canceled` work: "Solved" means present there, not merged to `main`.
+and the event classes. Revisited on 2026-12-06 against the working tree of branch `hint-numbers-and-stage-hints`: "Solved" means
+present there.
 Not verified: how members are stored (needed for the member-limit atomicity). The domain-modeler agent was not run.
 
 ## 1. Goal and scope
@@ -10,7 +10,7 @@ Not verified: how members are stored (needed for the member-limit atomicity). Th
 Bring the product definition in line with the code, list the product and technical gaps, and define how to build three views
 (Display, Lead, Detective) on a new frontend.
 
-Out of scope for now: same-device Lead and Display (post-beta follow-up), detective write operations, phone image URLs.
+Out of scope for now: same-device Lead and Display (post-beta follow-up), "continue where you left off" and pausing an investigation (post-beta), detective write operations, phone image URLs.
 
 ## 2. Decisions taken
 
@@ -42,23 +42,24 @@ Out of scope for now: same-device Lead and Display (post-beta follow-up), detect
 | 2 | No signal that a solution exists to reveal | **Solved** | Every stage has a solution (required, non-blank, in both challenge types), so `hasSolution` would always be true and was not added. Instead `currentStage.solutionRevealed` (Display and Lead; absent for a detective) says whether it was revealed; remaining hints are derivable from `hints[]`. Unlocking needs `solutionRevealed` (`409 SOLUTION_NOT_REVEALED` otherwise). |
 | 3 | No member events | **Solved** | `member.joined` and `member.removed` (audience Display and Lead), recorded by `LeadRegistrar`, `DetectiveRegistrar`, `DisplayRegistrar` and `MemberRemover`. A display replacement records removed then joined, so no separate "replaced" event. |
 | 4 | The Lead gets no board events | **Closed by decision** | The board events stay `Audience.DisplayOnly`. The Lead is the only writer and its UI reads `GET .../board` after every board write, so it needs no events. A second Lead device is not supported in beta (nothing in `registerLead` prevents it) and refreshes to catch up. |
-| 5 | Undefined rules | **Partly solved** | Wrong accusations: 3 attempts (`accusationAttemptsLeft`). The 1st and 2nd wrong ones record `accusation.failed` (`attemptsLeft` 2 then 1); the 3rd records only `accusation.attemptsExhausted` (for everyone, with the accused `characterId`) then `investigation.ended`. Still undecided: whether hints affect scoring (`hintsUsed` is consumed by nothing). End screen: see new gap 10. |
-| 6 | No "resume" for the Lead | **Open** | `POST /investigations` is idempotent for the active case; there is no "list my investigations". |
+| 5 | Undefined rules | **Solved** | Wrong accusations: 3 attempts (`accusationAttemptsLeft`). The 1st and 2nd wrong ones record `accusation.failed` (`attemptsLeft` 2 then 1); the 3rd records only `accusation.attemptsExhausted` (for everyone, with the accused `characterId`) then `investigation.ended`. There is no scoring, so hints have no effect on it (`hintsUsed` is only shown to the Display and the Lead). The end screen is settled by decision on gap 10. |
+| 6 | No "resume" for the Lead | **Closed by decision** | Beta needs no list: the Lead picks the case, and `POST /investigations` returns the ongoing investigation of that case (`200`, same body; one ongoing per user and case), then `registerLead` takes a new seat. A "continue where you left off" home and pausing are post-beta. The UI must keep "start" and "continue" distinct so a resume tap cannot start a new investigation of a case that was just abandoned or solved. |
 | 7 | No way to abandon | **Solved** | `POST .../abandon` (scope `investigations:abandon`): `ONGOING` to `CANCELED` plus `investigation.canceled` in one transaction; streams are closed afterwards. |
 | 8 | Seat friction | **Open** | Unchanged: one cookie per investigation per browser. Needs a guided "open the Display on another device" step in the UI. |
-| 9 | Phone images have no URL | **Open** | The spec still says an image has no URL. Cover, character portraits and audio do have signed URLs. |
+| 9 | Phone images have no URL | **Closed by decision (post-beta)** | Phone image messages return only an object `key`, so a seat cannot show them (audio, cover, portraits and evidences have signed URLs). Beta cases must not use image messages. Post-beta fix: a document reference for image messages, an `imageUrl` on `ImagePhoneContentPayload` signed on read like `audioUrl`, and the upload path. |
 
 New gaps found on this revisit:
 
-10. **The end state is ambiguous.** `FINISHED` covers both a correct accusation and exhausted attempts; a client must infer it
-    from `accusationAttemptsLeft == 0` or from which accusation event arrived (`accusation.attemptsExhausted` means exhausted).
+10. ~~The end state is ambiguous.~~ **Closed by decision:** the end state is `FINISHED` however the players got there, and the
+    state does not say why. A client that wants to know sees `accusation.succeeded` or `accusation.attemptsExhausted` on the
+    stream, or `accusationAttemptsLeft == 0` after a refresh.
 11. ~~The Lead and detectives do not receive `accusation.attemptsExhausted`.~~ **Solved:** it is for everyone and carries the
     accused `characterId`; the 3rd wrong accusation no longer records `accusation.failed` with `attemptsLeft` 0.
-12. **A canceled investigation looks like an unknown one.** After a refresh a seat gets `401` either way, and likewise once the
-    15-minute post-finish window has passed.
-13. **The 15-minute post-finish seat window** makes the end screen and the culprit reveal time-limited for every seat.
+12. ~~A canceled investigation looks like an unknown one.~~ **Closed by decision:** a seat call that fails with `401` is handled
+    by the UI, which shows "this investigation has been abandoned" instead of an error.
+13. ~~The 15-minute post-finish seat window.~~ **Closed by decision:** players do not keep the end screen open forever; the window
+    only keeps things from being blocked right away.
 14. **A replaced display loses its stream** within about 5 seconds; the frontend needs a "this display was replaced" state.
-15. **Uncommitted work:** abandon, solve, `investigation.canceled` and the hint snapshot are not on `main` yet.
 
 Closed by decision: detectives' write operations (gap 8 of the product definition).
 
@@ -104,7 +105,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
   `INVESTIGATION_FULL`, and replace `finish` with `abandon` and `solve`.
 
 ### F. Possible follow-ups from the new gaps
-- Gap 10: expose the end reason (solved or attempts exhausted) in the state, or document the inference rule.
+- Gap 10: closed by decision, no change.
 - Gap 11: done, see below.
 
 ## 6. Tests
@@ -135,7 +136,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 - **Join links:** `https://app/join#code=...`, code in the fragment so it stays out of server logs.
 - **Detective:** reference tool (challenge, evidences, characters, phone). Optional private notes in `localStorage`, never sent to
   the server; can wait until after beta.
-- **End and error states:** solved, attempts exhausted, canceled, display replaced, and seat expired (`401`) each need a screen.
+- **End and error states:** the end is `FINISHED` whatever the cause; a seat call that fails with `401` shows "this investigation has been abandoned"; a replaced display needs its own message.
 - **Build order:** shared live core, then Detective (smallest), then Display, then Lead. The hint controls of the Lead are
   unblocked (backend item A); the Lead lobby can use member events.
 
@@ -144,7 +145,6 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 - Unrevealed hints must never reach a detective and the solution never before it is revealed (mapper and controller tests assert it).
 - A non-atomic count lets a race exceed the cap.
 - New event types and error codes are an API change for clients with strict switches.
-- The documented behavior lives in uncommitted work until it is merged.
 
 ## 9. Acceptance criteria
 
@@ -161,6 +161,6 @@ from reading the code and spec, not from a test run.
 ## 10. Open questions
 
 1. Reserved slots (10 detectives) or first-come 12? Recommended: reserved.
-2. Rules for hints and scoring (gap 5); the wrong-accusation rule is settled at 3 attempts.
+2. ~~Rules for hints and scoring (gap 5).~~ Answered: there is no scoring; wrong accusations are capped at 3.
 3. ~~Should abandoning be a separate operation from `finish`?~~ Answered: yes, `abandon`.
-4. Should the state expose why an investigation ended (gap 10)?
+4. ~~Should the state expose why an investigation ended (gap 10)?~~ Answered: no, it is always `FINISHED`.
