@@ -1,0 +1,13 @@
+### Start the accusation (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/accusation/start
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Not on the last stage (409 STAGE_NOT_FINAL)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/accusation/start
+Authorization: Bearer {{accessToken}}
