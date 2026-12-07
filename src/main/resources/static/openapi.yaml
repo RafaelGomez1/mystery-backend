@@ -742,7 +742,7 @@ paths:
         or `lastEventId` query parameter, the header winning) it first replays the events after it, flagged
         `replayed`, then continues live. Each SSE event has `id` = sequence, `event` = type and `data` = the JSON
         of `StreamedInvestigationEvent`. A `: heartbeat` comment is sent every 20 seconds. Phone events
-        (`phone.messageReceived`, `phone.callReceived`) appear on the stream once their delay has elapsed: the server
+        (`phone.messageReceived`, `phone.callReceived`) are for the display seat only and appear on the stream once their delay has elapsed: the server
         promotes the due ones into the event log, with the next sequence number, while the stream is open and when it
         opens. They carry only `phoneEventId`; the content is read from the phone operation.
         Clients must accept `text/event-stream`: a request that accepts only `application/json` is not rejected and
@@ -823,9 +823,11 @@ paths:
         last `number` it holds and ignores the ones it already has. The audio of a call (`audioUrl` of the entry) and of a voice note (`audioUrl` of its content) is a signed
         URL the audio can be downloaded from; it expires after 4 hours and is signed again on every read. `recording` and the
         image and voice-note `key` are object keys in the media storage, never URLs, and an image has no URL yet. The caller is identified only by the per-investigation seat cookie
-        `part-{investigationId}`, exactly as on the event stream; the `Authorization` header is ignored and any role
-        of the seat may read the phone. A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown
+        `part-{investigationId}`, exactly as on the event stream; the `Authorization` header is ignored. Only the display
+        seat can read the phone: a lead or detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown
         investigation is answered `401`.
+      x-seat-roles:
+        - DISPLAY
       security:
         - cookieAuth: []
       parameters:
@@ -867,6 +869,12 @@ paths:
           description: >
             The seat cookie for this investigation is missing, unknown, belongs to another investigation or the
             investigation is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The seat is not the display's (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -3244,6 +3252,7 @@ components:
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
+            `phone.messageReceived` and `phone.callReceived` are for the display only (`DISPLAY_ONLY`).
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
             feed's seat check (about 5 seconds) closes its stream.
@@ -3281,6 +3290,7 @@ components:
             `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
+            `phone.messageReceived` and `phone.callReceived` are for the display only (`DISPLAY_ONLY`).
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
             feed's seat check (about 5 seconds) closes its stream.

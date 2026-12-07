@@ -253,20 +253,35 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `a valid seat cookie of the investigation reaches the phone as the lead, the display and a detective`() =
+    fun `a valid seat cookie of the investigation reaches the phone as the display`() =
         runTest {
             Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, CASE_ID, OWNER_ID, 0, 100))).thenReturn(PhoneEntriesPage(emptyList(), emptyMap()))
+            stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            phone(cookie = COOKIE_NAME to TOKEN)
+                .expectStatus().isOk
+                .expectBody().json("""{"entries": []}""", JsonCompareMode.STRICT)
+        }
+
+    @Test
+    fun `a lead seat and a detective seat are forbidden to read the phone with the shared error body`() =
+        runTest {
             listOf(
                 MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
-                MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
                 MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
             ).forEach { member ->
                 stubAuthentication(member)
 
                 phone(cookie = COOKIE_NAME to TOKEN)
-                    .expectStatus().isOk
-                    .expectBody().json("""{"entries": []}""", JsonCompareMode.STRICT)
+                    .expectStatus().isForbidden
+                    .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                    .expectBody().json(
+                        """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
+                        JsonCompareMode.STRICT,
+                    )
             }
+
+            Mockito.verifyNoInteractions(searchPhoneHandler)
         }
 
     @Test
@@ -330,7 +345,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     @Test
     fun `the phone reads the cookie of the investigation in an uppercase path`() =
         runTest {
-            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+            stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, CASE_ID, OWNER_ID, 0, 100))).thenReturn(PhoneEntriesPage(emptyList(), emptyMap()))
 
             client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/phone")

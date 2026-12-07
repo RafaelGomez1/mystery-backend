@@ -2,7 +2,7 @@
   "investigationId": "{{investigationId}}",
   "sequence": {{sequence}},
   "type": "phone.callReceived",
-  "audience": "EVERYONE",
+  "audience": "DISPLAY_ONLY",
   "payload": {
     "phoneEventId": "{{phoneEventId}}"
   }

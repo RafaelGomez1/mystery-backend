@@ -19,15 +19,15 @@ import kotlin.test.assertTrue
 
 class PhoneEventsE2ETest : AbstractE2ETest() {
     @Test
-    fun `revealing a hint delivers its immediate phone message and then its delayed phone call on the lead stream`() {
+    fun `revealing a hint delivers its immediate phone message and then its delayed phone call on the display stream`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(owner, ownerId, "cases/requests/create-case-with-phone-events.json")
         val investigationId = idOf(investigation)
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
-        val leadCookie = registerLead(owner, investigationId)
+        val displayCookie = registerDisplay(client, investigationId, JsonPath.read(investigation, "$.displayCode"))
         val seen = CompletableFuture<Unit>()
-        val stream = openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = seen, count = 4)
+        val stream = openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = seen, count = 4)
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal")
             .exchange()
@@ -56,7 +56,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             events[3].data(),
             JSONCompareMode.LENIENT,
         )
-        val entries = readPhone(investigationId, leadCookie)
+        val entries = readPhone(investigationId, displayCookie)
         assertAudioUrlsOnlyOnAudioEntries(entries)
         JSONAssert.assertEquals(
             FileLoaderForTest.load("phone/responses/phone-entries-message-and-call.json"),
@@ -83,21 +83,21 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
         val investigationId = idOf(investigation)
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
         assertEquals("s1", firstStage)
-        val leadCookie = registerLead(owner, investigationId)
+        val displayCookie = registerDisplay(client, investigationId, JsonPath.read(investigation, "$.displayCode"))
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$firstStage/hints/$HINT/reveal")
             .exchange()
             .expectStatus().isNoContent
 
         val afterHint =
-            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
+            openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(listOf("stage.hintRevealed", "phone.messageReceived"), afterHint.map { it.event() })
         assertEquals("p1", JsonPath.read<String>(afterHint[1].data()!!, "$.payload.phoneEventId"))
         JSONAssert.assertEquals(
             FileLoaderForTest.load("phone/responses/phone-entries-message-only.json"),
-            readPhone(investigationId, leadCookie),
+            readPhone(investigationId, displayCookie),
             JSONCompareMode.LENIENT,
         )
 
@@ -109,7 +109,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isNoContent
 
         val all =
-            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 5)
+            openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 5)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(
@@ -133,7 +133,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             all[4].data(),
             JSONCompareMode.LENIENT,
         )
-        val afterFirst = readPhone(investigationId, leadCookie, "?after=1&limit=10")
+        val afterFirst = readPhone(investigationId, displayCookie, "?after=1&limit=10")
         JSONAssert.assertEquals(
             FileLoaderForTest.load("phone/responses/phone-entries-call-only.json", "phoneEventId" to "p3"),
             withoutGeneratedValues(afterFirst),
@@ -143,17 +143,41 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
     }
 
     @Test
-    fun `a freshly started investigation has an empty phone for its lead`() {
+    fun `a freshly started investigation has an empty phone for its display`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigationId = idOf(startInvestigation(owner, ownerId))
-        val leadCookie = registerLead(owner, investigationId)
+        val investigation = startInvestigation(owner, ownerId)
+        val investigationId = idOf(investigation)
+        val displayCookie = registerDisplay(client, investigationId, JsonPath.read(investigation, "$.displayCode"))
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("phone/responses/phone-entries-empty.json"),
-            readPhone(investigationId, leadCookie),
+            readPhone(investigationId, displayCookie),
             JSONCompareMode.STRICT,
         )
+    }
+
+    @Test
+    fun `the lead stream skips the phone events and carries the events the lead may see`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId, "cases/requests/create-case-with-phone-events.json")
+        val investigationId = idOf(investigation)
+        val stage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val leadCookie = registerLead(owner, investigationId)
+
+        owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal")
+            .exchange()
+            .expectStatus().isNoContent
+        owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/reveal")
+            .exchange()
+            .expectStatus().isNoContent
+
+        val events =
+            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
+                .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
+
+        assertEquals(listOf("stage.hintRevealed", "stage.solutionRevealed"), events.map { it.event() })
     }
 
     private fun readPhone(

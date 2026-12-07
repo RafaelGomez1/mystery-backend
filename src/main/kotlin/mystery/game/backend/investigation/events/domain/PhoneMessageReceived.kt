@@ -5,5 +5,5 @@ data class PhoneMessageReceived(
 ) : InvestigationEventPayload {
     override fun type(): EventType = EventType.PhoneMessageReceived
 
-    override fun audience(): Audience = Audience.Everyone
+    override fun audience(): Audience = Audience.DisplayOnly
 }

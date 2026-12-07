@@ -112,7 +112,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
         runTest {
             stub(query(0, 100), emptyList())
 
-            participant(ParticipantRole.LEAD).get().uri(PATH).exchange()
+            participant(ParticipantRole.DISPLAY).get().uri(PATH).exchange()
                 .expectStatus().isOk
                 .expectBody().json("""{"entries": []}""", JsonCompareMode.STRICT)
         }
@@ -122,7 +122,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
         runTest {
             stub(query(7, 25), emptyList())
 
-            participant(ParticipantRole.DETECTIVE).get().uri("$PATH?after=7&limit=25").exchange()
+            participant(ParticipantRole.DISPLAY).get().uri("$PATH?after=7&limit=25").exchange()
                 .expectStatus().isOk
                 .expectBody().json("""{"entries": []}""", JsonCompareMode.STRICT)
         }

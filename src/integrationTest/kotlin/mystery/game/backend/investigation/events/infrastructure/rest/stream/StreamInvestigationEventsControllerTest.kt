@@ -356,7 +356,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "investigationId": "$INVESTIGATION_ID",
                   "sequence": 1,
                   "type": "phone.messageReceived",
-                  "audience": "EVERYONE",
+                  "audience": "DISPLAY_ONLY",
                   "createdAt": "2026-11-29T11:00:00Z",
                   "payload": {"stage": null, "hint": null, "hintNumber": null, "phoneEventId": "message-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
                   "replayed": false
@@ -381,7 +381,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                   "investigationId": "$INVESTIGATION_ID",
                   "sequence": 1,
                   "type": "phone.callReceived",
-                  "audience": "EVERYONE",
+                  "audience": "DISPLAY_ONLY",
                   "createdAt": "2026-11-29T11:00:00Z",
                   "payload": {"stage": null, "hint": null, "hintNumber": null, "phoneEventId": "call-1", "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
                   "replayed": false
@@ -391,15 +391,24 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a detective is sent phone events because their audience is everyone`() =
+    fun `the lead and a detective are not sent phone events because their audience is the display only`() =
         runTest {
             stubLatest(0)
-            stubSearch(after = 0, limit = 100, revealed(1), event(InvestigationEventPayloadMother.phoneCallReceived()))
-            stubSearch(after = 1, limit = 100)
+            stubSearch(
+                after = 0,
+                limit = 100,
+                event(InvestigationEventPayloadMother.phoneCallReceived()),
+                event(InvestigationEventPayloadMother.phoneMessageReceived()),
+                ended(2),
+            )
+            stubSearch(after = 2, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+            listOf(ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
+                val streamed = firstEvent(stream(PATH, role))
 
-            assertEquals("phone.callReceived", event.event())
+                assertEquals("2", streamed.id())
+                assertEquals("investigation.ended", streamed.event())
+            }
         }
 
     @Test
