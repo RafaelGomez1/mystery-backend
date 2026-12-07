@@ -147,7 +147,8 @@ class SolveInvestigationTest {
     private fun withFailures(
         investigation: Investigation,
         failures: Int,
-    ) = investigation.progress.copy(failedAccusations = FailedAccusationsMother.of(failures))
+        accused: List<CharacterId> = emptyList(),
+    ) = investigation.progress.copy(failedAccusations = FailedAccusationsMother.of(failures), accusedCharacters = accused)
 
     @Test
     fun `accusing the culprit on the last stage finishes the investigation`() =
@@ -209,7 +210,7 @@ class SolveInvestigationTest {
             handler.handle(command(investigation, bob.value))
 
             assertNotNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(owner, caseId)))
-            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 1)))
+            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 1, listOf(bob))))
             repository.assertCount(1)
         }
 
@@ -235,7 +236,7 @@ class SolveInvestigationTest {
             handler.handle(command(investigation, bob.value))
             handler.handle(command(investigation, bob.value))
 
-            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 2)))
+            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 2, listOf(bob, bob))))
             events.assertCount(2)
             events.assertContains(event(investigation, failed(bob, 2), SequenceNumber.first()))
             events.assertContains(event(investigation, failed(bob, 1), SequenceNumber.first().next()))
@@ -251,7 +252,7 @@ class SolveInvestigationTest {
             handler.handle(command(investigation, bob.value))
             handler.handle(command(investigation, bob.value))
 
-            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3)))
+            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3, listOf(bob, bob, bob))))
             repository.assertCount(1)
             events.assertCount(4)
             events.assertContains(event(investigation, exhausted(bob), SequenceNumber.first().next().next()))
@@ -267,7 +268,7 @@ class SolveInvestigationTest {
 
             assertFailsWith<InvestigationAlreadyFinished> { handler.handle(command(investigation, bob.value)) }
 
-            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3)))
+            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3, listOf(bob))))
             events.assertCount(2)
         }
 
@@ -280,7 +281,7 @@ class SolveInvestigationTest {
 
             assertFailsWith<InvestigationAlreadyFinished> { handler.handle(command(investigation, ada.value)) }
 
-            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3)))
+            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3, listOf(bob))))
             events.assertCount(2)
         }
 
@@ -313,7 +314,7 @@ class SolveInvestigationTest {
             events.assertContains(event(investigation, failed(bob, 1), SequenceNumber.first().next()))
             events.assertContains(event(investigation, succeeded(ada), SequenceNumber.first().next().next()))
             events.assertContains(event(investigation, ended(), SequenceNumber.first().next().next().next()))
-            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 2)))
+            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 2, listOf(bob, bob))))
         }
 
     @Test
@@ -527,6 +528,71 @@ class SolveInvestigationTest {
             assertFailsWith<IllegalStateException> { handler.handle(command(investigation, bob.value)) }
 
             events.assertEmpty()
+        }
+
+    @Test
+    fun `a correct accusation leaves the accused characters empty`() =
+        runTest {
+            val investigation = onLastStage()
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation, ada.value))
+
+            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 0, emptyList())))
+        }
+
+    @Test
+    fun `a failed accusation appends the accused character after the ones already accused`() =
+        runTest {
+            val investigation =
+                stored(
+                    InvestigationMother.ongoing(
+                        caseId = caseId,
+                        userId = owner,
+                        startedAt = now.minusDays(1),
+                        since = now.minusDays(1),
+                        progress =
+                            ProgressMother.random(
+                                currentStage = lastStage,
+                                failedAccusations = FailedAccusationsMother.of(1),
+                                accusedCharacters = listOf(ada),
+                            ),
+                    ),
+                )
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation, bob.value))
+
+            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 2, listOf(ada, bob))))
+        }
+
+    @Test
+    fun `the accusation that exhausts the attempts appends the third accused character`() =
+        runTest {
+            val investigation = onLastStage()
+            clock.willReturn(now, now, now, now, now, now)
+
+            handler.handle(command(investigation, bob.value))
+            handler.handle(command(investigation, bob.value))
+            handler.handle(command(investigation, bob.value))
+
+            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 3, listOf(bob, bob, bob))))
+        }
+
+    @Test
+    fun `accused characters keep the order of the failed accusations and a later correct one adds nothing`() =
+        runTest {
+            val investigation = onLastStage()
+            clock.willReturn(now, now, now, now, now, now)
+            val third = CharacterIdMother.of("carol")
+            caseRules.withCharacters(owner, caseId, listOf(ada, bob, third).map { CharacterOutlineMother.random(id = it) })
+
+            handler.handle(command(investigation, third.value))
+            handler.handle(command(investigation, bob.value))
+            repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 2, listOf(third, bob))))
+            handler.handle(command(investigation, ada.value))
+
+            repository.assertContains(investigation.copyWith(Finished(now), withFailures(investigation, 2, listOf(third, bob))))
         }
 
     private fun Investigation.copyWith(

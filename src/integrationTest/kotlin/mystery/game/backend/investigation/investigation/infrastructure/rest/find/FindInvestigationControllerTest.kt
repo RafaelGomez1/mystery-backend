@@ -30,7 +30,9 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
+import mystery.game.backend.investigation.investigation.mother.AccusationPhaseMother
 import mystery.game.backend.investigation.investigation.mother.AttemptsLeftMother
+import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedStageMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
@@ -93,11 +95,13 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "startedAt": "2026-11-28T09:00:00Z",
                           "hintsUsed": 2,
                           "accusationAttemptsLeft": 1,
+                          "accusedCharacters": [],
                           "currentStage": {
                             "id": "arrival",
                             "number": 2,
                             "title": "The arrival",
                             "totalStages": 4,
+                            "isLastStage": false,
                             "challenge": {"type": "question", "text": "Who opened the door?"},
                             "hints": [
                               {"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true},
@@ -134,6 +138,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "number": 2,
                         "title": "The arrival",
                         "totalStages": 4,
+                        "isLastStage": false,
                         "challenge": {"type": "question", "text": "Who opened the door?"},
                         "hints": [
                           {"id": "$HINT_1", "number": 1, "text": "Look at the lock"},
@@ -165,6 +170,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "number": 2,
                         "title": "The arrival",
                         "totalStages": 4,
+                        "isLastStage": false,
                         "challenge": {"type": "question", "text": "Who opened the door?"},
                         "hints": []
                       }
@@ -191,11 +197,13 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "startedAt": "2026-11-28T09:00:00Z",
                           "hintsUsed": 0,
                           "accusationAttemptsLeft": 1,
+                          "accusedCharacters": [],
                           "currentStage": {
                             "id": "arrival",
                             "number": 2,
                             "title": "The arrival",
                             "totalStages": 4,
+                            "isLastStage": false,
                             "challenge": {"type": "question", "text": "Who opened the door?"},
                             "hints": [
                               {"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": false},
@@ -227,11 +235,13 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "startedAt": "2026-11-28T09:00:00Z",
                       "hintsUsed": 0,
                       "accusationAttemptsLeft": 1,
+                      "accusedCharacters": [],
                       "currentStage": {
                         "id": "arrival",
                         "number": 2,
                         "title": "The arrival",
                         "totalStages": 4,
+                        "isLastStage": false,
                         "challenge": {"type": "question", "text": "Who opened the door?"},
                         "hints": [],
                         "solutionRevealed": false
@@ -259,11 +269,13 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "startedAt": "2026-11-28T09:00:00Z",
                           "hintsUsed": 1,
                           "accusationAttemptsLeft": 1,
+                          "accusedCharacters": [],
                           "currentStage": {
                             "id": "accusation",
                             "number": 4,
                             "title": "The accusation",
                             "totalStages": 4,
+                            "isLastStage": true,
                             "challenge": {"type": "culpritSelection"},
                             "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}],
                             "solution": "It was the gardener",
@@ -288,6 +300,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "number": 4,
                         "title": "The accusation",
                         "totalStages": 4,
+                        "isLastStage": true,
                         "challenge": {"type": "culpritSelection"},
                         "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock"}]
                       }
@@ -313,14 +326,81 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "startedAt": "2026-11-28T09:00:00Z",
                       "hintsUsed": 1,
                       "accusationAttemptsLeft": 1,
+                      "accusedCharacters": [],
                       "currentStage": {
                         "id": "accusation",
                         "number": 4,
                         "title": "The accusation",
                         "totalStages": 4,
+                        "isLastStage": true,
                         "challenge": {"type": "culpritSelection"},
                         "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}],
                         "solutionRevealed": false
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `the lead and the display get the start of the accusation and the accused characters in order`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(accusationStartedState())
+
+            listOf(ParticipantRole.LEAD, ParticipantRole.DISPLAY).forEach { role ->
+                get(role)
+                    .expectStatus().isOk
+                    .expectBody().json(
+                        """
+                        {
+                          "id": "$INVESTIGATION_ID",
+                          "caseId": "$CASE_ID",
+                          "status": "ONGOING",
+                          "startedAt": "2026-11-28T09:00:00Z",
+                          "hintsUsed": 1,
+                          "accusationAttemptsLeft": 1,
+                          "accusationStartedAt": "2026-11-28T11:30:00Z",
+                          "accusedCharacters": ["ada", "bob"],
+                          "currentStage": {
+                            "id": "accusation",
+                            "number": 4,
+                            "title": "The accusation",
+                            "totalStages": 4,
+                            "isLastStage": true,
+                            "challenge": {"type": "culpritSelection"},
+                            "hints": [],
+                            "solutionRevealed": false
+                          }
+                        }
+                        """.trimIndent(),
+                        JsonCompareMode.STRICT,
+                    )
+            }
+        }
+
+    @Test
+    fun `a detective gets neither the start of the accusation nor the accused characters but gets isLastStage`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(accusationStartedState())
+
+            get(ParticipantRole.DETECTIVE)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "ONGOING",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "currentStage": {
+                        "id": "accusation",
+                        "number": 4,
+                        "title": "The accusation",
+                        "totalStages": 4,
+                        "isLastStage": true,
+                        "challenge": {"type": "culpritSelection"},
+                        "hints": []
                       }
                     }
                     """.trimIndent(),
@@ -395,8 +475,11 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             status = InvestigationStatusMother.ongoing(STARTED_AT),
             hintsUsed = HintCountMother.of(hintsUsed),
             accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
+            accusation = AccusationPhaseMother.notStarted(),
+            accusedCharacters = emptyList(),
             stage =
                 DisclosedStageMother.question(
+                    isLast = false,
                     id = StageIdMother.of("arrival"),
                     number = StageNumberMother.of(2),
                     title = StageTitleMother.of("The arrival"),
@@ -410,6 +493,28 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             totalStages = 4,
         )
 
+    private fun accusationStartedState(): InvestigationState =
+        InvestigationStateMother.random(
+            id = InvestigationIdMother.of(INVESTIGATION_ID),
+            caseId = CaseIdMother.of(CASE_ID),
+            startedAt = STARTED_AT,
+            status = InvestigationStatusMother.ongoing(STARTED_AT),
+            hintsUsed = HintCountMother.of(1),
+            accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
+            accusation = AccusationPhaseMother.started(ACCUSATION_STARTED_AT),
+            accusedCharacters = listOf(CharacterIdMother.of("ada"), CharacterIdMother.of("bob")),
+            stage =
+                DisclosedStageMother.culpritSelection(
+                    isLast = true,
+                    id = StageIdMother.of("accusation"),
+                    number = StageNumberMother.of(4),
+                    title = StageTitleMother.of("The accusation"),
+                    challenge = DisclosedChallengeMother.culpritSelection(null),
+                    hints = emptyList(),
+                ),
+            totalStages = 4,
+        )
+
     private fun culpritSelectionState(walkthrough: String?): InvestigationState =
         InvestigationStateMother.random(
             id = InvestigationIdMother.of(INVESTIGATION_ID),
@@ -418,8 +523,11 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             status = InvestigationStatusMother.finished(STARTED_AT.plusHours(1)),
             hintsUsed = HintCountMother.of(1),
             accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
+            accusation = AccusationPhaseMother.notStarted(),
+            accusedCharacters = emptyList(),
             stage =
                 DisclosedStageMother.culpritSelection(
+                    isLast = true,
                     id = StageIdMother.of("accusation"),
                     number = StageNumberMother.of(4),
                     title = StageTitleMother.of("The accusation"),
@@ -469,6 +577,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID"
         private val QUERY = FindInvestigationQuery(INVESTIGATION_ID, OWNER_ID)
         private val STARTED_AT = OffsetDateTime.parse("2026-11-28T09:00:00Z")
+        private val ACCUSATION_STARTED_AT = OffsetDateTime.parse("2026-11-28T11:30:00Z")
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
                 AccusationAttemptsNotExhausted::class,

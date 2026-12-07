@@ -32,7 +32,9 @@ class InvestigationFinder(
             startedAt = investigation.startedAt,
             hintsUsed = investigation.progress.hintsUsed,
             accusationAttemptsLeft = investigation.progress.failedAccusations.attemptsLeft(),
-            stage = investigation.disclose(content),
+            accusation = investigation.progress.accusation,
+            accusedCharacters = investigation.progress.accusedCharacters,
+            stage = investigation.disclose(content, outline),
             totalStages = outline.stages.size,
         )
     }

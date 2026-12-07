@@ -4,11 +4,13 @@
   "status": "FINISHED",
   "hintsUsed": 0,
   "accusationAttemptsLeft": 0,
+  "accusedCharacters": ["c2", "c2", "c2"],
   "currentStage": {
     "id": "s2",
     "number": 2,
     "title": "The accusation",
     "totalStages": 2,
+    "isLastStage": true,
     "challenge": { "type": "culpritSelection" },
     "solutionRevealed": false
   }

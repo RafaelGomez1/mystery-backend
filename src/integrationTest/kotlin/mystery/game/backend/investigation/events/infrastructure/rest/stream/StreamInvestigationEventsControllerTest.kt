@@ -412,6 +412,39 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `an accusation started event is streamed to the display with no payload facts`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationStarted()), unlocked(2))
+            stubSearch(after = 2, limit = 100)
+
+            val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+
+            assertEquals("1", streamed.id())
+            assertEquals("accusation.started", streamed.event())
+            JSONAssert.assertEquals(
+                accusationEventJson("accusation.started", """"characterId": null, "attemptsLeft": null""", audience = "DISPLAY_ONLY"),
+                streamed.data(),
+                JSONCompareMode.STRICT,
+            )
+        }
+
+    @Test
+    fun `the lead and a detective are not sent the accusation started event because its audience is the display only`() =
+        runTest {
+            stubLatest(0)
+            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationStarted()), ended(2))
+            stubSearch(after = 2, limit = 100)
+
+            listOf(ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
+                val streamed = firstEvent(stream(PATH, role))
+
+                assertEquals("2", streamed.id())
+                assertEquals("investigation.ended", streamed.event())
+            }
+        }
+
+    @Test
     fun `a hint revealed event is streamed with its stage, hint id and hint number`() =
         runTest {
             val event =

@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.events.infrastructure.database
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.investigation.events.domain.AccusationStarted
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.FindInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
@@ -276,6 +277,31 @@ class MongoInvestigationEventRepositoryTest(
 
         assertEquals("investigation.canceled", document.type)
         assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
+        assertEquals(emptyMap(), document.payload)
+    }
+
+    @Test
+    fun `an accusation started event round-trips through the store`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val saved = event(investigationId, 3, InvestigationEventPayloadMother.accusationStarted())
+        repository.save(saved)
+
+        val found = searchAll(investigationId).single()
+
+        assertEquals(saved, found)
+        assertEquals(AccusationStarted, found.payload)
+        assertEquals(saved, repository.find(FindInvestigationEventCriteria.LatestOf(investigationId)))
+    }
+
+    @Test
+    fun `a stored accusation started event has an empty payload and only the display audience`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(event(investigationId, 1, InvestigationEventPayloadMother.accusationStarted()))
+
+        val document = stored(investigationId, 1)
+
+        assertEquals("accusation.started", document.type)
+        assertEquals(setOf("DISPLAY"), document.audience.toSet())
         assertEquals(emptyMap(), document.payload)
     }
 

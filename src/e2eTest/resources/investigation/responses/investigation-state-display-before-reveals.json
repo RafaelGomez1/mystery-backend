@@ -4,11 +4,13 @@
   "status": "ONGOING",
   "hintsUsed": 0,
   "accusationAttemptsLeft": 3,
+  "accusedCharacters": [],
   "currentStage": {
     "id": "s1",
     "number": 1,
     "title": "The arrival",
     "totalStages": 2,
+    "isLastStage": false,
     "challenge": { "type": "question", "text": "Who rang the bell?" },
     "hints": [
       { "id": "{{hintId}}", "number": 1, "text": "Look at the guest list", "revealed": false },

@@ -17,6 +17,7 @@ class InvestigationEventPayloadTest {
             Triple(HintRevealed::class, "stage.hintRevealed", Audience.Everyone),
             Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
             Triple(InvestigationCanceled::class, "investigation.canceled", Audience.Everyone),
+            Triple(AccusationStarted::class, "accusation.started", Audience.DisplayOnly),
             Triple(AccusationSucceeded::class, "accusation.succeeded", Audience.Everyone),
             Triple(AccusationFailed::class, "accusation.failed", Audience.Everyone),
             Triple(AccusationAttemptsExhausted::class, "accusation.attemptsExhausted", Audience.Everyone),

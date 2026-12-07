@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.events.infrastructure.database
 
 import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
+import mystery.game.backend.investigation.events.domain.AccusationStarted
 import mystery.game.backend.investigation.events.domain.AttemptsLeft
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.CharacterId
@@ -47,6 +48,7 @@ object InvestigationEventPayloadCodec {
         mapOf(
             EventType.InvestigationEnded to { _ -> InvestigationEnded },
             EventType.InvestigationCanceled to { _ -> InvestigationCanceled },
+            EventType.AccusationStarted to { _ -> AccusationStarted },
             EventType.AccusationSucceeded to { fields -> AccusationSucceeded(character(fields)) },
             EventType.AccusationFailed to { fields -> AccusationFailed(character(fields), attemptsLeft(fields)) },
             EventType.AccusationAttemptsExhausted to { fields -> AccusationAttemptsExhausted(character(fields)) },
@@ -66,6 +68,7 @@ object InvestigationEventPayloadCodec {
         when (payload) {
             is InvestigationEnded -> payload.type() to emptyMap()
             is InvestigationCanceled -> payload.type() to emptyMap()
+            is AccusationStarted -> payload.type() to emptyMap()
             is AccusationSucceeded -> payload.type() to mapOf(CHARACTER to payload.character.value)
             is AccusationFailed ->
                 payload.type() to mapOf(CHARACTER to payload.character.value, ATTEMPTS_LEFT to payload.attemptsLeft.value)

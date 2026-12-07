@@ -8,6 +8,7 @@ import mystery.game.backend.infrastructure.contract.StageChallengeResponse
 import mystery.game.backend.infrastructure.contract.StageHintResponse
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
+import mystery.game.backend.investigation.investigation.domain.AccusationPhase
 import mystery.game.backend.investigation.investigation.domain.DisclosedChallenge
 import mystery.game.backend.investigation.investigation.domain.DisclosedStage
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
@@ -34,6 +35,8 @@ class FindInvestigationApiMapper {
             currentStage = state.stage.toResponse(state.totalStages, withProgress),
             hintsUsed = if (withProgress) state.hintsUsed.value else null,
             accusationAttemptsLeft = if (withProgress) state.accusationAttemptsLeft.value else null,
+            accusationStartedAt = if (withProgress) (state.accusation as? AccusationPhase.Started)?.at else null,
+            accusedCharacters = if (withProgress) state.accusedCharacters.map { it.value } else null,
         )
     }
 
@@ -52,6 +55,7 @@ class FindInvestigationApiMapper {
             number = number.value,
             title = title.value,
             totalStages = totalStages,
+            isLastStage = isLast,
             challenge = challenge.toResponse(),
             hints = hintResponses(withProgress),
             solution = if (withProgress) challenge.solution() else null,

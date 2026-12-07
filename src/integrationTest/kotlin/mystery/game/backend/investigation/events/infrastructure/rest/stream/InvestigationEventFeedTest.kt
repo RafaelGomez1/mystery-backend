@@ -217,6 +217,24 @@ class InvestigationEventFeedTest {
         }
 
     @Test
+    fun `the accusation started event reaches the display only`() =
+        runTest {
+            val feed = newFeed()
+            val display = subscribe(feed, ParticipantRole.DISPLAY, lastEventId = null)
+            val lead = subscribe(feed, ParticipantRole.LEAD, lastEventId = null)
+            val detective = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
+
+            record(1, InvestigationEventPayloadMother.accusationStarted())
+            record(2, InvestigationEventPayloadMother.stageUnlocked())
+            passTime(2.seconds)
+
+            display.sequences() shouldBe listOf(1L, 2L)
+            display.payloads().first() shouldBe InvestigationEventPayloadMother.accusationStarted()
+            lead.sequences() shouldBe listOf(2L)
+            detective.sequences() shouldBe listOf(2L)
+        }
+
+    @Test
     fun `a subscriber joining while others are connected gets no gap and no duplicate`() =
         runTest {
             val feed = newFeed()

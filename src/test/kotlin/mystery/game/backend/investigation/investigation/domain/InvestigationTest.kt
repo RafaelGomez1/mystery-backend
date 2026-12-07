@@ -18,6 +18,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
 import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
+import mystery.game.backend.investigation.investigation.mother.AccusationPhaseMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
@@ -497,7 +499,7 @@ class InvestigationTest {
         val content = StageContentOutlineMother.random(id = stage, number = StageNumberMother.of(1))
         val investigation = ongoing().revealHint(stage, hint, transitionDate)
 
-        val disclosed = investigation.disclose(content)
+        val disclosed = investigation.disclose(content, outline)
 
         assertEquals(
             snapshot.hints.map { DisclosedHint(it.number, it.id, it.text, revealed = it.id == hint) },
@@ -510,7 +512,7 @@ class InvestigationTest {
         val content = StageContentOutlineMother.random(id = stage, number = StageNumberMother.of(1))
         val investigation = InvestigationMother.ongoing(startedAt = startedAt, since = stateDate, progress = progress.copy(revealedHints = setOf(RevealedHint(otherStage, hint))))
 
-        assertTrue(investigation.disclose(content).hints.none { it.revealed })
+        assertTrue(investigation.disclose(content, outline).hints.none { it.revealed })
     }
 
     @Test
@@ -581,5 +583,84 @@ class InvestigationTest {
         assertFailsWith<AccusationAttemptsNotExhausted> {
             assertIs<Accusation.Succeeded>(onLastStage().accuse(ada, ada, outline, transitionDate)).investigation.requireAttemptsExhausted()
         }
+    }
+
+    @Test
+    fun `a failed accusation appends the accused character and keeps the earlier ones in order`() {
+        val first = assertIs<Accusation.Failed>(onLastStage().accuse(bob, ada, outline, transitionDate)).investigation
+        val second = assertIs<Accusation.Failed>(first.accuse(bob, ada, outline, transitionDate)).investigation
+
+        assertEquals(listOf(bob), first.progress.accusedCharacters)
+        assertEquals(listOf(bob, bob), second.progress.accusedCharacters)
+    }
+
+    @Test
+    fun `the exhausting accusation appends the third character and a correct one appends nothing`() {
+        val exhausted = assertIs<Accusation.Exhausted>(onLastStage(failures = 2).accuse(bob, ada, outline, transitionDate)).investigation
+        val succeeded = assertIs<Accusation.Succeeded>(onLastStage().accuse(ada, ada, outline, transitionDate)).investigation
+
+        assertEquals(listOf(bob), exhausted.progress.accusedCharacters)
+        assertEquals(emptyList(), succeeded.progress.accusedCharacters)
+    }
+
+    @Test
+    fun `starting the accusation on the last stage stores the date and leaves the original untouched`() {
+        val investigation = onLastStage()
+
+        val started = investigation.startAccusation(outline, transitionDate)
+
+        assertEquals(AccusationPhaseMother.started(transitionDate), started.progress.accusation)
+        assertEquals(AccusationPhaseMother.notStarted(), investigation.progress.accusation)
+        assertEquals(investigation.status, started.status)
+    }
+
+    @Test
+    fun `starting the accusation again is a no-op that keeps the first date`() {
+        val started = onLastStage().startAccusation(outline, transitionDate)
+
+        assertSame(started, started.startAccusation(outline, transitionDate.plusHours(1)))
+    }
+
+    @Test
+    fun `starting the accusation again with an earlier clock is still a no-op`() {
+        val started = onLastStage().startAccusation(outline, transitionDate)
+
+        assertSame(started, started.startAccusation(outline, stateDate.minusMinutes(1)))
+    }
+
+    @Test
+    fun `starting the accusation normalizes the date to UTC`() {
+        val local = transitionDate.withOffsetSameInstant(ZoneOffset.ofHours(2))
+
+        val started = onLastStage().startAccusation(outline, local)
+
+        assertEquals(AccusationPhaseMother.started(transitionDate), started.progress.accusation)
+    }
+
+    @Test
+    fun `starting the accusation before the last stage is rejected as stage not final`() {
+        assertFailsWith<StageNotFinal> { ongoing().startAccusation(outline, transitionDate) }
+    }
+
+    @Test
+    fun `starting the accusation on a finished or canceled investigation is rejected`() {
+        assertFailsWith<InvestigationAlreadyFinished> { finished().startAccusation(outline, transitionDate) }
+        assertFailsWith<InvestigationAlreadyCanceled> { canceled().startAccusation(outline, transitionDate) }
+    }
+
+    @Test
+    fun `starting the accusation before the current status date is rejected`() {
+        assertFailsWith<TransitionDateBeforeCurrentStatus> { onLastStage().startAccusation(outline, stateDate.minusMinutes(1)) }
+    }
+
+    @Test
+    fun `disclosing flags only the last stage of the outline as last`() {
+        val investigation = ongoing()
+
+        fun isLast(id: StageId) = investigation.disclose(StageContentOutlineMother.random(id = id, number = StageNumberMother.of(1)), outline).isLast
+
+        assertFalse(isLast(stage))
+        assertFalse(isLast(otherStage))
+        assertTrue(isLast(lastStage))
     }
 }

@@ -119,6 +119,7 @@ abstract class AbstractE2ETest {
                 "investigations:reveal-hint",
                 "investigations:reveal-solution",
                 "investigations:solve",
+                "investigations:start-accusation",
                 "investigations:unlock-next-stage",
                 "members:register-lead",
                 "members:remove",

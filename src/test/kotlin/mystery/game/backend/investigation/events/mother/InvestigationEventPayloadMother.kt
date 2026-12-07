@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.events.mother
 
 import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
+import mystery.game.backend.investigation.events.domain.AccusationStarted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.AttemptsLeft
@@ -39,6 +40,7 @@ object InvestigationEventPayloadMother {
             HintRevealed::class to { hintRevealed() },
             InvestigationEnded::class to { investigationEnded() },
             InvestigationCanceled::class to { investigationCanceled() },
+            AccusationStarted::class to { accusationStarted() },
             AccusationSucceeded::class to { accusationSucceeded() },
             AccusationFailed::class to { accusationFailed() },
             AccusationAttemptsExhausted::class to { accusationAttemptsExhausted() },
@@ -61,6 +63,8 @@ object InvestigationEventPayloadMother {
     fun investigationEnded(): InvestigationEnded = InvestigationEnded
 
     fun investigationCanceled(): InvestigationCanceled = InvestigationCanceled
+
+    fun accusationStarted(): AccusationStarted = AccusationStarted
 
     fun accusationSucceeded(
         character: CharacterId = CharacterIdMother.random(),

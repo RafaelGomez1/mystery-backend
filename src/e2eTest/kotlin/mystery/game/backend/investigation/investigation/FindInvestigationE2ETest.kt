@@ -101,7 +101,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         )
 
     private fun assertHiddenFromDetective(body: String) {
-        listOf("$..hintsUsed", "$..accusationAttemptsLeft", "$..revealed", "$..solution").forEach { path ->
+        listOf("$..hintsUsed", "$..accusationAttemptsLeft", "$..accusationStartedAt", "$..accusedCharacters", "$..revealed", "$..solution").forEach { path ->
             assertEquals(emptyList<Any>(), JsonPath.read<List<Any>>(body, path), "a detective must not see $path")
         }
     }

@@ -5,6 +5,8 @@ import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.investigation.investigation.domain.AccusationPhase
+import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.HintCount
@@ -45,6 +47,8 @@ data class JpaProgress(
     val failedAccusations: Int,
     val revealedHints: List<JpaRevealedHint>,
     val revealedSolutions: List<String>,
+    val accusationStartedAt: Instant? = null,
+    val accusedCharacters: List<String> = emptyList(),
 )
 
 data class JpaStageHint(
@@ -103,6 +107,8 @@ fun Investigation.toDocument(): JpaInvestigation {
                 failedAccusations = progress.failedAccusations.value,
                 revealedHints = progress.revealedHints.map { JpaRevealedHint(it.stage.value, it.hint.value.toString()) },
                 revealedSolutions = progress.revealedSolutions.map { it.value },
+                accusationStartedAt = (progress.accusation as? AccusationPhase.Started)?.at?.toInstant(),
+                accusedCharacters = progress.accusedCharacters.map { it.value },
             ),
     )
 }
@@ -164,6 +170,14 @@ fun JpaInvestigation.toDomain(): Investigation {
                         .map { stage ->
                             StageId.createOrElse(stage) { IllegalStateException("Stored investigation $id has an invalid revealed solution stage: $stage") }
                         }.toSet(),
+                accusation =
+                    progress.accusationStartedAt
+                        ?.let { AccusationPhase.Started(it.atOffset(ZoneOffset.UTC)) }
+                        ?: AccusationPhase.NotStarted,
+                accusedCharacters =
+                    progress.accusedCharacters.map { character ->
+                        CharacterId.createOrElse(character) { IllegalStateException("Stored investigation $id has an invalid accused character: $character") }
+                    },
             ),
     )
 }

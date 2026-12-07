@@ -15,6 +15,7 @@ data class DisclosedStage(
     val id: StageId,
     val number: StageNumber,
     val title: StageTitle,
+    val isLast: Boolean,
     val challenge: DisclosedChallenge,
     val hints: List<DisclosedHint>,
 )

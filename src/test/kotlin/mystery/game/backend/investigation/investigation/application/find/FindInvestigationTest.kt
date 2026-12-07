@@ -15,6 +15,8 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.AccusationPhase
+import mystery.game.backend.investigation.investigation.mother.AccusationPhaseMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.ChallengeOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
@@ -41,6 +43,8 @@ import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class FindInvestigationTest {
     private val repository = FakeInvestigationRepository()
@@ -404,5 +408,83 @@ class FindInvestigationTest {
             assertFailsWith<IllegalStateException> {
                 handler.handle(FindInvestigationQuery(InvestigationIdMother.random().value.toString(), owner.value.toString()))
             }
+        }
+
+    @Test
+    fun `the accusation phase and the accused characters are returned`() =
+        runTest {
+            givenCase(secondContent)
+            val startedAt = now.plusMinutes(5)
+            val ada = CharacterIdMother.of("ada")
+            val bob = CharacterIdMother.of("bob")
+            val investigation =
+                store(
+                    InvestigationMother.ongoing(
+                        caseId = caseId,
+                        userId = owner,
+                        startedAt = now,
+                        since = now,
+                        progress =
+                            ProgressMother.random(
+                                currentStage = secondStage,
+                                failedAccusations = FailedAccusationsMother.of(2),
+                                accusation = AccusationPhaseMother.started(startedAt),
+                                accusedCharacters = listOf(bob, ada),
+                            ),
+                    ),
+                )
+
+            val state = find(investigation, startedAt)
+
+            assertEquals(AccusationPhase.Started(startedAt), state.accusation)
+            assertEquals(listOf(bob, ada), state.accusedCharacters)
+        }
+
+    @Test
+    fun `a fresh investigation has not started the accusation and accused nobody`() =
+        runTest {
+            givenCase(firstContent, secondContent)
+
+            val state = find(store(ongoingAt(firstStage)))
+
+            assertEquals(AccusationPhase.NotStarted, state.accusation)
+            assertEquals(emptyList(), state.accusedCharacters)
+        }
+
+    @Test
+    fun `the first stage of a multi stage case is not the last one`() =
+        runTest {
+            givenCase(firstContent, secondContent)
+
+            assertFalse(find(store(ongoingAt(firstStage))).stage.isLast)
+        }
+
+    @Test
+    fun `the last stage of a multi stage case is the last one`() =
+        runTest {
+            givenCase(firstContent, secondContent)
+
+            assertTrue(find(store(ongoingAt(secondStage, secondHints))).stage.isLast)
+        }
+
+    @Test
+    fun `the only stage of a single stage case is the last one`() =
+        runTest {
+            givenCase(firstContent)
+
+            assertTrue(find(store(ongoingAt(firstStage))).stage.isLast)
+        }
+
+    @Test
+    fun `after unlocking the next stage the disclosed stage is the last one`() =
+        runTest {
+            val outline = CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage))
+            givenCase(firstContent, secondContent)
+            val unlocked = store(ongoingAt(firstStage, revealedSolutions = setOf(firstStage)).unlockStage(firstStage, outline, now))
+
+            val state = find(unlocked)
+
+            assertEquals(secondStage, state.stage.id)
+            assertTrue(state.stage.isLast)
         }
 }

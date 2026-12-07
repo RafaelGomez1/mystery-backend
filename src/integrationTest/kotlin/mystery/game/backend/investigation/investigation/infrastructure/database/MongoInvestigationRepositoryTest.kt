@@ -4,6 +4,7 @@ import mystery.game.backend.shared.mother.InvestigationIdMother
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.MongoIndexesConfiguration
 import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.investigation.investigation.domain.AccusationPhase
 import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
@@ -12,6 +13,8 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationRepo
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.investigation.investigation.mother.AccusationPhaseMother
+import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
@@ -314,6 +317,132 @@ class MongoInvestigationRepositoryTest(
         val investigation = InvestigationMother.ongoing()
         val document = investigation.toDocument()
         jpaRepository.save(document.copy(progress = document.progress.copy(revealedSolutions = listOf(" "))))
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
+    fun `a started accusation round-trips through the store`() = runTest {
+        val investigation =
+            InvestigationMother.ongoing(progress = ProgressMother.random(accusation = AccusationPhaseMother.started()))
+
+        repository.save(investigation)
+
+        assertEquals(investigation, repository.find(FindInvestigationCriteria.ById(investigation.id)))
+        assertEquals(investigation, repository.find(activeOf(investigation)))
+    }
+
+    @Test
+    fun `an accusation that is not started round-trips through the store`() = runTest {
+        val investigation =
+            InvestigationMother.ongoing(progress = ProgressMother.random(accusation = AccusationPhaseMother.notStarted()))
+
+        repository.save(investigation)
+
+        assertEquals(investigation, repository.find(FindInvestigationCriteria.ById(investigation.id)))
+    }
+
+    @Test
+    fun `the accused characters round-trip through the store in the order of the accusations`() = runTest {
+        val accused = listOf(CharacterIdMother.of("zoe"), CharacterIdMother.of("ada"))
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(accusedCharacters = accused))
+
+        repository.save(investigation)
+
+        assertEquals(accused, repository.find(FindInvestigationCriteria.ById(investigation.id))!!.progress.accusedCharacters)
+        assertEquals(investigation, repository.find(activeOf(investigation)))
+    }
+
+    @Test
+    fun `starting the accusation on a stored investigation replaces the stored phase`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(accusation = AccusationPhaseMother.notStarted()))
+        repository.save(investigation)
+        val started =
+            InvestigationMother.ongoing(
+                id = investigation.id,
+                caseId = investigation.caseId,
+                userId = investigation.userId,
+                displayCode = investigation.displayCode,
+                startedAt = investigation.startedAt,
+                progress = investigation.progress.copy(accusation = AccusationPhaseMother.started()),
+            )
+
+        repository.save(started)
+
+        assertEquals(started, repository.find(FindInvestigationCriteria.ById(investigation.id)))
+    }
+
+    @Test
+    fun `a wrong accusation added to a stored investigation replaces the stored accused characters`() = runTest {
+        val investigation =
+            InvestigationMother.ongoing(progress = ProgressMother.random(accusedCharacters = listOf(CharacterIdMother.of("ada"))))
+        repository.save(investigation)
+        val accusedAgain =
+            InvestigationMother.ongoing(
+                id = investigation.id,
+                caseId = investigation.caseId,
+                userId = investigation.userId,
+                displayCode = investigation.displayCode,
+                startedAt = investigation.startedAt,
+                progress = investigation.progress.copy(accusedCharacters = listOf(CharacterIdMother.of("ada"), CharacterIdMother.of("bob"))),
+            )
+
+        repository.save(accusedAgain)
+
+        assertEquals(accusedAgain, repository.find(FindInvestigationCriteria.ById(investigation.id)))
+    }
+
+    @Test
+    fun `the accusation is stored as a start instant and the accused characters as ids`() = runTest {
+        val started = AccusationPhaseMother.started() as AccusationPhase.Started
+        val investigation =
+            InvestigationMother.ongoing(
+                progress =
+                    ProgressMother.random(
+                        accusation = started,
+                        accusedCharacters = listOf(CharacterIdMother.of("zoe"), CharacterIdMother.of("ada")),
+                    ),
+            )
+        repository.save(investigation)
+
+        val progress = stored(investigation).progress
+
+        assertEquals(started.at.toInstant(), progress.accusationStartedAt)
+        assertEquals(listOf("zoe", "ada"), progress.accusedCharacters)
+    }
+
+    @Test
+    fun `an accusation that is not started is stored without a start instant and with no accused characters`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random())
+        repository.save(investigation)
+
+        val progress = stored(investigation).progress
+
+        assertNull(progress.accusationStartedAt)
+        assertEquals(emptyList(), progress.accusedCharacters)
+    }
+
+    @Test
+    fun `a legacy stored investigation without the accusation fields loads as not started with no accused characters`() = runTest {
+        val investigation =
+            InvestigationMother.ongoing(
+                progress = ProgressMother.random(accusation = AccusationPhaseMother.notStarted(), accusedCharacters = emptyList()),
+            )
+        val document = investigation.toDocument()
+        jpaRepository.save(document.copy(progress = document.progress.copy(accusationStartedAt = null, accusedCharacters = emptyList())))
+
+        val found = repository.find(FindInvestigationCriteria.ById(investigation.id))!!
+
+        assertEquals(AccusationPhase.NotStarted, found.progress.accusation)
+        assertEquals(emptyList(), found.progress.accusedCharacters)
+        assertEquals(investigation, found)
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when a stored accused character is invalid`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        jpaRepository.save(document.copy(progress = document.progress.copy(accusedCharacters = listOf("ada", " "))))
 
         assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
     }

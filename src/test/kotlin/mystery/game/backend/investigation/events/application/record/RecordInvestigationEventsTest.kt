@@ -85,6 +85,7 @@ class RecordInvestigationEventsTest {
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString(), hintNumber.value) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
             RecordInvestigationCanceled::class to { id -> RecordInvestigationCanceled(id) },
+            RecordAccusationStarted::class to { id -> RecordAccusationStarted(id) },
             RecordAccusationSucceeded::class to { id -> RecordAccusationSucceeded(id, "ada") },
             RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada", 2) },
             RecordAccusationAttemptsExhausted::class to { id -> RecordAccusationAttemptsExhausted(id, "ada") },
@@ -282,6 +283,19 @@ class RecordInvestigationEventsTest {
             val expected = event(InvestigationEventPayloadMother.memberRemoved(member), 1)
             repository.assertContains(expected)
             assertEquals(Audience.DisplayAndLead, expected.audience())
+        }
+
+    @Test
+    fun `an accusation started command saves the notice for the display only`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordAccusationStarted(investigationId.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            val expected = event(InvestigationEventPayloadMother.accusationStarted(), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.DisplayOnly, expected.audience())
         }
 
     @Test

@@ -69,12 +69,24 @@ data class Investigation private constructor(
         if (!outline.isLastStage(progress.currentStage)) throw StageNotFinal(id, progress.currentStage)
         if (character == culprit) return Accusation.Succeeded(copy(status = Finished(now)))
         val failed = progress.failedAccusations.next()
-        val withFailure = progress.copy(failedAccusations = failed)
+        val withFailure = progress.copy(failedAccusations = failed, accusedCharacters = progress.accusedCharacters + character)
         return if (failed.isExhausted()) {
             Accusation.Exhausted(copy(status = Finished(now), progress = withFailure))
         } else {
             Accusation.Failed(copy(progress = withFailure))
         }
+    }
+
+    fun startAccusation(
+        outline: CaseOutline,
+        at: OffsetDateTime,
+    ): Investigation {
+        requireOngoing()
+        if (progress.accusation is AccusationPhase.Started) return this
+        val now = at.utc()
+        checkNotBeforeCurrentStatus(now)
+        if (!outline.isLastStage(progress.currentStage)) throw StageNotFinal(id, progress.currentStage)
+        return copy(progress = progress.copy(accusation = AccusationPhase.Started(now)))
     }
 
     fun requireAttemptsExhausted() {
@@ -123,12 +135,16 @@ data class Investigation private constructor(
         return copy(progress = progress.copy(currentStage = next.id, stageHints = next.hints))
     }
 
-    fun disclose(content: StageContentOutline): DisclosedStage {
+    fun disclose(
+        content: StageContentOutline,
+        outline: CaseOutline,
+    ): DisclosedStage {
         val solutionRevealed = content.id in progress.revealedSolutions
         return DisclosedStage(
             id = content.id,
             number = content.number,
             title = content.title,
+            isLast = outline.isLastStage(content.id),
             challenge =
                 when (val challenge = content.challenge) {
                     is ChallengeOutline.Question ->

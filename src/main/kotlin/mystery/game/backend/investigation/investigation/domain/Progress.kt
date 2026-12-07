@@ -9,4 +9,6 @@ data class Progress(
     val failedAccusations: FailedAccusations,
     val revealedHints: Set<RevealedHint> = emptySet(),
     val revealedSolutions: Set<StageId> = emptySet(),
+    val accusation: AccusationPhase = AccusationPhase.NotStarted,
+    val accusedCharacters: List<CharacterId> = emptyList(),
 )

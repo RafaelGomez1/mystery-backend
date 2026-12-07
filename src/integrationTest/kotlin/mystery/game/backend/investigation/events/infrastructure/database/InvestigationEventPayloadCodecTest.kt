@@ -109,6 +109,15 @@ class InvestigationEventPayloadCodecTest {
     }
 
     @Test
+    fun `an accusation started event is encoded with an empty payload and decodes back ignoring leftover fields`() {
+        val started = InvestigationEventPayloadMother.accusationStarted()
+
+        assertEquals(EventType.AccusationStarted to emptyMap(), InvestigationEventPayloadCodec.encode(started))
+        assertEquals(started, InvestigationEventPayloadCodec.decode(EventType.AccusationStarted, emptyMap<String, Any>()))
+        assertEquals(started, InvestigationEventPayloadCodec.decode(EventType.AccusationStarted, mapOf("extra" to 1)))
+    }
+
+    @Test
     fun `a member joined as lead or display is encoded with its member id and role only`() {
         assertEquals(
             EventType.MemberJoined to mapOf("memberId" to MEMBER, "role" to "lead"),

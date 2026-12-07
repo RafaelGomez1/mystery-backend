@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.investigation.mother
 
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.id.StageId
+import mystery.game.backend.investigation.investigation.domain.AccusationPhase
+import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Progress
@@ -16,5 +18,7 @@ object ProgressMother {
         revealedHints: Set<RevealedHint> = emptySet(),
         revealedSolutions: Set<StageId> = emptySet(),
         failedAccusations: FailedAccusations = FailedAccusationsMother.none(),
-    ): Progress = Progress(currentStage, stageHints, hintsUsed, failedAccusations, revealedHints, revealedSolutions)
+        accusation: AccusationPhase = AccusationPhaseMother.notStarted(),
+        accusedCharacters: List<CharacterId> = emptyList(),
+    ): Progress = Progress(currentStage, stageHints, hintsUsed, failedAccusations, revealedHints, revealedSolutions, accusation, accusedCharacters)
 }
