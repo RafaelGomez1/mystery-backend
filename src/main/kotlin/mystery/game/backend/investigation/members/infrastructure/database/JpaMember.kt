@@ -19,6 +19,7 @@ data class JpaMember(
     val role: String,
     val detectiveName: String?,
     @Indexed(unique = true, sparse = true) val detectiveKey: String?,
+    @Indexed(unique = true, sparse = true) val leadKey: String?,
     @Indexed(unique = true, sparse = true) val displayKey: String?,
     @Indexed(unique = true) val tokenHash: String,
     val registeredAt: Instant,
@@ -31,6 +32,8 @@ internal fun detectiveKeyOf(
 
 internal fun displayKeyOf(investigationId: InvestigationId): String = investigationId.value.toString()
 
+internal fun leadKeyOf(investigationId: InvestigationId): String = investigationId.value.toString()
+
 private enum class StoredRole { LEAD, DISPLAY, DETECTIVE }
 
 fun Member.toDocument(): JpaMember =
@@ -42,6 +45,7 @@ fun Member.toDocument(): JpaMember =
                 role = StoredRole.LEAD.name,
                 detectiveName = null,
                 detectiveKey = null,
+                leadKey = leadKeyOf(investigationId),
                 displayKey = null,
                 tokenHash = tokenHash.value,
                 registeredAt = registeredAt.toInstant(),
@@ -53,6 +57,7 @@ fun Member.toDocument(): JpaMember =
                 role = StoredRole.DISPLAY.name,
                 detectiveName = null,
                 detectiveKey = null,
+                leadKey = null,
                 displayKey = displayKeyOf(investigationId),
                 tokenHash = tokenHash.value,
                 registeredAt = registeredAt.toInstant(),
@@ -64,6 +69,7 @@ fun Member.toDocument(): JpaMember =
                 role = StoredRole.DETECTIVE.name,
                 detectiveName = current.name.value,
                 detectiveKey = detectiveKeyOf(investigationId, current.name),
+                leadKey = null,
                 displayKey = null,
                 tokenHash = tokenHash.value,
                 registeredAt = registeredAt.toInstant(),

@@ -266,7 +266,7 @@ class MongoMemberRepositoryTest(
     }
 
     @Test
-    fun `a lead is stored with its token hash and no name or keys`() = runTest {
+    fun `a lead is stored with its token hash and its lead key and no name or other keys`() = runTest {
         val lead = MemberMother.lead()
         repository.save(lead)
 
@@ -275,6 +275,7 @@ class MongoMemberRepositoryTest(
         assertEquals(lead.tokenHash.value, document.tokenHash)
         assertNull(document.detectiveName)
         assertNull(document.detectiveKey)
+        assertEquals(lead.investigationId.value.toString(), document.leadKey)
         assertNull(document.displayKey)
     }
 
@@ -367,6 +368,117 @@ class MongoMemberRepositoryTest(
         displays.forEach { repository.save(it) }
 
         displays.forEach { assertEquals(it, repository.find(byInvestigationAndId(it))) }
+    }
+
+    @Test
+    fun `leadKey is stored only for leads`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val lead = MemberMother.lead(investigationId = investigationId)
+        val display = MemberMother.display(investigationId = investigationId)
+        val detective = MemberMother.detective(investigationId = investigationId)
+        listOf(lead, display, detective).forEach { repository.save(it) }
+
+        assertEquals(investigationId.value.toString(), stored(lead).leadKey)
+        assertNull(stored(display).leadKey)
+        assertNull(stored(detective).leadKey)
+    }
+
+    @Test
+    fun `a second lead for the same investigation fails with a driver exception`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(MemberMother.lead(investigationId = investigationId))
+
+        assertFailsWith<DuplicateKeyException> {
+            repository.save(MemberMother.lead(investigationId = investigationId))
+        }
+    }
+
+    @Test
+    fun `leads of different investigations coexist`() = runTest {
+        val leads = List(3) { MemberMother.lead() }
+
+        leads.forEach { repository.save(it) }
+
+        leads.forEach { assertEquals(it, repository.find(byInvestigationAndId(it))) }
+    }
+
+    @Test
+    fun `a lead coexists with the display and the detectives of its investigation`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val members =
+            listOf(
+                MemberMother.lead(investigationId = investigationId),
+                MemberMother.display(investigationId = investigationId),
+                MemberMother.detective(investigationId = investigationId),
+                MemberMother.detective(investigationId = investigationId),
+            )
+
+        members.forEach { repository.save(it) }
+
+        assertEquals(members.toSet(), repository.search(SearchMembersCriteria.ByInvestigation(investigationId)).toSet())
+    }
+
+    @Test
+    fun `find the lead of an investigation returns only its lead`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val lead = MemberMother.lead(investigationId = investigationId)
+        val otherLead = MemberMother.lead()
+        listOf(lead, MemberMother.display(investigationId = investigationId), MemberMother.detective(investigationId = investigationId), otherLead)
+            .forEach { repository.save(it) }
+
+        assertEquals(lead, repository.find(FindMemberCriteria.LeadOfInvestigation(investigationId)))
+        assertEquals(otherLead, repository.find(FindMemberCriteria.LeadOfInvestigation(otherLead.investigationId)))
+    }
+
+    @Test
+    fun `find the lead of an investigation without one returns null`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(MemberMother.display(investigationId = investigationId))
+        repository.save(MemberMother.detective(investigationId = investigationId))
+
+        assertNull(repository.find(FindMemberCriteria.LeadOfInvestigation(investigationId)))
+        assertNull(repository.find(FindMemberCriteria.LeadOfInvestigation(InvestigationIdMother.random())))
+    }
+
+    @Test
+    fun `deleting the lead of an investigation removes only its lead`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val lead = MemberMother.lead(investigationId = investigationId)
+        val display = MemberMother.display(investigationId = investigationId)
+        val detective = MemberMother.detective(investigationId = investigationId)
+        val otherLead = MemberMother.lead()
+        listOf(lead, display, detective, otherLead).forEach { repository.save(it) }
+
+        repository.delete(DeleteMemberCriteria.LeadOfInvestigation(investigationId))
+
+        assertNull(repository.find(byInvestigationAndId(lead)))
+        assertNull(repository.find(FindMemberCriteria.LeadOfInvestigation(investigationId)))
+        assertEquals(display, repository.find(byInvestigationAndId(display)))
+        assertEquals(detective, repository.find(byInvestigationAndId(detective)))
+        assertEquals(otherLead, repository.find(byInvestigationAndId(otherLead)))
+    }
+
+    @Test
+    fun `deleting the lead of an investigation without one does nothing`() = runTest {
+        val detective = MemberMother.detective()
+        repository.save(detective)
+
+        repository.delete(DeleteMemberCriteria.LeadOfInvestigation(detective.investigationId))
+        repository.delete(DeleteMemberCriteria.LeadOfInvestigation(InvestigationIdMother.random()))
+
+        assertEquals(detective, repository.find(byInvestigationAndId(detective)))
+    }
+
+    @Test
+    fun `a deleted lead frees the investigation for a new one`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        repository.save(MemberMother.lead(investigationId = investigationId))
+        repository.delete(DeleteMemberCriteria.LeadOfInvestigation(investigationId))
+        val replacement = MemberMother.lead(investigationId = investigationId)
+
+        repository.save(replacement)
+
+        assertEquals(listOf(replacement), repository.search(SearchMembersCriteria.ByInvestigation(investigationId)))
     }
 
     @Test

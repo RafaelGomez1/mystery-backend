@@ -19,6 +19,7 @@ class MongoMemberRepository(
         when (criteria) {
             is FindMemberCriteria.ByTokenHash -> repository.findByTokenHash(criteria.tokenHash.value)
             is FindMemberCriteria.DisplayOfInvestigation -> repository.findByDisplayKey(displayKeyOf(criteria.investigationId))
+            is FindMemberCriteria.LeadOfInvestigation -> repository.findByLeadKey(leadKeyOf(criteria.investigationId))
             is FindMemberCriteria.ByInvestigationAndId ->
                 repository.findByIdAndInvestigationId(criteria.id.value.toString(), criteria.investigationId.value.toString())
         }?.toDomain()
@@ -33,6 +34,7 @@ class MongoMemberRepository(
         when (criteria) {
             is DeleteMemberCriteria.ById -> repository.deleteById(criteria.id.value.toString())
             is DeleteMemberCriteria.DisplayOfInvestigation -> repository.deleteByDisplayKey(displayKeyOf(criteria.investigationId))
+            is DeleteMemberCriteria.LeadOfInvestigation -> repository.deleteByLeadKey(leadKeyOf(criteria.investigationId))
         }
     }
 

@@ -1476,7 +1476,9 @@ paths:
         A later call from the same browser, which sends that cookie back, answers `200` with the same seat and sets no
         cookie. The cookie is per investigation: it is named `part-{investigationId}` and the browser sends it back
         only for that investigation's paths. A cookie that is unknown, belongs to another role or is the cookie of
-        another investigation (a different name) is ignored and a new seat is created. A browser holds one cookie per
+        another investigation (a different name) is ignored and a new seat is created. An investigation has only one
+        lead seat: a call without the lead's own cookie replaces the previous lead, whose seat stops working (last call
+        wins), and answers `201` with the new seat. A browser holds one cookie per
         investigation: registering a second seat of the same investigation in the same browser replaces the first. The
         cookie is sent back only if the frontend and the API share the same registrable domain (`SameSite=Lax`) and the
         frontend uses `credentials: 'include'` (`EventSource`: `withCredentials: true`). The credential is never part of

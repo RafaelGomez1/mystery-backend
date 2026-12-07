@@ -4,6 +4,9 @@ import mystery.game.backend.investigation.events.application.record.RecordInvest
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.members.application.joinedEvent
+import mystery.game.backend.investigation.members.application.removedEvent
+import mystery.game.backend.investigation.members.domain.DeleteMemberCriteria
+import mystery.game.backend.investigation.members.domain.FindMemberCriteria
 import mystery.game.backend.investigation.members.domain.FindMemberCriteria.ByTokenHash
 import mystery.game.backend.investigation.members.domain.Member
 import mystery.game.backend.investigation.members.domain.MemberId
@@ -43,8 +46,10 @@ class LeadRegistrar(
         val token = tokenGenerator.generate()
         val lead = Member.registerLead(MemberId.from(idGenerator.generateId()), investigationId, token, clock.now())
         transactionRunner.inTransaction {
+            val replaced = members.find(FindMemberCriteria.LeadOfInvestigation(investigationId))
+            members.delete(DeleteMemberCriteria.LeadOfInvestigation(investigationId))
             members.save(lead)
-            recordEvents.handle(listOf(lead.joinedEvent()), ownerId.value.toString())
+            recordEvents.handle(listOfNotNull(replaced?.removedEvent(), lead.joinedEvent()), ownerId.value.toString())
         }
         return MemberRegistration.Created(lead, token)
     }

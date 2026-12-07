@@ -13,9 +13,13 @@ interface JpaMemberRepository : CoroutineCrudRepository<JpaMember, String> {
 
     suspend fun findByDisplayKey(displayKey: String): JpaMember?
 
+    suspend fun findByLeadKey(leadKey: String): JpaMember?
+
     fun findAllByInvestigationIdOrderByRegisteredAtAscIdAsc(investigationId: String): Flow<JpaMember>
 
     suspend fun existsByDetectiveKey(detectiveKey: String): Boolean
 
     suspend fun deleteByDisplayKey(displayKey: String): Long
+
+    suspend fun deleteByLeadKey(leadKey: String): Long
 }

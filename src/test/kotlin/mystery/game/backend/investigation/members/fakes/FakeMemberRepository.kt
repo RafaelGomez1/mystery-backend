@@ -35,6 +35,8 @@ class FakeMemberRepository :
                 is FindMemberCriteria.ByTokenHash -> elements.values.firstOrNull { it.tokenHash == criteria.tokenHash }
                 is FindMemberCriteria.DisplayOfInvestigation ->
                     elements.values.firstOrNull { it.investigationId == criteria.investigationId && it.role is MemberRole.Display }
+                is FindMemberCriteria.LeadOfInvestigation ->
+                    elements.values.firstOrNull { it.investigationId == criteria.investigationId && it.role is MemberRole.Lead }
                 is FindMemberCriteria.ByInvestigationAndId ->
                     elements[criteria.id]?.takeIf { it.investigationId == criteria.investigationId }
             }
@@ -56,6 +58,8 @@ class FakeMemberRepository :
                 is DeleteMemberCriteria.ById -> elements.remove(criteria.id)
                 is DeleteMemberCriteria.DisplayOfInvestigation ->
                     elements.values.removeAll { it.investigationId == criteria.investigationId && it.role is MemberRole.Display }
+                is DeleteMemberCriteria.LeadOfInvestigation ->
+                    elements.values.removeAll { it.investigationId == criteria.investigationId && it.role is MemberRole.Lead }
             }
         }
     }

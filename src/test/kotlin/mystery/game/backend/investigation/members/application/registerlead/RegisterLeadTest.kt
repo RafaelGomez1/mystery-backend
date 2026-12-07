@@ -309,7 +309,7 @@ class RegisterLeadTest {
         }
 
     @Test
-    fun `several lead seats of the same investigation coexist`() =
+    fun `a second registration without a cookie replaces the lead seat and drops the old one`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner))
             val firstToken = MemberTokenMother.random()
@@ -321,11 +321,10 @@ class RegisterLeadTest {
             val second = assertIs<MemberRegistration.Created>(handler.handle(command(investigation))).member
 
             assertNotEquals(first.id, second.id)
-            members.assertContains(first)
+            members.assertDoesNotContain(first)
             members.assertContains(second)
-            members.assertTokenHash(first.id, firstToken.hash())
             members.assertTokenHash(second.id, secondToken.hash())
-            members.assertCount(2)
+            members.assertCount(1)
         }
 
     @Test
@@ -418,6 +417,89 @@ class RegisterLeadTest {
             assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
 
             members.assertEmpty()
+            events.assertEmpty()
+        }
+
+    private fun leadRemoved(
+        investigation: Investigation,
+        memberId: UUID,
+        sequence: Long,
+    ) = InvestigationEventMother.of(
+        InvestigationEventPayloadMother.memberRemoved(EventMemberIdMother.of(memberId.toString())),
+        investigation.id,
+        SequenceNumberMother.of(sequence),
+        createdAt = now,
+    )
+
+    @Test
+    fun `replacing a lead seat records member removed for the old lead then member joined for the new one`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner))
+            val old = storedMember(MemberMother.lead(investigationId = investigation.id))
+            declareNewSeat(MemberTokenMother.random())
+
+            handler.handle(command(investigation))
+
+            events.assertCount(2)
+            val removed = leadRemoved(investigation, old.id.value, 1)
+            events.assertContains(removed)
+            events.assertContains(
+                InvestigationEventMother.of(
+                    InvestigationEventPayloadMother.memberJoined(EventMemberIdMother.of(firstId.toString()), JoinedRoleMother.lead()),
+                    investigation.id,
+                    SequenceNumberMother.of(2),
+                    createdAt = now,
+                ),
+            )
+            assertEquals(Audience.DisplayAndLead, removed.audience())
+            allocator.assertLastAllocated(investigation.id, SequenceNumberMother.of(2))
+        }
+
+    @Test
+    fun `replacing the lead leaves the display and detectives of the investigation untouched`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner))
+            val display = storedMember(MemberMother.display(investigationId = investigation.id))
+            val detective = storedMember(MemberMother.detective(investigationId = investigation.id))
+            val old = storedMember(MemberMother.lead(investigationId = investigation.id))
+            declareNewSeat(MemberTokenMother.random())
+
+            val created = assertIs<MemberRegistration.Created>(handler.handle(command(investigation))).member
+
+            members.assertContains(display)
+            members.assertContains(detective)
+            members.assertContains(created)
+            members.assertDoesNotContain(old)
+            members.assertCount(3)
+        }
+
+    @Test
+    fun `the lead of another investigation is left in place when this investigation gets a new lead`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner))
+            val foreign = storedMember(MemberMother.lead())
+            declareNewSeat(MemberTokenMother.random())
+
+            handler.handle(command(investigation))
+
+            members.assertContains(foreign)
+            members.assertCount(2)
+            events.assertCount(1)
+        }
+
+    @Test
+    fun `a failure recording the events keeps the previous lead seat`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner))
+            val old = storedMember(MemberMother.lead(investigationId = investigation.id))
+            transactionRunner.rollBack(members, events)
+            events.shouldFailOnSaveWith(IllegalStateException("events down"), afterSuccessfulSaves = 1)
+            declareNewSeat(MemberTokenMother.random())
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
+
+            members.assertContains(old)
+            members.assertCount(1)
             events.assertEmpty()
         }
 }

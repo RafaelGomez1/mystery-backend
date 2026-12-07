@@ -12,6 +12,7 @@ import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class RegisterLeadE2ETest : AbstractE2ETest() {
     @Test
@@ -44,6 +45,32 @@ class RegisterLeadE2ETest : AbstractE2ETest() {
             JSONCompareMode.LENIENT,
         )
         assertEquals(leadId, JsonPath.read<String>(again.responseBody!!, "$.id"))
+    }
+
+    @Test
+    fun `a second browser without the cookie replaces the lead and the old seat stops working`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigationId = JsonPath.read<String>(startInvestigation(owner, ownerId), "$.id")
+        val path = "/v1/api/investigations/$investigationId/members/lead"
+        val first = owner.post().uri(path).exchange().expectStatus().isCreated.expectBody(String::class.java).returnResult()
+        val oldCookie = partCookieOf(first, investigationId)
+
+        val second = owner.post().uri(path).exchange().expectStatus().isCreated.expectBody(String::class.java).returnResult()
+        val newCookie = partCookieOf(second, investigationId)
+
+        assertNotEquals(oldCookie.value, newCookie.value)
+        assertNotEquals(JsonPath.read<String>(first.responseBody!!, "$.id"), JsonPath.read<String>(second.responseBody!!, "$.id"))
+        val members =
+            owner.get().uri("/v1/api/investigations/$investigationId/members")
+                .accept(MediaType.APPLICATION_JSON)
+                .cookie("part-$investigationId", newCookie.value)
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+        assertEquals(listOf(JsonPath.read<String>(second.responseBody!!, "$.id")), JsonPath.read<List<String>>(members, "$[?(@.role == 'LEAD')].id"))
     }
 
     private fun startInvestigation(

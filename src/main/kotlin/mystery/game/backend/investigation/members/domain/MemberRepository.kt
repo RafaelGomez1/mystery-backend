@@ -19,6 +19,8 @@ sealed interface FindMemberCriteria {
 
     data class DisplayOfInvestigation(val investigationId: InvestigationId) : FindMemberCriteria
 
+    data class LeadOfInvestigation(val investigationId: InvestigationId) : FindMemberCriteria
+
     data class ByInvestigationAndId(val investigationId: InvestigationId, val id: MemberId) : FindMemberCriteria
 }
 
@@ -30,6 +32,8 @@ sealed interface DeleteMemberCriteria {
     data class ById(val id: MemberId) : DeleteMemberCriteria
 
     data class DisplayOfInvestigation(val investigationId: InvestigationId) : DeleteMemberCriteria
+
+    data class LeadOfInvestigation(val investigationId: InvestigationId) : DeleteMemberCriteria
 }
 
 sealed interface ExistsMemberCriteria {
