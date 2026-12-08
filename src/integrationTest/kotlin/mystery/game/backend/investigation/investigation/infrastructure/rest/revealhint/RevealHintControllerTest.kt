@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest.rev
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommand
 import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
@@ -83,6 +84,7 @@ class RevealHintControllerTest : AbstractControllerTest() {
                 AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
+                CharacterAlreadyAccused::class,
                 StageNotFinal::class,
                 InvalidCaseId::class,
                 InvalidDisplayCode::class,

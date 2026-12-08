@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
@@ -583,6 +584,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                 AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
+                CharacterAlreadyAccused::class,
                 StageNotFinal::class,
                 InvalidCaseId::class,
                 InvalidStageId::class,

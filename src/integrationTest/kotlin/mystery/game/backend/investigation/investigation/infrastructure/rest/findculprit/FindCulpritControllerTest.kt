@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.findculprit.CulpritReveal
 import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQuery
 import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQueryHandler
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
@@ -170,6 +171,7 @@ class FindCulpritControllerTest : AbstractControllerTest() {
                 InvalidStageId::class,
                 InvalidHintId::class,
                 InvalidCharacterId::class,
+                CharacterAlreadyAccused::class,
                 InvalidDisplayCode::class,
                 DisplayCodeGenerationExhausted::class,
                 CaseWithoutStages::class,

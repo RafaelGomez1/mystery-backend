@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest.unl
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.unlocknextstage.UnlockNextStageCommand
 import mystery.game.backend.investigation.investigation.application.unlocknextstage.UnlockNextStageCommandHandler
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
@@ -139,6 +140,7 @@ class UnlockNextStageControllerTest : AbstractControllerTest() {
                 AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
+                CharacterAlreadyAccused::class,
                 StageNotFinal::class,
                 InvalidCaseId::class,
                 InvalidHintId::class,

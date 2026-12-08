@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest.sta
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.startaccusation.StartAccusationCommand
 import mystery.game.backend.investigation.investigation.application.startaccusation.StartAccusationCommandHandler
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
@@ -138,6 +139,7 @@ class StartAccusationControllerTest : AbstractControllerTest() {
                 AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
+                CharacterAlreadyAccused::class,
                 InvalidCaseId::class,
                 InvalidHintId::class,
                 InvalidDisplayCode::class,

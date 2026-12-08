@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.searchevidences.EvidenceView
 import mystery.game.backend.investigation.investigation.application.searchevidences.SearchEvidencesQuery
 import mystery.game.backend.investigation.investigation.application.searchevidences.SearchEvidencesQueryHandler
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
@@ -181,6 +182,7 @@ class SearchEvidencesControllerTest : AbstractControllerTest() {
                 AccusationAttemptsNotExhausted::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
+                CharacterAlreadyAccused::class,
                 StageNotFinal::class,
                 InvalidCaseId::class,
                 InvalidStageId::class,
