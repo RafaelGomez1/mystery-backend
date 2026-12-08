@@ -76,7 +76,7 @@ everywhere (transactions fail on a standalone `mongod`). Existing baseline: `Fak
 
 ## Workflow
 
-- `/plan-feature <request>`: read-only plan.
+- `/grill-me <request>`: read-only plan, after an interview that settles the open design decisions.
 - `/model-domain <feature>`: read-only DDD model.
 - `/implement-feature <request>`: domain, application, fakes, tests, adapters, review, verify.
 - `/review [base ref]`: read-only adversarial review.
