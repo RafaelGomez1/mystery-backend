@@ -15,6 +15,7 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 | Command | Purpose |
 | --- | --- |
 | `/plan-feature <request>` | Read-only plan: paths, ports, tests, acceptance criteria |
+| `/grill-me <request>` | Read-only plan after an interview (`grilling` skill) that settles the open design decisions |
 | `/model-domain <feature>` | Read-only DDD model via the `domain-modeler` agent |
 | `/implement-feature <request>` | Domain, application, fakes/tests, adapters, review, verify |
 | `/review [base ref]` | Read-only adversarial review via `architecture-reviewer` |
