@@ -122,7 +122,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
         runTest {
             stub(query(7, 25), emptyList())
 
-            participant(ParticipantRole.DISPLAY).get().uri("$PATH?after=7&limit=25").exchange()
+            participant(ParticipantRole.DISPLAY).get().uri("$PATH&after=7&limit=25").exchange()
                 .expectStatus().isOk
                 .expectBody().json("""{"entries": []}""", JsonCompareMode.STRICT)
         }
@@ -149,7 +149,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a non numeric after answers 400 INVALID_REQUEST`() {
-        participant(ParticipantRole.DISPLAY).get().uri("$PATH?after=abc").exchange()
+        participant(ParticipantRole.DISPLAY).get().uri("$PATH&after=abc").exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -158,7 +158,7 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a non numeric limit answers 400 INVALID_REQUEST`() {
-        participant(ParticipantRole.DISPLAY).get().uri("$PATH?limit=abc").exchange()
+        participant(ParticipantRole.DISPLAY).get().uri("$PATH&limit=abc").exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -293,8 +293,8 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
                     "Phone not found",
                     status = HttpStatus.NOT_FOUND,
                 ),
-                FailureScenario(InvalidPhoneEntryNumber(-1), seatQuery(-1, 100), "INVALID_PHONE_ENTRY_NUMBER", "Invalid phone entry number", "$PATH?after=-1"),
-                FailureScenario(InvalidPageSize(0), seatQuery(0, 0), "INVALID_PAGE_SIZE", "Invalid page size", "$PATH?limit=0"),
+                FailureScenario(InvalidPhoneEntryNumber(-1), seatQuery(-1, 100), "INVALID_PHONE_ENTRY_NUMBER", "Invalid phone entry number", "$PATH&after=-1"),
+                FailureScenario(InvalidPageSize(0), seatQuery(0, 0), "INVALID_PAGE_SIZE", "Invalid page size", "$PATH&limit=0"),
                 FailureScenario(InvalidCaseId("x"), seatQuery(0, 100), "INVALID_CASE_ID", "Invalid case id"),
                 FailureScenario(InvalidUserId("x"), seatQuery(0, 100), "INVALID_USER_ID", "Invalid user id"),
                 FailureScenario(
@@ -315,6 +315,6 @@ class SearchPhoneEntriesControllerTest : AbstractControllerTest() {
         private const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
         private const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/phone?seat=display"
     }
 }

@@ -1,6 +1,6 @@
 # Lists the characters of the case of a seat. imageUrl is a signed URL valid for 4 hours.
-# Authenticated only by the seat cookie part-<investigationId> (the Authorization header is ignored): register a seat first
+# Authenticated only by the seat cookie part-<investigationId>-<role> (the Authorization header is ignored): register a seat first
 # (register-lead.http) so the browser or the client holds the cookie, then set caseId and investigationId in http-client.env.json.
 
 ### Search characters (200)
-GET {{baseUrl}}/v1/api/cases/{{caseId}}/characters?investigationId={{investigationId}}
+GET {{baseUrl}}/v1/api/cases/{{caseId}}/characters?investigationId={{investigationId}}&seat=lead

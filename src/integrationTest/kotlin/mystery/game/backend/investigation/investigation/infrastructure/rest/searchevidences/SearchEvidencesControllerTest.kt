@@ -175,7 +175,7 @@ class SearchEvidencesControllerTest : AbstractControllerTest() {
         private const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val EVIDENCE_1 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01"
         private const val EVIDENCE_2 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/evidences"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/evidences?seat=lead"
         private val QUERY = SearchEvidencesQuery(INVESTIGATION_ID, OWNER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(

@@ -15,7 +15,10 @@ class SearchMembersController(
 ) : SearchMembersApi {
     private val mapper = SearchMembersApiMapper()
 
-    override fun searchMembers(investigationId: String): Flow<MemberResponse> =
+    override fun searchMembers(
+        investigationId: String,
+        seat: String,
+    ): Flow<MemberResponse> =
         flow {
             val participant = authenticatedParticipant()
             check(participant.investigationId == canonicalUuid(investigationId)) {

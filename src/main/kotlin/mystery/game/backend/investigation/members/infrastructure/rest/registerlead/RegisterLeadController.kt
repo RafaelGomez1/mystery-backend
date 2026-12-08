@@ -8,6 +8,7 @@ import mystery.game.backend.shared.rest.currentExchange
 import mystery.game.backend.shared.rest.partCookieName
 import mystery.game.backend.shared.rest.respondWithStatus
 import mystery.game.backend.shared.rest.setPartCookie
+import mystery.game.backend.shared.security.ParticipantRole
 import mystery.game.backend.shared.security.authenticatedUserId
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.RestController
@@ -21,10 +22,10 @@ class RegisterLeadController(
     override suspend fun registerLead(
         investigationId: String,
     ): MemberResponse {
-        val existingToken = currentExchange().request.cookies.getFirst(partCookieName(investigationId))?.value
+        val existingToken = currentExchange().request.cookies.getFirst(partCookieName(investigationId, ParticipantRole.LEAD))?.value
         val registration = handler.handle(mapper.toCommand(investigationId, authenticatedUserId(), existingToken))
         when (registration) {
-            is MemberRegistration.Created -> setPartCookie(investigationId, registration.token.value)
+            is MemberRegistration.Created -> setPartCookie(investigationId, ParticipantRole.LEAD, registration.token.value)
             is MemberRegistration.Existing -> respondWithStatus(HttpStatus.OK)
         }
         return mapper.toResponse(registration.member)

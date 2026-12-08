@@ -1,5 +1,5 @@
 # The culprit and the walkthrough, for the display screen only. The caller is identified only by the HttpOnly seat cookie
-# `part-<investigationId>` that register-display.http sets: the IntelliJ HTTP client keeps it in its cookie jar and sends it on the next calls
+# `part-<investigationId>-<role>` that register-display.http sets: the IntelliJ HTTP client keeps it in its cookie jar and sends it on the next calls
 # to the same host. The Authorization header is ignored here, and a lead or detective seat is answered 403 FORBIDDEN. Run the API
 # locally with COOKIE_SECURE=false, otherwise the jar will not send the cookie back over http.
 #
@@ -8,7 +8,7 @@
 # event arrives on the event stream, and again after a refresh when the investigation shows FINISHED with accusationAttemptsLeft 0.
 
 ### The culprit and the walkthrough (200)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/culprit
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/culprit?seat=display
 Accept: application/json
 
 > {%
@@ -20,9 +20,9 @@ Accept: application/json
 %}
 
 ### Attempts not exhausted (409 ACCUSATION_ATTEMPTS_NOT_EXHAUSTED)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/culprit
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/culprit?seat=display
 Accept: application/json
 
 ### Without a seat cookie for this investigation (401 UNAUTHORIZED)
-GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/culprit
+GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/culprit?seat=display
 Accept: application/json

@@ -24,7 +24,10 @@ class ParticipantAuthenticationManager(
         mono {
             val credentials = authentication as PartCredentials
             val authenticated = handler.handle(AuthenticateMemberQuery(credentials.token))
-            if (authenticated == null || !authenticated.member.belongsTo(credentials.investigationId)) {
+            if (authenticated == null ||
+                !authenticated.member.belongsTo(credentials.investigationId) ||
+                authenticated.member.role.toParticipantRole() != credentials.role
+            ) {
                 throw BadCredentialsException("The seat cookie is not valid for this investigation")
             }
             authenticated.toAuthentication()

@@ -175,7 +175,7 @@ class SearchBoardNotesControllerTest : AbstractControllerTest() {
         const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
         const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/board"
+        const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/board?seat=display"
         const val GENERAL_1 = "11111111-1111-4111-8111-111111111111"
         const val GENERAL_2 = "22222222-2222-4222-8222-222222222222"
         const val BOB_1 = "33333333-3333-4333-8333-333333333333"

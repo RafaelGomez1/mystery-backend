@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events
 
+import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -27,8 +28,8 @@ class AbandonInvestigationE2ETest : AbstractE2ETest() {
 
         val leadSeen = CompletableFuture<Unit>()
         val displaySeen = CompletableFuture<Unit>()
-        val leadStream = openStreamUntilClosed(client, investigationId, leadCookie, lastEventId = 2, firstEventSeen = leadSeen)
-        val displayStream = openStreamUntilClosed(client, investigationId, displayCookie, lastEventId = 2, firstEventSeen = displaySeen)
+        val leadStream = openStreamUntilClosed(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 2, firstEventSeen = leadSeen)
+        val displayStream = openStreamUntilClosed(client, investigationId, displayCookie, Seat.DISPLAY, lastEventId = 2, firstEventSeen = displaySeen)
         leadSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
         displaySeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
 
@@ -64,7 +65,7 @@ class AbandonInvestigationE2ETest : AbstractE2ETest() {
             .expectStatus().isCreated
             .expectBody(String::class.java)
             .returnResult()
-            .responseCookies.getFirst("part-$investigationId")!!.value
+            .responseCookies.getFirst(Seat.DISPLAY.cookieName(investigationId))!!.value
 
     private companion object {
         val TIMEOUT: Duration = Duration.ofSeconds(15)

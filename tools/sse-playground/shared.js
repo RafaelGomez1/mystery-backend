@@ -42,7 +42,7 @@ function mountPlayground({ role, title, registerPanel }) {
   const state = { source: null, lastId: null, seen: new Map(), ended: false };
   const apiBase = () => api;
   const investigationPath = () => `/v1/api/investigations/${byId("investigationId").value.trim()}`;
-  const streamUrl = (lastEventId) => `${apiBase()}${investigationPath()}/events${lastEventId == null ? "" : `?lastEventId=${lastEventId}`}`;
+  const streamUrl = (lastEventId) => `${apiBase()}${investigationPath()}/events?seat=${role.toLowerCase()}${lastEventId == null ? "" : `&lastEventId=${lastEventId}`}`;
 
   byId("investigationId").value = localStorage.getItem("investigationId") ?? "";
   byId("investigationId").onchange = () => localStorage.setItem("investigationId", byId("investigationId").value.trim());

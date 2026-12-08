@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.events
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.members.Seat
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
@@ -67,7 +68,7 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
         )
 
         val events =
-            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
+            openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(listOf("2", "4"), events.map { it.id() })

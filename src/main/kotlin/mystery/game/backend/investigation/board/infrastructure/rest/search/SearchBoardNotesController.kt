@@ -13,7 +13,10 @@ class SearchBoardNotesController(
 ) : SearchBoardNotesApi {
     private val mapper = SearchBoardNotesApiMapper()
 
-    override suspend fun searchBoardNotes(investigationId: String): BoardNotesResponse {
+    override suspend fun searchBoardNotes(
+        investigationId: String,
+        seat: String,
+    ): BoardNotesResponse {
         val participant = authenticatedParticipant()
         check(participant.investigationId == canonicalUuid(investigationId)) {
             "The authenticated seat belongs to another investigation than the requested one"

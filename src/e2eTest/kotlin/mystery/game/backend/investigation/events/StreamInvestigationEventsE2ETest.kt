@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events
 
+import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -27,7 +28,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         recordStageUnlocked(owner, investigationId, missedStage)
 
         val replayedSeen = CompletableFuture<Unit>()
-        val received = openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = replayedSeen, count = 2)
+        val received = openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 1, firstEventSeen = replayedSeen, count = 2)
 
         replayedSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
         recordStageUnlocked(owner, investigationId, liveStage)
@@ -47,7 +48,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         recordStageUnlocked(owner, investigationId, stage)
 
         val events =
-            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 1)
+            openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 1)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertStreamed(events.single(), investigationId, sequence = 2, stage = stage, replayed = true)
@@ -76,10 +77,10 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
                 .expectStatus().isCreated
                 .expectBody(String::class.java)
                 .returnResult()
-        val displayCookie = registered.responseCookies.getFirst("part-$investigationId")!!.value
+        val displayCookie = registered.responseCookies.getFirst(Seat.DISPLAY.cookieName(investigationId))!!.value
 
         val events =
-            openStream(client, investigationId, displayCookie, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 2)
+            openStream(client, investigationId, displayCookie, Seat.DISPLAY, lastEventId = 0, firstEventSeen = CompletableFuture(), count = 2)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals("stage.solutionRevealed", events[0].event())
@@ -109,7 +110,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
         recordStageSolutionRevealed(owner, investigationId, recordedStage)
 
         val backlogSeen = CompletableFuture<Unit>()
-        val received = openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = backlogSeen, count = 2)
+        val received = openStream(client, investigationId, displayCookie, Seat.DISPLAY, lastEventId = 1, firstEventSeen = backlogSeen, count = 2)
         backlogSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
         owner.post().uri("/v1/api/investigations/$investigationId/board/notes")
             .contentType(MediaType.APPLICATION_JSON)
@@ -157,10 +158,10 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
                 .expectStatus().isCreated
                 .expectBody(String::class.java)
                 .returnResult()
-        val detectiveCookie = registered.responseCookies.getFirst("part-$investigationId")!!.value
+        val detectiveCookie = registered.responseCookies.getFirst(Seat.DETECTIVE.cookieName(investigationId))!!.value
         val detectiveId = JsonPath.read<String>(registered.responseBody!!, "$.id")
         val detectiveSeen = CompletableFuture<Unit>()
-        val detectiveStream = openStreamUntilClosed(client, investigationId, detectiveCookie, lastEventId = 0, firstEventSeen = detectiveSeen)
+        val detectiveStream = openStreamUntilClosed(client, investigationId, detectiveCookie, Seat.DETECTIVE, lastEventId = 0, firstEventSeen = detectiveSeen)
         detectiveSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
 
         owner.delete().uri("/v1/api/investigations/$investigationId/members/$detectiveId")
@@ -182,7 +183,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isCreated
             .expectBody(String::class.java)
             .returnResult()
-            .responseCookies.getFirst("part-$investigationId")!!.value
+            .responseCookies.getFirst(Seat.DISPLAY.cookieName(investigationId))!!.value
 
     private fun assertStreamed(
         event: ServerSentEvent<String>,

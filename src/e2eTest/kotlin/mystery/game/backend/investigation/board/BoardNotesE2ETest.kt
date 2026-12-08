@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.board
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.members.Seat
 import mystery.game.backend.investigation.members.partCookieOf
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.createCase
@@ -29,7 +30,7 @@ class BoardNotesE2ETest : AbstractE2ETest() {
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/board-notes-empty.json"),
-            readBoard(boardPath, investigationId, displayCookie),
+            readBoard(boardPath, investigationId, displayCookie, Seat.DISPLAY),
             JSONCompareMode.STRICT,
         )
 
@@ -53,7 +54,7 @@ class BoardNotesE2ETest : AbstractE2ETest() {
                 "generalNoteId" to generalNoteId,
                 "characterNoteId" to characterNoteId,
             ),
-            readBoard(boardPath, investigationId, displayCookie),
+            readBoard(boardPath, investigationId, displayCookie, Seat.DISPLAY),
             JSONCompareMode.STRICT,
         )
 
@@ -71,13 +72,13 @@ class BoardNotesE2ETest : AbstractE2ETest() {
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/board-notes-edited-and-removed.json", "generalNoteId" to generalNoteId),
-            readBoard(boardPath, investigationId, displayCookie),
+            readBoard(boardPath, investigationId, displayCookie, Seat.DISPLAY),
             JSONCompareMode.STRICT,
         )
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/board-notes-edited-and-removed.json", "generalNoteId" to generalNoteId),
-            readBoard(boardPath, investigationId, leadCookie),
+            readBoard(boardPath, investigationId, leadCookie, Seat.LEAD),
             JSONCompareMode.STRICT,
         )
     }
@@ -86,9 +87,10 @@ class BoardNotesE2ETest : AbstractE2ETest() {
         path: String,
         investigationId: String,
         cookie: String,
+        seat: Seat,
     ): String =
-        client.get().uri(path)
-            .cookie("part-$investigationId", cookie)
+        client.get().uri("$path?seat=${seat.role}")
+            .cookie(seat.cookieName(investigationId), cookie)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)
@@ -107,7 +109,7 @@ class BoardNotesE2ETest : AbstractE2ETest() {
                 .expectStatus().isCreated
                 .expectBody(String::class.java)
                 .returnResult()
-        return partCookieOf(result, investigationId).value
+        return partCookieOf(result, investigationId, Seat.DISPLAY).value
     }
 
     private fun registerLead(
@@ -120,7 +122,7 @@ class BoardNotesE2ETest : AbstractE2ETest() {
                 .expectStatus().isCreated
                 .expectBody(String::class.java)
                 .returnResult()
-        return partCookieOf(result, investigationId).value
+        return partCookieOf(result, investigationId, Seat.LEAD).value
     }
 
     private fun startInvestigation(

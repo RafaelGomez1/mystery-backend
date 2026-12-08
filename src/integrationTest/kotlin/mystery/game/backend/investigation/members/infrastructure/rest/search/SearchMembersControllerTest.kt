@@ -46,7 +46,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
             stubSeat(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(handler.handle(QUERY)).thenReturn(listOf(display(), detective()))
 
-            get()
+            get("display")
                 .expectStatus().isOk
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
                 .expectBody().json(
@@ -108,7 +108,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
 
     @Test
     fun `listing members without the seat cookie is answered with 401 and the handler is not called`() {
-        client.get().uri(PATH).accept(MediaType.APPLICATION_JSON).exchange()
+        client.get().uri("$PATH?seat=lead").accept(MediaType.APPLICATION_JSON).exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
 
@@ -120,7 +120,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         runTest {
             stubSeat(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-            get()
+            get("detective")
                 .expectStatus().isForbidden
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
                 .expectBody().json(errorJson("FORBIDDEN", "Forbidden"), JsonCompareMode.STRICT)
@@ -133,7 +133,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
             .thenReturn(AuthenticatedMember(member, CaseIdMother.of(CASE_ID), UserIdMother.of(USER_ID)))
     }
 
-    private fun get() = client.get().uri(PATH).cookie(COOKIE_NAME, TOKEN).accept(MediaType.APPLICATION_JSON).exchange()
+    private fun get(seat: String = "lead") = client.get().uri("$PATH?seat=$seat").cookie("$COOKIE_PREFIX-$seat", TOKEN).accept(MediaType.APPLICATION_JSON).exchange()
 
     private fun display() =
         MemberMother.display(
@@ -164,7 +164,7 @@ class SearchMembersControllerTest : AbstractControllerTest() {
         private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/members"
         private const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
         private const val TOKEN = "seat-token-value"
-        private const val COOKIE_NAME = "part-$INVESTIGATION_ID"
+        private const val COOKIE_PREFIX = "part-$INVESTIGATION_ID"
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private val QUERY = SearchMembersQuery(INVESTIGATION_ID, USER_ID)
 

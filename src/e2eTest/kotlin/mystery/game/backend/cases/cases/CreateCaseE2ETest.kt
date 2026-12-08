@@ -1,5 +1,6 @@
 package mystery.game.backend.cases.cases
 
+import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.investigation.events.idOf
 import mystery.game.backend.investigation.events.registerLead
@@ -102,8 +103,8 @@ class CreateCaseE2ETest : AbstractE2ETest() {
         val leadCookie = registerLead(owner, investigationId)
 
         val characters =
-            client.get().uri("/v1/api/cases/$caseId/characters?investigationId=$investigationId")
-                .cookie("part-$investigationId", leadCookie)
+            client.get().uri("/v1/api/cases/$caseId/characters?investigationId=$investigationId&seat=lead")
+                .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)

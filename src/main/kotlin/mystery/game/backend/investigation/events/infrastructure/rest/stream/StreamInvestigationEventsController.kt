@@ -27,6 +27,7 @@ class StreamInvestigationEventsController(
 
     override fun streamInvestigationEvents(
         investigationId: String,
+        seat: String,
         lastEventId: Long?,
         lastEventID: Long?,
     ): Flow<StreamedInvestigationEventSse> =

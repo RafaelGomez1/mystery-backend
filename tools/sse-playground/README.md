@@ -12,8 +12,8 @@ python3 tools/sse-playground/serve.py
 | Display | http://127.0.0.1:8002/display.html | different hostname, so a different cookie jar |
 | Detective | http://mystery.localhost:8003/detective.html | different hostname, so a different cookie jar |
 
-Seat cookies (`part-<investigationId>`) are scoped by hostname, not port, and a browser keeps one per investigation.
-Three ports on one hostname would make each registration replace the previous one, hence the three hostnames.
+Seat cookies (`part-<investigationId>-<role>`) are scoped by hostname, not port, and a browser keeps one per investigation and role.
+The three pages still use three hostnames to keep their sessions apart, and each request names its cookie with `seat=<role>`.
 Each page calls the API on its own hostname at port 8080. `*.localhost` resolves in Chrome and Firefox; in Safari
 use a private window or another browser profile for the third role.
 

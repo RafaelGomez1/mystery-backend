@@ -43,6 +43,7 @@ abstract class AbstractControllerTest {
     protected fun assertPartCookie(
         setCookieHeaders: List<String>?,
         investigationId: String,
+        role: String,
         token: String,
     ) {
         val header = assertNotNull(setCookieHeaders, "no Set-Cookie header").single()
@@ -50,7 +51,7 @@ abstract class AbstractControllerTest {
 
         assertEquals(
             setOf(
-                "part-$investigationId=$token",
+                "part-$investigationId-$role=$token",
                 "Path=/v1/api",
                 "Max-Age=86400",
                 "Secure",

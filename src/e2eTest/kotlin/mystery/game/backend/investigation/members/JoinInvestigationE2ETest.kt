@@ -36,7 +36,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
                 "/v1/api/investigations/members/detective",
                 FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to inviteCode),
             )
-        partCookieOf(detectiveResult, investigationId)
+        partCookieOf(detectiveResult, investigationId, Seat.DETECTIVE)
         val detective = detectiveResult.responseBody!!
         JSONAssert.assertEquals(
             FileLoaderForTest.load("members/responses/detective-registered.json", "investigationId" to investigationId),
@@ -53,7 +53,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
                 "/v1/api/investigations/members/display",
                 FileLoaderForTest.load("members/requests/register-display.json", "displayCode" to displayCode),
             )
-        partCookieOf(displayResult, investigationId)
+        partCookieOf(displayResult, investigationId, Seat.DISPLAY)
         val display = displayResult.responseBody!!
         JSONAssert.assertEquals(
             FileLoaderForTest.load("members/responses/display-registered.json", "investigationId" to investigationId),
@@ -141,9 +141,9 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
         investigationId: String,
         leadCookie: String,
     ): String =
-        client.get().uri("/v1/api/investigations/$investigationId/members")
+        client.get().uri("/v1/api/investigations/$investigationId/members?seat=lead")
             .accept(MediaType.APPLICATION_JSON)
-            .cookie("part-$investigationId", leadCookie)
+            .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)

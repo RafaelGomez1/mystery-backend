@@ -13,7 +13,10 @@ class FindInvestigationController(
 ) : FindInvestigationApi {
     private val mapper = FindInvestigationApiMapper()
 
-    override suspend fun findInvestigation(investigationId: String): InvestigationStateResponse {
+    override suspend fun findInvestigation(
+        investigationId: String,
+        seat: String,
+    ): InvestigationStateResponse {
         val participant = authenticatedParticipant()
         check(participant.investigationId == canonicalUuid(investigationId)) {
             "The authenticated seat belongs to another investigation than the requested one"

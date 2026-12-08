@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation
 
+import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.investigation.events.startInvestigation
@@ -43,8 +44,8 @@ class SearchEvidencesE2ETest : AbstractE2ETest() {
         investigationId: String,
         cookieValue: String,
     ): String =
-        client.get().uri("/v1/api/investigations/$investigationId/evidences")
-            .cookie("part-$investigationId", cookieValue)
+        client.get().uri("/v1/api/investigations/$investigationId/evidences?seat=lead")
+            .cookie(Seat.LEAD.cookieName(investigationId), cookieValue)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)

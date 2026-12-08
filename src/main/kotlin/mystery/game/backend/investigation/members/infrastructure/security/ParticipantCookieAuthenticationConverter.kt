@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.members.infrastructure.security
 
+import mystery.game.backend.shared.rest.participantRoleOfSeat
 import mystery.game.backend.shared.rest.partCookieName
 import org.springframework.security.core.Authentication
 import org.springframework.security.web.server.authentication.ServerAuthenticationConverter
@@ -23,7 +24,17 @@ class ParticipantCookieAuthenticationConverter(
                         InvestigationSource.InPath -> match.variables[INVESTIGATION_ID_PARAMETER]?.toString()
                         InvestigationSource.InQuery -> exchange.request.queryParams.getFirst(INVESTIGATION_ID_PARAMETER)
                     }?.takeIf { it.isNotBlank() }
-                val token = investigationId?.let { exchange.request.cookies.getFirst(partCookieName(it))?.value }?.takeIf { it.isNotBlank() }
-                if (investigationId == null || token == null) Mono.empty() else Mono.just<Authentication>(PartCredentials(investigationId, token))
+                val role = participantRoleOfSeat(exchange.request.queryParams.getFirst(SEAT_PARAMETER))
+                val token =
+                    if (investigationId == null || role == null) {
+                        null
+                    } else {
+                        exchange.request.cookies.getFirst(partCookieName(investigationId, role))?.value?.takeIf { it.isNotBlank() }
+                    }
+                if (investigationId == null || role == null || token == null) {
+                    Mono.empty()
+                } else {
+                    Mono.just<Authentication>(PartCredentials(investigationId, role, token))
+                }
             }
 }

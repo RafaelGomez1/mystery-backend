@@ -5,6 +5,8 @@ import mystery.game.backend.shared.security.ParticipantRole
 
 const val INVESTIGATION_ID_PARAMETER = "investigationId"
 
+const val SEAT_PARAMETER = "seat"
+
 sealed interface InvestigationSource {
     data object InPath : InvestigationSource
 

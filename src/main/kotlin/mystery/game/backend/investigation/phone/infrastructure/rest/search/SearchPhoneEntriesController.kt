@@ -15,6 +15,7 @@ class SearchPhoneEntriesController(
 
     override suspend fun searchPhoneEntries(
         investigationId: String,
+        seat: String,
         after: Int?,
         limit: Int?,
     ): PhoneEntriesResponse {

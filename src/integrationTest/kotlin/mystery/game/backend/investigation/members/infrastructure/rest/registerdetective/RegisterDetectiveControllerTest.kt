@@ -54,7 +54,7 @@ class RegisterDetectiveControllerTest : AbstractControllerTest() {
                     JsonCompareMode.STRICT,
                 )
                 .returnResult()
-                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, TOKEN) }
+                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, "detective", TOKEN) }
         }
 
     @ParameterizedTest
