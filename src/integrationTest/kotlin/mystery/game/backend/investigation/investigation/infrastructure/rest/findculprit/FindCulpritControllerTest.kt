@@ -163,7 +163,7 @@ class FindCulpritControllerTest : AbstractControllerTest() {
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
         private const val OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/culprit"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/culprit?seat=display"
         private val QUERY = FindCulpritQuery(INVESTIGATION_ID, OWNER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(

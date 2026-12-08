@@ -1,5 +1,5 @@
 # The notes of the board of an investigation, for the display screen and the lead. The caller is identified only by the HttpOnly seat cookie
-# `part-<investigationId>` that register-display.http sets: the IntelliJ HTTP client keeps it in its cookie jar and sends it on the next calls
+# `part-<investigationId>-<role>` that register-display.http sets: the IntelliJ HTTP client keeps it in its cookie jar and sends it on the next calls
 # to the same host. The Authorization header is ignored here, and a detective seat is answered 403 FORBIDDEN. Run the API
 # locally with COOKIE_SECURE=false, otherwise the jar will not send the cookie back over http.
 #
@@ -7,9 +7,9 @@
 # they were added in and the character groups follow the order of their first note.
 
 ### The board (200)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/board
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/board?seat=display
 Accept: application/json
 
 ### Without a seat cookie for this investigation (401 UNAUTHORIZED)
-GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/board
+GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/board?seat=display
 Accept: application/json

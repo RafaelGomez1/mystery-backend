@@ -46,7 +46,7 @@ class RegisterLeadControllerTest : AbstractControllerTest() {
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
                 .expectBody().json(LEAD_JSON, JsonCompareMode.STRICT)
                 .returnResult()
-                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, TOKEN) }
+                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, "lead", TOKEN) }
         }
 
     @Test
@@ -71,7 +71,7 @@ class RegisterLeadControllerTest : AbstractControllerTest() {
                 .expectStatus().isCreated
                 .expectBody().json(LEAD_JSON, JsonCompareMode.STRICT)
                 .returnResult()
-                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, TOKEN) }
+                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, "lead", TOKEN) }
         }
 
     @Test
@@ -80,19 +80,30 @@ class RegisterLeadControllerTest : AbstractControllerTest() {
             Mockito.`when`(handler.handle(COMMAND_WITHOUT_COOKIE))
                 .thenReturn(MemberRegistration.Created(lead(), MemberTokenMother.of(TOKEN)))
 
-            post(EXISTING_TOKEN, cookieName = "part-$OTHER_INVESTIGATION_ID")
+            post(EXISTING_TOKEN, cookieName = "part-$OTHER_INVESTIGATION_ID-lead")
                 .expectStatus().isCreated
                 .returnResult(String::class.java)
-                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, TOKEN) }
+                .let { assertPartCookie(it.responseHeaders[HttpHeaders.SET_COOKIE], INVESTIGATION_ID, "lead", TOKEN) }
         }
 
     @Test
-    fun `the legacy part cookie name is not forwarded`() =
+    fun `the cookie without the role in its name is not forwarded`() =
         runTest {
             Mockito.`when`(handler.handle(COMMAND_WITHOUT_COOKIE))
                 .thenReturn(MemberRegistration.Created(lead(), MemberTokenMother.of(TOKEN)))
 
+            post(EXISTING_TOKEN, cookieName = "part-$INVESTIGATION_ID").expectStatus().isCreated
             post(EXISTING_TOKEN, cookieName = "part").expectStatus().isCreated
+        }
+
+    @Test
+    fun `the cookie of another role of the investigation is not forwarded`() =
+        runTest {
+            Mockito.`when`(handler.handle(COMMAND_WITHOUT_COOKIE))
+                .thenReturn(MemberRegistration.Created(lead(), MemberTokenMother.of(TOKEN)))
+
+            post(EXISTING_TOKEN, cookieName = "part-$INVESTIGATION_ID-display").expectStatus().isCreated
+            post(EXISTING_TOKEN, cookieName = "part-$INVESTIGATION_ID-detective").expectStatus().isCreated
         }
 
     @ParameterizedTest
@@ -138,7 +149,7 @@ class RegisterLeadControllerTest : AbstractControllerTest() {
 
     private fun post(
         cookie: String? = null,
-        cookieName: String = "part-$INVESTIGATION_ID",
+        cookieName: String = "part-$INVESTIGATION_ID-lead",
     ): WebTestClient.ResponseSpec =
         client.mutateWith(jwtWithScopes(USER_ID, "members:register-lead")).post().uri(PATH)
             .cookies { jar -> cookie?.let { jar.add(cookieName, it) } }

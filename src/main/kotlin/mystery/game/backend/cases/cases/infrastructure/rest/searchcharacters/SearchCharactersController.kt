@@ -18,6 +18,7 @@ class SearchCharactersController(
     override fun searchCharacters(
         caseId: String,
         investigationId: String,
+        seat: String,
     ): Flow<CaseCharacterResponse> =
         flow {
             val participant = authenticatedParticipant()

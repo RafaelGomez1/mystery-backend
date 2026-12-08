@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events
 
+import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.Configuration
 import com.jayway.jsonpath.JsonPath
 import com.jayway.jsonpath.Option
@@ -27,7 +28,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val displayCookie = registerDisplay(client, investigationId, JsonPath.read(investigation, "$.displayCode"))
         val seen = CompletableFuture<Unit>()
-        val stream = openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = seen, count = 4)
+        val stream = openStream(client, investigationId, displayCookie, Seat.DISPLAY, lastEventId = 1, firstEventSeen = seen, count = 4)
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal")
             .exchange()
@@ -90,7 +91,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isNoContent
 
         val afterHint =
-            openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
+            openStream(client, investigationId, displayCookie, Seat.DISPLAY, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(listOf("stage.hintRevealed", "phone.messageReceived"), afterHint.map { it.event() })
@@ -109,7 +110,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isNoContent
 
         val all =
-            openStream(client, investigationId, displayCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 5)
+            openStream(client, investigationId, displayCookie, Seat.DISPLAY, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 5)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(
@@ -133,7 +134,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             all[4].data(),
             JSONCompareMode.LENIENT,
         )
-        val afterFirst = readPhone(investigationId, displayCookie, "?after=1&limit=10")
+        val afterFirst = readPhone(investigationId, displayCookie, "&after=1&limit=10")
         JSONAssert.assertEquals(
             FileLoaderForTest.load("phone/responses/phone-entries-call-only.json", "phoneEventId" to "p3"),
             withoutGeneratedValues(afterFirst),
@@ -174,7 +175,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
             .expectStatus().isNoContent
 
         val events =
-            openStream(client, investigationId, leadCookie, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
+            openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         assertEquals(listOf("stage.hintRevealed", "stage.solutionRevealed"), events.map { it.event() })
@@ -185,8 +186,8 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
         cookieValue: String,
         query: String = "",
     ): String =
-        client.get().uri("/v1/api/investigations/$investigationId/phone$query")
-            .cookie("part-$investigationId", cookieValue)
+        client.get().uri("/v1/api/investigations/$investigationId/phone?seat=display$query")
+            .cookie(Seat.DISPLAY.cookieName(investigationId), cookieValue)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)

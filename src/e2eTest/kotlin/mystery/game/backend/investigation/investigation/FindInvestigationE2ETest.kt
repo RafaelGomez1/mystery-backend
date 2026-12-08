@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.investigation.events.idOf
 import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.investigation.events.startInvestigation
+import mystery.game.backend.investigation.members.Seat
 import mystery.game.backend.investigation.members.partCookieOf
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -30,11 +31,11 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         val displayCookie = registerDisplay(investigationId, displayCode)
         val detectiveCookie = registerDetective(owner, investigationId)
 
-        val detectiveBefore = read(investigationId, detectiveCookie)
+        val detectiveBefore = read(investigationId, detectiveCookie, Seat.DETECTIVE)
         JSONAssert.assertEquals(detectiveFile(investigationId, caseId), detectiveBefore, JSONCompareMode.LENIENT)
         assertHiddenFromDetective(detectiveBefore)
         OffsetDateTime.parse(JsonPath.read<String>(detectiveBefore, "$.startedAt"))
-        val displayBefore = read(investigationId, displayCookie)
+        val displayBefore = read(investigationId, displayCookie, Seat.DISPLAY)
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "investigation/responses/investigation-state-display-before-reveals.json",
@@ -53,18 +54,66 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal").exchange().expectStatus().isNoContent
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/reveal").exchange().expectStatus().isNoContent
 
-        val displayAfter = read(investigationId, displayCookie)
+        val displayAfter = read(investigationId, displayCookie, Seat.DISPLAY)
         JSONAssert.assertEquals(afterRevealsFile(investigationId, caseId), displayAfter, JSONCompareMode.LENIENT)
         assertEquals(1, JsonPath.read<List<Any>>(displayAfter, "$.currentStage.hints[?(@.revealed == true)]").size)
-        val leadAfter = read(investigationId, leadCookie)
+        val leadAfter = read(investigationId, leadCookie, Seat.LEAD)
         JSONAssert.assertEquals(afterRevealsFile(investigationId, caseId), leadAfter, JSONCompareMode.LENIENT)
         assertNoInternalIdentifiers(displayAfter)
         assertNoInternalIdentifiers(leadAfter)
 
-        val detectiveAfter = read(investigationId, detectiveCookie)
+        val detectiveAfter = read(investigationId, detectiveCookie, Seat.DETECTIVE)
         JSONAssert.assertEquals(detectiveAfterHintFile(investigationId, caseId), detectiveAfter, JSONCompareMode.LENIENT)
         assertHiddenFromDetective(detectiveAfter)
         assertNoInternalIdentifiers(detectiveAfter)
+    }
+
+    @Test
+    fun `a browser holding the three seat cookies of one investigation is served as the seat each request names`() {
+        val ownerId = UUID.randomUUID().toString()
+        val owner = clientAuthenticatedAs(ownerId)
+        val investigation = startInvestigation(owner, ownerId)
+        val investigationId = idOf(investigation)
+        val stage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
+        val leadCookie = registerLead(owner, investigationId)
+        val displayCookie = registerDisplay(investigationId, displayCode)
+        val detectiveCookie = registerDetective(owner, investigationId)
+        owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal").exchange().expectStatus().isNoContent
+        val browser = { seat: String, path: String ->
+            client.get().uri("/v1/api/investigations/$investigationId$path?seat=$seat")
+                .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
+                .cookie(Seat.DISPLAY.cookieName(investigationId), displayCookie)
+                .cookie(Seat.DETECTIVE.cookieName(investigationId), detectiveCookie)
+                .exchange()
+        }
+        val hints = { seat: String ->
+            JsonPath.read<List<Any>>(
+                browser(seat, "").expectStatus().isOk.expectBody(String::class.java).returnResult().responseBody!!,
+                "$.currentStage.hints",
+            )
+        }
+
+        assertEquals(2, hints("lead").size)
+        assertEquals(2, hints("display").size)
+        assertEquals(1, hints("detective").size)
+        browser("lead", "/members").expectStatus().isOk
+        browser("display", "/members").expectStatus().isOk
+        browser("detective", "/members").expectStatus().isForbidden
+        browser("lead", "/phone").expectStatus().isForbidden
+        browser("display", "/phone").expectStatus().isOk
+        client.get().uri("/v1/api/investigations/$investigationId")
+            .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
+            .exchange().expectStatus().isUnauthorized
+        client.get().uri("/v1/api/investigations/$investigationId?seat=display")
+            .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
+            .exchange().expectStatus().isUnauthorized
+        client.get().uri("/v1/api/investigations/$investigationId?seat=admin")
+            .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
+            .exchange().expectStatus().isUnauthorized
+        client.get().uri("/v1/api/investigations/$investigationId?seat=lead")
+            .cookie(Seat.LEAD.cookieName(investigationId), displayCookie)
+            .exchange().expectStatus().isUnauthorized
     }
 
     private fun detectiveFile(
@@ -119,9 +168,10 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
     private fun read(
         investigationId: String,
         cookieValue: String,
+        seat: Seat,
     ): String =
-        client.get().uri("/v1/api/investigations/$investigationId")
-            .cookie("part-$investigationId", cookieValue)
+        client.get().uri("/v1/api/investigations/$investigationId?seat=${seat.role}")
+            .cookie(seat.cookieName(investigationId), cookieValue)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)
@@ -140,7 +190,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
                 .expectStatus().isCreated
                 .expectBody(String::class.java)
                 .returnResult()
-        return partCookieOf(result, investigationId).value
+        return partCookieOf(result, investigationId, Seat.DISPLAY).value
     }
 
     private fun registerDetective(
@@ -162,7 +212,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
                 .expectStatus().isCreated
                 .expectBody(String::class.java)
                 .returnResult()
-        return partCookieOf(result, investigationId).value
+        return partCookieOf(result, investigationId, Seat.DETECTIVE).value
     }
 
     private companion object {

@@ -575,7 +575,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         private const val HINT_2 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e03"
         private const val HINT_3 = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e05"
         private const val ATTEMPTS_LEFT = 1
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID?seat=lead"
         private val QUERY = FindInvestigationQuery(INVESTIGATION_ID, OWNER_ID)
         private val STARTED_AT = OffsetDateTime.parse("2026-11-28T09:00:00Z")
         private val ACCUSATION_STARTED_AT = OffsetDateTime.parse("2026-11-28T11:30:00Z")

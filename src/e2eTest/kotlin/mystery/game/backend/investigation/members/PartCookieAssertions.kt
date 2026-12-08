@@ -8,11 +8,23 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+enum class Seat {
+    LEAD,
+    DISPLAY,
+    DETECTIVE,
+    ;
+
+    val role: String get() = name.lowercase()
+
+    fun cookieName(investigationId: String): String = "part-$investigationId-$role"
+}
+
 fun partCookieOf(
     result: EntityExchangeResult<*>,
     investigationId: String,
+    seat: Seat,
 ): ResponseCookie {
-    val cookie = assertNotNull(result.responseCookies.getFirst("part-$investigationId"), "the response sets no part cookie")
+    val cookie = assertNotNull(result.responseCookies.getFirst(seat.cookieName(investigationId)), "the response sets no part cookie")
     assertTrue(cookie.value.isNotBlank())
     assertTrue(cookie.isHttpOnly)
     assertTrue(cookie.isSecure)
@@ -26,6 +38,7 @@ fun partCookieOf(
 fun assertNoPartCookie(
     result: EntityExchangeResult<*>,
     investigationId: String,
+    seat: Seat,
 ) {
-    assertNull(result.responseCookies.getFirst("part-$investigationId"), "the response must not set a part cookie")
+    assertNull(result.responseCookies.getFirst(seat.cookieName(investigationId)), "the response must not set a part cookie")
 }

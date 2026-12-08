@@ -31,14 +31,14 @@ class RegisterLeadE2ETest : AbstractE2ETest() {
         )
         val leadId = UUID.fromString(JsonPath.read<String>(lead, "$.id")).toString()
         OffsetDateTime.parse(JsonPath.read<String>(lead, "$.registeredAt"))
-        val cookie = partCookieOf(created, investigationId)
+        val cookie = partCookieOf(created, investigationId, Seat.LEAD)
 
         val again =
-            owner.post().uri(path).cookie("part-$investigationId", cookie.value).exchange()
+            owner.post().uri(path).cookie(Seat.LEAD.cookieName(investigationId), cookie.value).exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)
                 .returnResult()
-        assertNoPartCookie(again, investigationId)
+        assertNoPartCookie(again, investigationId, Seat.LEAD)
         JSONAssert.assertEquals(
             FileLoaderForTest.load("members/responses/lead-registered.json", "investigationId" to investigationId),
             again.responseBody!!,
@@ -54,17 +54,17 @@ class RegisterLeadE2ETest : AbstractE2ETest() {
         val investigationId = JsonPath.read<String>(startInvestigation(owner, ownerId), "$.id")
         val path = "/v1/api/investigations/$investigationId/members/lead"
         val first = owner.post().uri(path).exchange().expectStatus().isCreated.expectBody(String::class.java).returnResult()
-        val oldCookie = partCookieOf(first, investigationId)
+        val oldCookie = partCookieOf(first, investigationId, Seat.LEAD)
 
         val second = owner.post().uri(path).exchange().expectStatus().isCreated.expectBody(String::class.java).returnResult()
-        val newCookie = partCookieOf(second, investigationId)
+        val newCookie = partCookieOf(second, investigationId, Seat.LEAD)
 
         assertNotEquals(oldCookie.value, newCookie.value)
         assertNotEquals(JsonPath.read<String>(first.responseBody!!, "$.id"), JsonPath.read<String>(second.responseBody!!, "$.id"))
         val members =
-            owner.get().uri("/v1/api/investigations/$investigationId/members")
+            owner.get().uri("/v1/api/investigations/$investigationId/members?seat=lead")
                 .accept(MediaType.APPLICATION_JSON)
-                .cookie("part-$investigationId", newCookie.value)
+                .cookie(Seat.LEAD.cookieName(investigationId), newCookie.value)
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)

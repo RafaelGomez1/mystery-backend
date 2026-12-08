@@ -1,12 +1,12 @@
 # List the members of an investigation, ordered by registration time.
-# The caller is identified only by the HttpOnly seat cookie `part-<investigationId>` that register-lead.http or register-display.http sets: the
+# The caller is identified only by the HttpOnly seat cookie `part-<investigationId>-<role>` that register-lead.http or register-display.http sets: the
 # IntelliJ HTTP client keeps it in its cookie jar and sends it on the next calls to the same host. The Authorization header is ignored here, and a
 # detective seat is answered 403 FORBIDDEN. Run the API locally with COOKIE_SECURE=false, otherwise the jar will not send the cookie back over http.
 #
 # The member.joined and member.removed events on the event stream tell the display and the lead when the list changed; they then read it again here.
 
 ### Members (200)
-GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/members
+GET {{baseUrl}}/v1/api/investigations/{{investigationId}}/members?seat=lead
 Accept: application/json
 
 > {%
@@ -17,7 +17,7 @@ Accept: application/json
 %}
 
 ### Without a seat cookie for this investigation (401 UNAUTHORIZED)
-GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/members
+GET {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/members?seat=lead
 Accept: application/json
 
 > {%

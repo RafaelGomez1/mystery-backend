@@ -227,7 +227,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 7, limit = 100, revealed(8))
             stubSearch(after = 8, limit = 100)
 
-            val event = firstEvent(stream("$PATH?lastEventId=3", ParticipantRole.LEAD, lastEventIdHeader = "7"))
+            val event = firstEvent(stream("$PATH&lastEventId=3", ParticipantRole.LEAD, lastEventIdHeader = "7"))
 
             assertEquals("8", event.id())
         }
@@ -243,7 +243,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                 Mockito.`when`(searchHandler.handle(SearchInvestigationEventsQuery(INVESTIGATION_ID, scenario.lastEventId, 1)))
                     .thenThrow(scenario.exception)
             }
-            val uri = scenario.lastEventId?.let { "$PATH?lastEventId=$it" } ?: PATH
+            val uri = scenario.lastEventId?.let { "$PATH&lastEventId=$it" } ?: PATH
 
             participant(ParticipantRole.DISPLAY).get().uri(uri).accept(MediaType.TEXT_EVENT_STREAM).exchange()
                 .expectStatus().isEqualTo(scenario.status)
@@ -287,7 +287,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a non numeric lastEventId is answered with 400 INVALID_REQUEST`() {
-        participant(ParticipantRole.DISPLAY).get().uri("$PATH?lastEventId=abc").accept(MediaType.TEXT_EVENT_STREAM).exchange()
+        participant(ParticipantRole.DISPLAY).get().uri("$PATH&lastEventId=abc").accept(MediaType.TEXT_EVENT_STREAM).exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -860,7 +860,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
  const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
  const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events"
+        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events?seat=lead"
 
         private fun errorJson(
             code: String,

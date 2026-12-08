@@ -44,6 +44,7 @@ import mystery.game.backend.investigation.members.application.search.SearchMembe
 import mystery.game.backend.investigation.members.application.search.SearchMembersQueryHandler
 import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.members.domain.Member
+import mystery.game.backend.investigation.members.domain.MemberRole
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
 import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
 import mystery.game.backend.investigation.members.mother.MemberMother
@@ -137,7 +138,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             stubEvents()
 
-            val event = firstEvent(stream(cookie = COOKIE_NAME to TOKEN))
+            val event = firstEvent(stream(cookie = LEAD_COOKIE to TOKEN))
 
             assertEquals("1", event.id())
         }
@@ -148,7 +149,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             stubAuthentication(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             stubEvents()
 
-            val event = firstEvent(stream(cookie = COOKIE_NAME to TOKEN))
+            val event = firstEvent(stream(cookie = DETECTIVE_COOKIE to TOKEN))
 
             assertEquals("2", event.id())
         }
@@ -162,7 +163,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie of another investigation is not used`() {
-        stream(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+        stream(cookie = "part-$OTHER_INVESTIGATION_ID-lead" to TOKEN)
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -183,7 +184,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(OTHER_INVESTIGATION_ID)))
 
-            stream(cookie = COOKIE_NAME to TOKEN)
+            stream(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -195,7 +196,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenReturn(null)
 
-            stream(cookie = COOKIE_NAME to TOKEN)
+            stream(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -207,7 +208,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenThrow(IllegalStateException("database down"))
 
-            stream(cookie = COOKIE_NAME to TOKEN)
+            stream(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(
                     """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}""",
@@ -224,8 +225,8 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             stubEvents(INVESTIGATION_ID)
 
             val response =
-                client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/events").accept(MediaType.TEXT_EVENT_STREAM)
-                    .cookie("part-$INVESTIGATION_ID", TOKEN)
+                client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/events?seat=lead").accept(MediaType.TEXT_EVENT_STREAM)
+                    .cookie(LEAD_COOKIE, TOKEN)
                     .exchange()
 
             assertEquals("1", firstEvent(response).id())
@@ -243,7 +244,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `a bearer token alone does not open the stream`() {
-        client.get().uri(EVENTS_PATH).accept(MediaType.TEXT_EVENT_STREAM)
+        client.get().uri("$EVENTS_PATH?seat=lead").accept(MediaType.TEXT_EVENT_STREAM)
             .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
@@ -258,7 +259,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, CASE_ID, OWNER_ID, 0, 100))).thenReturn(PhoneEntriesPage(emptyList(), emptyMap()))
             stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-            phone(cookie = COOKIE_NAME to TOKEN)
+            phone(cookie = DISPLAY_COOKIE to TOKEN)
                 .expectStatus().isOk
                 .expectBody().json("""{"entries": []}""", JsonCompareMode.STRICT)
         }
@@ -272,7 +273,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             ).forEach { member ->
                 stubAuthentication(member)
 
-                phone(cookie = COOKIE_NAME to TOKEN)
+                phone(cookie = cookieOf(member) to TOKEN)
                     .expectStatus().isForbidden
                     .expectHeader().contentType(MediaType.APPLICATION_JSON)
                     .expectBody().json(
@@ -293,7 +294,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie of another investigation does not open the phone`() {
-        phone(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+        phone(cookie = "part-$OTHER_INVESTIGATION_ID-lead" to TOKEN)
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -314,7 +315,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(OTHER_INVESTIGATION_ID)))
 
-            phone(cookie = COOKIE_NAME to TOKEN)
+            phone(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -333,7 +334,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `a bearer token alone does not open the phone`() {
-        client.get().uri(PHONE_PATH)
+        client.get().uri("$PHONE_PATH?seat=lead")
             .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
@@ -348,8 +349,8 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
             Mockito.`when`(searchPhoneHandler.handle(SearchPhoneEntriesQuery(INVESTIGATION_ID, CASE_ID, OWNER_ID, 0, 100))).thenReturn(PhoneEntriesPage(emptyList(), emptyMap()))
 
-            client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/phone")
-                .cookie(COOKIE_NAME, TOKEN)
+            client.get().uri("/v1/api/investigations/${INVESTIGATION_ID.uppercase()}/phone?seat=display")
+                .cookie(DISPLAY_COOKIE, TOKEN)
                 .exchange()
                 .expectStatus().isOk
         }
@@ -359,7 +360,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenThrow(IllegalStateException("database down"))
 
-            phone(cookie = COOKIE_NAME to TOKEN)
+            phone(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(
                     """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}""",
@@ -372,11 +373,11 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     @Test
     fun `the seat cookie does not open other paths below the phone or a write to it`() {
         listOf("$PHONE_PATH/extra", "$PHONE_PATH/entries").forEach { path ->
-            client.get().uri(path).cookie(COOKIE_NAME, TOKEN).exchange()
+            client.get().uri(path).cookie(LEAD_COOKIE, TOKEN).exchange()
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
         }
-        client.post().uri(PHONE_PATH).cookie(COOKIE_NAME, TOKEN).exchange()
+        client.post().uri(PHONE_PATH).cookie(LEAD_COOKIE, TOKEN).exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -386,7 +387,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     @Test
     fun `the seat cookie alone does not open the other paths of the investigation`() {
         client.delete().uri("/v1/api/investigations/$INVESTIGATION_ID/members/$MEMBER_ID")
-            .cookie(COOKIE_NAME, TOKEN)
+            .cookie(LEAD_COOKIE, TOKEN)
             .exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
@@ -405,7 +406,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             ).forEach { member ->
                 stubAuthentication(member)
 
-                members(cookie = COOKIE_NAME to TOKEN)
+                members(cookie = cookieOf(member) to TOKEN)
                     .expectStatus().isOk
                     .expectBody().json("[]", JsonCompareMode.STRICT)
             }
@@ -416,7 +417,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             stubAuthentication(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-            members(cookie = COOKIE_NAME to TOKEN)
+            members(cookie = DETECTIVE_COOKIE to TOKEN)
                 .expectStatus().isForbidden
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
                 .expectBody().json(
@@ -436,7 +437,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie of another investigation does not open the members`() {
-        members(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+        members(cookie = "part-$OTHER_INVESTIGATION_ID-lead" to TOKEN)
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -445,7 +446,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `a bearer token alone does not open the members`() {
-        client.get().uri(MEMBERS_PATH)
+        client.get().uri("$MEMBERS_PATH?seat=lead")
             .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
@@ -465,7 +466,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             ).forEach { member ->
                 stubAuthentication(member)
 
-                characters(cookie = COOKIE_NAME to TOKEN)
+                characters(cookie = cookieOf(member) to TOKEN)
                     .expectStatus().isOk
                     .expectBody().json(
                         """[{"id": "ada", "name": "Ada", "imageUrl": "https://placeholder.test/ada.png"}]""",
@@ -484,7 +485,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     @Test
     fun `a characters request that does not name the investigation is unauthorized even with a seat cookie`() {
         listOf(CHARACTERS_PATH, "$CHARACTERS_PATH?investigationId=", "$CHARACTERS_PATH?investigationId=not-a-uuid").forEach { uri ->
-            client.get().uri(uri).cookie(COOKIE_NAME, TOKEN).exchange()
+            client.get().uri(uri).cookie(LEAD_COOKIE, TOKEN).exchange()
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
         }
@@ -494,7 +495,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie of another investigation does not open the characters`() {
-        characters(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+        characters(cookie = "part-$OTHER_INVESTIGATION_ID-lead" to TOKEN)
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -506,7 +507,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(OTHER_INVESTIGATION_ID)))
 
-            characters(cookie = COOKIE_NAME to TOKEN)
+            characters(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -515,7 +516,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `a bearer token alone does not open the characters`() {
-        client.get().uri(CHARACTERS_URI)
+        client.get().uri("$CHARACTERS_URI&seat=lead")
             .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
@@ -526,8 +527,8 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie does not open other paths below the cases`() {
-        client.get().uri("/v1/api/cases").cookie(COOKIE_NAME, TOKEN).exchange().expectStatus().isUnauthorized
-        client.get().uri("/v1/api/cases/$CASE_ID/characters/extra?investigationId=$INVESTIGATION_ID").cookie(COOKIE_NAME, TOKEN).exchange()
+        client.get().uri("/v1/api/cases").cookie(LEAD_COOKIE, TOKEN).exchange().expectStatus().isUnauthorized
+        client.get().uri("/v1/api/cases/$CASE_ID/characters/extra?investigationId=$INVESTIGATION_ID").cookie(LEAD_COOKIE, TOKEN).exchange()
             .expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(authenticateHandler, searchCharactersHandler)
@@ -545,7 +546,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             ).forEach { member ->
                 stubAuthentication(member)
 
-                board(cookie = COOKIE_NAME to TOKEN)
+                board(cookie = cookieOf(member) to TOKEN)
                     .expectStatus().isOk
                     .expectBody().json("""{"generalNotes": [], "characterNotes": []}""", JsonCompareMode.STRICT)
             }
@@ -556,7 +557,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             stubAuthentication(MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-            board(cookie = COOKIE_NAME to TOKEN)
+            board(cookie = DETECTIVE_COOKIE to TOKEN)
                 .expectStatus().isForbidden
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
                 .expectBody().json(
@@ -576,7 +577,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie of another investigation does not open the board`() {
-        board(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+        board(cookie = "part-$OTHER_INVESTIGATION_ID-lead" to TOKEN)
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -585,7 +586,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `a bearer token alone does not open the board`() {
-        client.get().uri(BOARD_PATH)
+        client.get().uri("$BOARD_PATH?seat=lead")
             .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
@@ -599,7 +600,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenThrow(IllegalStateException("database down"))
 
-            board(cookie = COOKIE_NAME to TOKEN)
+            board(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(
                     """{"timestamp": "$NOW_JSON", "code": "INTERNAL_SERVER_ERROR", "error": "Unexpected error"}""",
@@ -612,18 +613,18 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     @Test
     fun `the seat cookie without a bearer token does not write to the board`() {
         client.post().uri(BOARD_NOTES_PATH)
-            .cookie(COOKIE_NAME, TOKEN)
+            .cookie(LEAD_COOKIE, TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"noteId": "5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68", "text": "A note"}""")
             .exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
-        client.patch().uri("$BOARD_NOTES_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN)
+        client.patch().uri("$BOARD_NOTES_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(LEAD_COOKIE, TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"text": "A note"}""")
             .exchange()
             .expectStatus().isUnauthorized
-        client.delete().uri("$BOARD_NOTES_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(COOKIE_NAME, TOKEN).exchange()
+        client.delete().uri("$BOARD_NOTES_PATH/5b0e2c7a-91d4-4f6b-8a3e-7c1d9e4f2a68").cookie(LEAD_COOKIE, TOKEN).exchange()
             .expectStatus().isUnauthorized
 
         Mockito.verifyNoInteractions(authenticateHandler, addNoteHandler)
@@ -636,7 +637,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
                 .thenReturn(CulpritReveal(CharacterOutlineMother.random(), WalkthroughTextMother.random()))
             stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-            culprit(cookie = COOKIE_NAME to TOKEN)
+            culprit(cookie = DISPLAY_COOKIE to TOKEN)
                 .expectStatus().isOk
                 .expectBody().jsonPath("$.culprit.id").isNotEmpty
         }
@@ -650,7 +651,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             ).forEach { member ->
                 stubAuthentication(member)
 
-                culprit(cookie = COOKIE_NAME to TOKEN)
+                culprit(cookie = cookieOf(member) to TOKEN)
                     .expectStatus().isForbidden
                     .expectHeader().contentType(MediaType.APPLICATION_JSON)
                     .expectBody().json(
@@ -671,7 +672,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie of another investigation does not open the culprit`() {
-        culprit(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+        culprit(cookie = "part-$OTHER_INVESTIGATION_ID-lead" to TOKEN)
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -680,7 +681,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `a bearer token alone does not open the culprit`() {
-        client.get().uri(CULPRIT_PATH)
+        client.get().uri("$CULPRIT_PATH?seat=lead")
             .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
@@ -700,7 +701,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
             ).forEach { member ->
                 stubAuthentication(member)
 
-                investigation(cookie = COOKIE_NAME to TOKEN)
+                investigation(cookie = cookieOf(member) to TOKEN)
                     .expectStatus().isOk
                     .expectBody().jsonPath("$.id").isEqualTo(INVESTIGATION_ID)
             }
@@ -715,7 +716,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `the seat cookie of another investigation does not open the investigation`() {
-        investigation(cookie = "part-$OTHER_INVESTIGATION_ID" to TOKEN)
+        investigation(cookie = "part-$OTHER_INVESTIGATION_ID-lead" to TOKEN)
             .expectStatus().isUnauthorized
             .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -727,7 +728,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN))).thenReturn(null)
 
-            investigation(cookie = COOKIE_NAME to TOKEN)
+            investigation(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -739,7 +740,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         runTest {
             stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(OTHER_INVESTIGATION_ID)))
 
-            investigation(cookie = COOKIE_NAME to TOKEN)
+            investigation(cookie = LEAD_COOKIE to TOKEN)
                 .expectStatus().isUnauthorized
                 .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
 
@@ -748,7 +749,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @Test
     fun `a bearer token alone does not open the investigation`() {
-        client.get().uri(INVESTIGATION_PATH)
+        client.get().uri("$INVESTIGATION_PATH?seat=lead")
             .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
             .exchange()
             .expectStatus().isUnauthorized
@@ -758,7 +759,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     }
 
     private fun investigation(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
-        client.get().uri(INVESTIGATION_PATH)
+        client.get().uri("$INVESTIGATION_PATH?seat=${seatOf(cookie)}")
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 
@@ -777,24 +778,119 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         )
 
     private fun members(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
-        client.get().uri(MEMBERS_PATH)
+        client.get().uri("$MEMBERS_PATH?seat=${seatOf(cookie)}")
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 
     private fun culprit(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
-        client.get().uri(CULPRIT_PATH)
+        client.get().uri("$CULPRIT_PATH?seat=${seatOf(cookie)}")
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 
     private fun board(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
-        client.get().uri(BOARD_PATH)
+        client.get().uri("$BOARD_PATH?seat=${seatOf(cookie)}")
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 
     private fun characters(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
-        client.get().uri(CHARACTERS_URI)
+        client.get().uri("$CHARACTERS_URI&seat=${seatOf(cookie)}")
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
+
+    @Test
+    fun `a request without the seat parameter is unauthorized even with every cookie`() {
+        listOf(INVESTIGATION_PATH, EVENTS_PATH, PHONE_PATH, "$INVESTIGATION_PATH/evidences", CULPRIT_PATH, BOARD_PATH, MEMBERS_PATH, CHARACTERS_URI).forEach { uri ->
+            client.get().uri(uri)
+                .cookies { jar -> allCookies(jar) }
+                .exchange()
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+        }
+
+        Mockito.verifyNoInteractions(authenticateHandler)
+    }
+
+    @Test
+    fun `a seat parameter that is not a role is unauthorized`() {
+        listOf("", "admin", "LEAD", "lead,display").forEach { seat ->
+            client.get().uri("$MEMBERS_PATH?seat=$seat")
+                .cookies { jar -> allCookies(jar) }
+                .exchange()
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+        }
+
+        Mockito.verifyNoInteractions(authenticateHandler, searchMembersHandler)
+    }
+
+    @Test
+    fun `only the cookie of the requested seat is read and the other roles cookies are ignored`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            client.get().uri("$MEMBERS_PATH?seat=display")
+                .cookie(LEAD_COOKIE, TOKEN)
+                .cookie(DETECTIVE_COOKIE, TOKEN)
+                .exchange()
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(authenticateHandler, searchMembersHandler)
+        }
+
+    @Test
+    fun `a token whose seat has another role than the requested one is unauthorized`() =
+        runTest {
+            stubAuthentication(MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            client.get().uri("$MEMBERS_PATH?seat=display")
+                .cookie(DISPLAY_COOKIE, TOKEN)
+                .exchange()
+                .expectStatus().isUnauthorized
+                .expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+            Mockito.verifyNoInteractions(searchMembersHandler)
+        }
+
+    @Test
+    fun `one client holding the three seat cookies is served as the seat it asks for`() =
+        runTest {
+            val lead = MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID))
+            val display = MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID))
+            val detective = MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID))
+            listOf(lead to "lead-token", display to "display-token", detective to "detective-token").forEach { (member, token) ->
+                Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(token)))
+                    .thenReturn(AuthenticatedMember(member, CaseIdMother.of(CASE_ID), UserIdMother.of(OWNER_ID)))
+            }
+            Mockito.`when`(searchMembersHandler.handle(SearchMembersQuery(INVESTIGATION_ID, OWNER_ID))).thenReturn(emptyList())
+            val seats = { jar: org.springframework.util.MultiValueMap<String, String> ->
+                jar.add(LEAD_COOKIE, "lead-token")
+                jar.add(DISPLAY_COOKIE, "display-token")
+                jar.add(DETECTIVE_COOKIE, "detective-token")
+            }
+
+            listOf("lead", "display").forEach { seat ->
+                client.get().uri("$MEMBERS_PATH?seat=$seat").cookies(seats).exchange().expectStatus().isOk
+            }
+            client.get().uri("$MEMBERS_PATH?seat=detective").cookies(seats).exchange().expectStatus().isForbidden
+            client.get().uri("$PHONE_PATH?seat=lead").cookies(seats).exchange().expectStatus().isForbidden
+        }
+
+    private fun allCookies(jar: org.springframework.util.MultiValueMap<String, String>) {
+        jar.add(LEAD_COOKIE, TOKEN)
+        jar.add(DISPLAY_COOKIE, TOKEN)
+        jar.add(DETECTIVE_COOKIE, TOKEN)
+    }
+
+    private fun seatOf(cookie: Pair<String, String>?): String =
+        listOf("lead", "display", "detective").firstOrNull { cookie?.first?.endsWith("-$it") == true } ?: "lead"
+
+    private fun cookieOf(member: Member): String =
+        when (member.role) {
+            MemberRole.Lead -> LEAD_COOKIE
+            MemberRole.Display -> DISPLAY_COOKIE
+            is MemberRole.Detective -> DETECTIVE_COOKIE
+        }
 
     private suspend fun stubAuthentication(member: Member) {
         Mockito.`when`(authenticateHandler.handle(AuthenticateMemberQuery(TOKEN)))
@@ -809,12 +905,12 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     }
 
     private fun phone(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
-        client.get().uri(PHONE_PATH)
+        client.get().uri("$PHONE_PATH?seat=${seatOf(cookie)}")
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 
     private fun stream(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
-        client.get().uri(EVENTS_PATH).accept(MediaType.TEXT_EVENT_STREAM)
+        client.get().uri("$EVENTS_PATH?seat=${seatOf(cookie)}").accept(MediaType.TEXT_EVENT_STREAM)
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 
@@ -858,7 +954,9 @@ class ParticipantSecurityTest : AbstractControllerTest() {
         const val CHARACTERS_PATH = "/v1/api/cases/$CASE_ID/characters"
         const val CHARACTERS_URI = "$CHARACTERS_PATH?investigationId=$INVESTIGATION_ID"
         val CHARACTERS_QUERY = SearchCharactersQuery(caseId = CASE_ID, seatCaseId = CASE_ID, ownerId = OWNER_ID)
-        const val COOKIE_NAME = "part-$INVESTIGATION_ID"
+        const val LEAD_COOKIE = "part-$INVESTIGATION_ID-lead"
+        const val DISPLAY_COOKIE = "part-$INVESTIGATION_ID-display"
+        const val DETECTIVE_COOKIE = "part-$INVESTIGATION_ID-detective"
         const val TOKEN = "seat-token-value"
         const val UNAUTHORIZED_JSON = """{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}"""
     }

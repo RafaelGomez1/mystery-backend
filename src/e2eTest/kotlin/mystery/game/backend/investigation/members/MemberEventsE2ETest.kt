@@ -26,7 +26,7 @@ class MemberEventsE2ETest : AbstractE2ETest() {
         val leadCookie = registerLead(owner, investigationId)
 
         val leadJoinedSeen = CompletableFuture<Unit>()
-        val received = openStream(client, investigationId, leadCookie, lastEventId = 0, firstEventSeen = leadJoinedSeen, count = 3)
+        val received = openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 0, firstEventSeen = leadJoinedSeen, count = 3)
         leadJoinedSeen.get(TIMEOUT.seconds, TimeUnit.SECONDS)
 
         val inviteCode =
@@ -52,9 +52,9 @@ class MemberEventsE2ETest : AbstractE2ETest() {
         val detectiveName = JsonPath.read<String>(detective, "$.name")
 
         val listed =
-            client.get().uri("/v1/api/investigations/$investigationId/members")
+            client.get().uri("/v1/api/investigations/$investigationId/members?seat=lead")
                 .accept(MediaType.APPLICATION_JSON)
-                .cookie("part-$investigationId", leadCookie)
+                .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)

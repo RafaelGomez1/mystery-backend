@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.events
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.members.Seat
 import mystery.game.backend.investigation.members.partCookieOf
 import mystery.game.backend.shared.createCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -40,7 +41,7 @@ fun registerLead(
             .expectStatus().isCreated
             .expectBody(String::class.java)
             .returnResult()
-    return created.responseCookies.getFirst("part-$investigationId")!!.value
+    return created.responseCookies.getFirst(Seat.LEAD.cookieName(investigationId))!!.value
 }
 
 fun registerDisplay(
@@ -56,7 +57,7 @@ fun registerDisplay(
             .expectStatus().isCreated
             .expectBody(String::class.java)
             .returnResult()
-    return partCookieOf(result, investigationId).value
+    return partCookieOf(result, investigationId, Seat.DISPLAY).value
 }
 
 fun recordStageUnlocked(
@@ -88,14 +89,15 @@ fun openStream(
     client: WebTestClient,
     investigationId: String,
     cookieValue: String,
+    seat: Seat,
     lastEventId: Long,
     firstEventSeen: CompletableFuture<Unit>,
     count: Long,
 ): CompletableFuture<List<ServerSentEvent<String>>?> =
-    client.get().uri("/v1/api/investigations/$investigationId/events")
+    client.get().uri("/v1/api/investigations/$investigationId/events?seat=${seat.role}")
         .accept(MediaType.TEXT_EVENT_STREAM)
         .header("Last-Event-ID", lastEventId.toString())
-        .cookie("part-$investigationId", cookieValue)
+        .cookie(seat.cookieName(investigationId), cookieValue)
         .exchange()
         .expectStatus().isOk
         .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})
@@ -119,13 +121,14 @@ fun openStreamUntilClosed(
     client: WebTestClient,
     investigationId: String,
     cookieValue: String,
+    seat: Seat,
     lastEventId: Long,
     firstEventSeen: CompletableFuture<Unit>,
 ): CompletableFuture<List<ServerSentEvent<String>>?> =
-    client.get().uri("/v1/api/investigations/$investigationId/events")
+    client.get().uri("/v1/api/investigations/$investigationId/events?seat=${seat.role}")
         .accept(MediaType.TEXT_EVENT_STREAM)
         .header("Last-Event-ID", lastEventId.toString())
-        .cookie("part-$investigationId", cookieValue)
+        .cookie(seat.cookieName(investigationId), cookieValue)
         .exchange()
         .expectStatus().isOk
         .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})

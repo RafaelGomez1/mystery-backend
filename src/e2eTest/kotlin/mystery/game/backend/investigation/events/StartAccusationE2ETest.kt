@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events
 
+import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -33,9 +34,9 @@ class StartAccusationE2ETest : AbstractE2ETest() {
         reachLastStage(owner, investigationId, firstStage)
 
         val displayReceived = CopyOnWriteArrayList<ServerSentEvent<String>>()
-        val displayStream = openRecordingStream(investigationId, displayCookie, displayReceived)
+        val displayStream = openRecordingStream(investigationId, displayCookie, Seat.DISPLAY, displayReceived)
         val leadReceived = CopyOnWriteArrayList<ServerSentEvent<String>>()
-        val leadStream = openRecordingStream(investigationId, leadCookie, leadReceived)
+        val leadStream = openRecordingStream(investigationId, leadCookie, Seat.LEAD, leadReceived)
 
         owner.post().uri("/v1/api/investigations/$investigationId/accusation/start").exchange()
             .expectStatus().isNoContent
@@ -48,8 +49,8 @@ class StartAccusationE2ETest : AbstractE2ETest() {
             JSONCompareMode.LENIENT,
         )
 
-        val displayState = readState(investigationId, displayCookie)
-        val leadState = readState(investigationId, leadCookie)
+        val displayState = readState(investigationId, displayCookie, Seat.DISPLAY)
+        val leadState = readState(investigationId, leadCookie, Seat.LEAD)
         val startedAt = OffsetDateTime.parse(JsonPath.read<String>(displayState, "$.accusationStartedAt"))
         val startedFile = FileLoaderForTest.load("investigation/responses/investigation-state-accusation-started.json", "investigationId" to investigationId, "caseId" to caseId)
         JSONAssert.assertEquals(startedFile, displayState, JSONCompareMode.LENIENT)
@@ -66,8 +67,8 @@ class StartAccusationE2ETest : AbstractE2ETest() {
                 "caseId" to caseId,
                 "characterId" to WRONG_CHARACTER,
             )
-        val displayAfterFailure = readState(investigationId, displayCookie)
-        val leadAfterFailure = readState(investigationId, leadCookie)
+        val displayAfterFailure = readState(investigationId, displayCookie, Seat.DISPLAY)
+        val leadAfterFailure = readState(investigationId, leadCookie, Seat.LEAD)
         JSONAssert.assertEquals(failedFile, displayAfterFailure, JSONCompareMode.LENIENT)
         JSONAssert.assertEquals(failedFile, leadAfterFailure, JSONCompareMode.LENIENT)
         assertEquals(startedAt, OffsetDateTime.parse(JsonPath.read<String>(leadAfterFailure, "$.accusationStartedAt")))
@@ -90,9 +91,10 @@ class StartAccusationE2ETest : AbstractE2ETest() {
     private fun readState(
         investigationId: String,
         cookieValue: String,
+        seat: Seat,
     ): String =
-        client.get().uri("/v1/api/investigations/$investigationId")
-            .cookie("part-$investigationId", cookieValue)
+        client.get().uri("/v1/api/investigations/$investigationId?seat=${seat.role}")
+            .cookie(seat.cookieName(investigationId), cookieValue)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)
@@ -124,12 +126,13 @@ class StartAccusationE2ETest : AbstractE2ETest() {
     private fun openRecordingStream(
         investigationId: String,
         cookieValue: String,
+        seat: Seat,
         received: MutableList<ServerSentEvent<String>>,
     ): CompletableFuture<List<ServerSentEvent<String>>?> =
-        client.get().uri("/v1/api/investigations/$investigationId/events")
+        client.get().uri("/v1/api/investigations/$investigationId/events?seat=${seat.role}")
             .accept(MediaType.TEXT_EVENT_STREAM)
             .header("Last-Event-ID", LAST_STAGE_EVENT_WITH_DISPLAY.toString())
-            .cookie("part-$investigationId", cookieValue)
+            .cookie(seat.cookieName(investigationId), cookieValue)
             .exchange()
             .expectStatus().isOk
             .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})

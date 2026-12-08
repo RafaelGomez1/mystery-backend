@@ -60,7 +60,7 @@ class SearchCharactersControllerTest : AbstractControllerTest() {
             val query = SearchCharactersQuery(caseId = OTHER_CASE_ID, seatCaseId = CASE_ID, ownerId = OWNER_ID)
             Mockito.`when`(handler.handle(query)).thenThrow(CaseNotFound(CaseIdMother.of(OTHER_CASE_ID)))
 
-            seat().get().uri("/v1/api/cases/$OTHER_CASE_ID/characters?investigationId=$INVESTIGATION_ID").exchange()
+            seat().get().uri("/v1/api/cases/$OTHER_CASE_ID/characters?investigationId=$INVESTIGATION_ID&seat=lead").exchange()
                 .expectStatus().isNotFound
                 .expectBody().json(errorJson("CASE_NOT_FOUND", "Case not found"), JsonCompareMode.STRICT)
         }
@@ -121,7 +121,7 @@ class SearchCharactersControllerTest : AbstractControllerTest() {
         const val CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
         const val OTHER_CASE_ID = "8e4a2b6c-9d3f-4c1a-b7e5-1f0d6a3c9b82"
         const val PATH = "/v1/api/cases/$CASE_ID/characters"
-        const val URI = "$PATH?investigationId=$INVESTIGATION_ID"
+        const val URI = "$PATH?investigationId=$INVESTIGATION_ID&seat=lead"
         val QUERY = SearchCharactersQuery(caseId = CASE_ID, seatCaseId = CASE_ID, ownerId = OWNER_ID)
 
         fun errorJson(

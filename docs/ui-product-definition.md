@@ -27,7 +27,7 @@ There are two credentials. Each endpoint accepts exactly one.
 | Credential | Held by | Used for |
 |---|---|---|
 | **Bearer access token** (Auth0 JWT, with a `permissions` claim) | Lead only | Commands and owner-only reads |
-| **Seat cookie** `part-<investigationId>` (HttpOnly, Secure, SameSite=Lax, 24h) | Lead, Display, Detective | Reading the live game: stream, phone, evidences, characters, board |
+| **Seat cookie** `part-<investigationId>-<role>` (read through the `seat` query parameter; HttpOnly, Secure, SameSite=Lax, 24h) | Lead, Display, Detective | Reading the live game: stream, phone, evidences, characters, board |
 
 Consequences for the UI:
 

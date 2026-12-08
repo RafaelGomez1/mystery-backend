@@ -1,6 +1,6 @@
 # Register the lead seat of an investigation for the browser of its owner.
 # Needs the access token of the investigation's owner: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
-# The first call answers 201 and sets the HttpOnly `part-<investigationId>` cookie (scoped to that investigation's paths), which the IntelliJ HTTP client keeps in its cookie jar and sends on the
+# The first call answers 201 and sets the HttpOnly `part-<investigationId>-lead` cookie, which the IntelliJ HTTP client keeps in its cookie jar and sends on the
 # next calls to the same host, so the second call answers 200 with the same member. The cookie is Secure by default: run the API locally
 # with COOKIE_SECURE=false, otherwise the jar will not send it back over http. Never paste the cookie value anywhere.
 

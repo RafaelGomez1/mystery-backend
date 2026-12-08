@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events
 
+import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -30,7 +31,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         reachLastStage(owner, investigationId, firstStage)
 
         val received = CopyOnWriteArrayList<ServerSentEvent<String>>()
-        val stream = openRecordingStream(client, investigationId, leadCookie, lastEventId = LAST_STAGE_EVENT, received)
+        val stream = openRecordingStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = LAST_STAGE_EVENT, received)
 
         accuse(owner, investigationId, WRONG_CHARACTER)
         val failed = awaitEvent(received, "accusation.failed")
@@ -64,7 +65,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
             listOf("accusation.failed", "accusation.succeeded", "investigation.ended"),
             types.filter { it.startsWith("accusation.") || it == "investigation.ended" },
         )
-        assertEquals("FINISHED", JsonPath.read<String>(readState(investigationId, leadCookie), "$.status"))
+        assertEquals("FINISHED", JsonPath.read<String>(readState(investigationId, leadCookie, Seat.LEAD), "$.status"))
     }
 
     @Test
@@ -80,9 +81,9 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         reachLastStage(owner, investigationId, firstStage)
 
         val displayReceived = CopyOnWriteArrayList<ServerSentEvent<String>>()
-        val displayStream = openRecordingStream(client, investigationId, displayCookie, lastEventId = LAST_STAGE_EVENT_WITH_DISPLAY, displayReceived)
+        val displayStream = openRecordingStream(client, investigationId, displayCookie, Seat.DISPLAY, lastEventId = LAST_STAGE_EVENT_WITH_DISPLAY, displayReceived)
         val leadReceived = CopyOnWriteArrayList<ServerSentEvent<String>>()
-        val leadStream = openRecordingStream(client, investigationId, leadCookie, lastEventId = LAST_STAGE_EVENT_WITH_DISPLAY, leadReceived)
+        val leadStream = openRecordingStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = LAST_STAGE_EVENT_WITH_DISPLAY, leadReceived)
 
         WRONG_CHARACTERS.forEach { accuse(owner, investigationId, it) }
 
@@ -117,7 +118,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         assertEquals(expectedTypes, displayTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" })
         assertEquals(expectedTypes, leadTypes.filter { it.startsWith("accusation.") || it == "investigation.ended" })
 
-        val exhaustedState = readState(investigationId, displayCookie)
+        val exhaustedState = readState(investigationId, displayCookie, Seat.DISPLAY)
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "investigation/responses/investigation-state-display-exhausted.json",
@@ -129,8 +130,8 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         )
 
         val culprit =
-            client.get().uri("/v1/api/investigations/$investigationId/culprit")
-                .cookie("part-$investigationId", displayCookie)
+            client.get().uri("/v1/api/investigations/$investigationId/culprit?seat=display")
+                .cookie(Seat.DISPLAY.cookieName(investigationId), displayCookie)
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)
@@ -142,9 +143,10 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
     private fun readState(
         investigationId: String,
         cookieValue: String,
+        seat: Seat,
     ): String =
-        client.get().uri("/v1/api/investigations/$investigationId")
-            .cookie("part-$investigationId", cookieValue)
+        client.get().uri("/v1/api/investigations/$investigationId?seat=${seat.role}")
+            .cookie(seat.cookieName(investigationId), cookieValue)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)
@@ -177,13 +179,14 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         client: WebTestClient,
         investigationId: String,
         cookieValue: String,
+        seat: Seat,
         lastEventId: Long,
         received: MutableList<ServerSentEvent<String>>,
     ): CompletableFuture<List<ServerSentEvent<String>>?> =
-        client.get().uri("/v1/api/investigations/$investigationId/events")
+        client.get().uri("/v1/api/investigations/$investigationId/events?seat=${seat.role}")
             .accept(MediaType.TEXT_EVENT_STREAM)
             .header("Last-Event-ID", lastEventId.toString())
-            .cookie("part-$investigationId", cookieValue)
+            .cookie(seat.cookieName(investigationId), cookieValue)
             .exchange()
             .expectStatus().isOk
             .returnResult(object : ParameterizedTypeReference<ServerSentEvent<String>>() {})
