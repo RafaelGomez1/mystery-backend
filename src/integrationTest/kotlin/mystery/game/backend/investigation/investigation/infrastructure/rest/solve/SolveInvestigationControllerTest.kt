@@ -6,6 +6,7 @@ import mystery.game.backend.investigation.investigation.application.solve.SolveI
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
@@ -225,6 +226,12 @@ class SolveInvestigationControllerTest : AbstractControllerTest() {
                 Scenario(InvestigationNotFound(id), HttpStatus.NOT_FOUND, "INVESTIGATION_NOT_FOUND", "Investigation not found"),
                 Scenario(CaseNotOwned(caseId, UserIdMother.random()), HttpStatus.NOT_FOUND, "CASE_NOT_FOUND", "Case not found"),
                 Scenario(CharacterNotFound(CharacterIdMother.random()), HttpStatus.NOT_FOUND, "CHARACTER_NOT_FOUND", "Character not found"),
+                Scenario(
+                    CharacterAlreadyAccused(id, CharacterIdMother.random()),
+                    HttpStatus.CONFLICT,
+                    "CHARACTER_ALREADY_ACCUSED",
+                    "The character was already accused",
+                ),
                 Scenario(
                     StageNotFinal(id, stage),
                     HttpStatus.CONFLICT,

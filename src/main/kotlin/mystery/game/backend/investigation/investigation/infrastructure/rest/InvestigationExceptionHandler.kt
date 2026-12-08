@@ -4,6 +4,7 @@ import mystery.game.backend.infrastructure.contract.InvestigationErrorCode
 import mystery.game.backend.infrastructure.contract.InvestigationErrorResponse
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
@@ -56,6 +57,8 @@ class InvestigationExceptionHandler(
                 respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_CHARACTER_ID, "Invalid character id")
             is CharacterNotFound ->
                 respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.CHARACTER_NOT_FOUND, "Character not found")
+            is CharacterAlreadyAccused ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.CHARACTER_ALREADY_ACCUSED, "The character was already accused")
             is StageNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.STAGE_NOT_FOUND, "Stage not found")
             is HintNotFound -> respond(HttpStatus.NOT_FOUND, InvestigationErrorCode.HINT_NOT_FOUND, "Hint not found")
             is HintOutOfOrder ->

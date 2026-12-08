@@ -4,6 +4,7 @@
 # A correct accusation finishes the investigation (accusation.succeeded then investigation.ended). A wrong one uses one of the 3 accusation attempts: accusation.failed carries
 # attemptsLeft (1 or 2) for the display and the lead. The 3rd wrong accusation finishes the investigation and records accusation.attemptsExhausted
 # (carrying the characterId, for everyone, and no accusation.failed) then investigation.ended; the display then reads find-culprit.http.
+# Accusing a character already accused wrongly answers 409 CHARACTER_ALREADY_ACCUSED and uses no attempt.
 # Later accusations answer 409 INVESTIGATION_ALREADY_FINISHED.
 
 ### Accuse a character (204)

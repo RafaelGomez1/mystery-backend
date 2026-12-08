@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.SolutionNotRevealed
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
@@ -552,6 +553,7 @@ class InvestigationTest {
 
     private val ada = CharacterIdMother.of("ada")
     private val bob = CharacterIdMother.of("bob")
+    private val carol = CharacterIdMother.of("carol")
 
     @Test
     fun `accusing the culprit finishes the investigation at the accusation date`() {
@@ -588,10 +590,17 @@ class InvestigationTest {
     @Test
     fun `a failed accusation appends the accused character and keeps the earlier ones in order`() {
         val first = assertIs<Accusation.Failed>(onLastStage().accuse(bob, ada, outline, transitionDate)).investigation
-        val second = assertIs<Accusation.Failed>(first.accuse(bob, ada, outline, transitionDate)).investigation
+        val second = assertIs<Accusation.Failed>(first.accuse(carol, ada, outline, transitionDate)).investigation
 
         assertEquals(listOf(bob), first.progress.accusedCharacters)
-        assertEquals(listOf(bob, bob), second.progress.accusedCharacters)
+        assertEquals(listOf(bob, carol), second.progress.accusedCharacters)
+    }
+
+    @Test
+    fun `accusing a character already accused is rejected`() {
+        val first = assertIs<Accusation.Failed>(onLastStage().accuse(bob, ada, outline, transitionDate)).investigation
+
+        assertFailsWith<CharacterAlreadyAccused> { first.accuse(bob, ada, outline, transitionDate) }
     }
 
     @Test

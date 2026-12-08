@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
@@ -67,6 +68,7 @@ data class Investigation private constructor(
         val now = at.utc()
         checkNotBeforeCurrentStatus(now)
         if (!outline.isLastStage(progress.currentStage)) throw StageNotFinal(id, progress.currentStage)
+        if (character in progress.accusedCharacters) throw CharacterAlreadyAccused(id, character)
         if (character == culprit) return Accusation.Succeeded(copy(status = Finished(now)))
         val failed = progress.failedAccusations.next()
         val withFailure = progress.copy(failedAccusations = failed, accusedCharacters = progress.accusedCharacters + character)

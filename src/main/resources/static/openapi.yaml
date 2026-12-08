@@ -1100,7 +1100,8 @@ paths:
         character must be one of the case (`404` `CHARACTER_NOT_FOUND`). Both a correct and a wrong accusation answer
         `204`: the client learns the outcome only from the event stream. The lead has 3 wrong accusations per
         investigation. A wrong accusation records the `accusation.failed` event, with the attempts left for the display
-        and the lead (`payload.attemptsLeft`, always 1 or 2), and the lead can accuse again until none is left. The
+        and the lead (`payload.attemptsLeft`, always 1 or 2), and the lead can accuse again until none is left, but never
+        a character already accused wrongly (`409` `CHARACTER_ALREADY_ACCUSED`, no attempt is consumed). The
         third wrong accusation moves the investigation to `FINISHED`, like a correct one, and records
         `accusation.attemptsExhausted` instead of `accusation.failed`, followed by `investigation.ended`; the display then
         reads the culprit and the walkthrough from `GET /v1/api/investigations/{investigationId}/culprit`. A correct accusation moves the investigation to
@@ -1161,8 +1162,9 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: >
-            The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`) or the current stage is not the last
-            stage of the case (`STAGE_NOT_FINAL`).
+            The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`), the current stage is not the last
+            stage of the case (`STAGE_NOT_FINAL`) or the character was already accused wrongly in this investigation
+            (`CHARACTER_ALREADY_ACCUSED`).
           content:
             application/json:
               schema:
@@ -2731,6 +2733,7 @@ components:
         - STAGE_NOT_FINAL
         - ACCUSATION_ATTEMPTS_NOT_EXHAUSTED
         - CHARACTER_NOT_FOUND
+        - CHARACTER_ALREADY_ACCUSED
         - INVALID_CHARACTER_ID
         - TRANSITION_DATE_BEFORE_CURRENT_STATUS
     InvestigationErrorResponse:

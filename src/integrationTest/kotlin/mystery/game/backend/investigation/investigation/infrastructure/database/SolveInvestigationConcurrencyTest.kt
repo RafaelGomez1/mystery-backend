@@ -27,7 +27,7 @@ import mystery.game.backend.investigation.investigation.domain.FindInvestigation
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
-import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
+import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
@@ -93,24 +93,23 @@ class SolveInvestigationConcurrencyTest(
     private val innocent = CharacterIdMother.of("bob")
 
     @Test
-    fun `parallel wrong accusations store exactly three failures, record two failed events, one exhausted event and one ended event and finish the investigation`() {
+    fun `parallel accusations of the same wrong character store exactly one failure, record one failed event and reject the others as already accused`() {
         runBlocking(Dispatchers.Default) {
             val investigation = investigationOnLastStage()
 
             val outcomes = accuseInParallel(investigation, PARALLEL_ACCUSATIONS)
 
-            assertEquals(3, outcomes.count { it == Outcome.Accepted })
-            assertEquals(PARALLEL_ACCUSATIONS - 3, outcomes.count { it == Outcome.RejectedAsFinished })
+            assertEquals(1, outcomes.count { it == Outcome.Accepted })
+            assertEquals(PARALLEL_ACCUSATIONS - 1, outcomes.count { it == Outcome.RejectedAsAlreadyAccused })
             val stored = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
-            assertEquals(FailedAccusationsMother.exhausted(), stored.progress.failedAccusations)
-            assertIs<InvestigationStatus.Finished>(stored.status)
+            assertEquals(FailedAccusationsMother.of(1), stored.progress.failedAccusations)
+            assertEquals(listOf(innocent), stored.progress.accusedCharacters)
+            assertIs<InvestigationStatus.Ongoing>(stored.status)
             val recorded = storedEvents(investigation.id)
-            assertEquals((1L..4L).toList(), recorded.map { it.sequence.value })
-            assertEquals(listOf(2, 1), recorded.mapNotNull { (it.payload as? AccusationFailed)?.attemptsLeft?.value })
-            assertEquals(1, recorded.count { it.payload is AccusationAttemptsExhausted })
-            assertEquals(1, recorded.count { it.payload is InvestigationEnded })
-            assertIs<AccusationAttemptsExhausted>(recorded[2].payload)
-            assertEquals(InvestigationEnded, recorded.last().payload)
+            assertEquals(listOf(1L), recorded.map { it.sequence.value })
+            assertEquals(listOf(2), recorded.mapNotNull { (it.payload as? AccusationFailed)?.attemptsLeft?.value })
+            assertEquals(0, recorded.count { it.payload is AccusationAttemptsExhausted })
+            assertEquals(0, recorded.count { it.payload is InvestigationEnded })
         }
     }
 
@@ -124,8 +123,8 @@ class SolveInvestigationConcurrencyTest(
                     try {
                         handler.handle(commandFor(investigation))
                         Outcome.Accepted
-                    } catch (_: InvestigationAlreadyFinished) {
-                        Outcome.RejectedAsFinished
+                    } catch (_: CharacterAlreadyAccused) {
+                        Outcome.RejectedAsAlreadyAccused
                     }
                 }
             }.awaitAll()
@@ -152,7 +151,7 @@ class SolveInvestigationConcurrencyTest(
     private suspend fun storedEvents(investigationId: InvestigationId): List<InvestigationEvent> =
         events.search(SearchInvestigationEventsCriteria.AfterSequence(investigationId, LastSeenSequence.none(), PageSizeMother.of(50)))
 
-    private enum class Outcome { Accepted, RejectedAsFinished }
+    private enum class Outcome { Accepted, RejectedAsAlreadyAccused }
 
     private companion object {
         const val PARALLEL_ACCUSATIONS = 5

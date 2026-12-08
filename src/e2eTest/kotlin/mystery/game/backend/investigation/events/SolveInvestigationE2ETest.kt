@@ -71,7 +71,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
     fun `the lead uses the three accusation attempts, the investigation finishes and the display still reads the state and the culprit`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
-        val investigation = startInvestigation(owner, userId)
+        val investigation = startInvestigation(owner, userId, "cases/requests/create-case-with-four-characters.json")
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
@@ -84,19 +84,19 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         val leadReceived = CopyOnWriteArrayList<ServerSentEvent<String>>()
         val leadStream = openRecordingStream(client, investigationId, leadCookie, lastEventId = LAST_STAGE_EVENT_WITH_DISPLAY, leadReceived)
 
-        repeat(MAX_ATTEMPTS) { accuse(owner, investigationId, WRONG_CHARACTER) }
+        WRONG_CHARACTERS.forEach { accuse(owner, investigationId, it) }
 
         val failed = awaitEvents(displayReceived, "accusation.failed", MAX_ATTEMPTS - 1)
         val exhausted = awaitEvents(displayReceived, "accusation.attemptsExhausted", 1).single()
         assertEquals(listOf(2, 1), failed.map { JsonPath.read<Int>(it.data(), "$.payload.attemptsLeft") })
-        failed.forEach {
+        failed.zip(WRONG_CHARACTERS).forEach { (event, character) ->
             JSONAssert.assertEquals(
                 FileLoaderForTest.load(
                     "events/responses/streamed-accusation-failed-event.json",
                     "investigationId" to investigationId,
-                    "characterId" to WRONG_CHARACTER,
+                    "characterId" to character,
                 ),
-                it.data(),
+                event.data(),
                 JSONCompareMode.LENIENT,
             )
         }
@@ -104,7 +104,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
             FileLoaderForTest.load(
                 "events/responses/streamed-accusation-attempts-exhausted-event.json",
                 "investigationId" to investigationId,
-                "characterId" to WRONG_CHARACTER,
+                "characterId" to WRONG_CHARACTERS.last(),
             ),
             exhausted.data(),
             JSONCompareMode.LENIENT,
@@ -224,6 +224,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
         const val POLL_MILLIS = 50L
         const val LAST_STAGE_EVENT = 4L
         const val LAST_STAGE_EVENT_WITH_DISPLAY = 5L
+        val WRONG_CHARACTERS = listOf("c2", "c3", "c4")
         const val MAX_ATTEMPTS = 3
         const val WRONG_CHARACTER = "c2"
         const val RIGHT_CHARACTER = "c1"

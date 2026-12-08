@@ -64,6 +64,9 @@ class StageNotFinal(id: InvestigationId, stage: StageId) :
 class CharacterNotFound(characterId: CharacterId) :
     InvestigationException("Character ${characterId.value} does not exist in the case")
 
+class CharacterAlreadyAccused(id: InvestigationId, characterId: CharacterId) :
+    InvestigationException("Character ${characterId.value} was already accused in investigation ${id.value}")
+
 class InvalidCharacterId(characterId: String) : InvestigationException("Invalid character id: $characterId")
 
 class AccusationAttemptsNotExhausted(id: InvestigationId) :
