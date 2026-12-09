@@ -12,13 +12,19 @@ data class ScopeRule(
 }
 
 private const val CASES_PATH = "$API_PREFIX/cases"
+private const val CATALOGUE_CASES_PATH = "$API_PREFIX/catalogue/cases"
 internal const val INVESTIGATIONS_PATH = "$API_PREFIX/investigations"
 internal const val MEMBERS_PATH = "$INVESTIGATIONS_PATH/*/members"
 private const val BOARD_NOTES_PATH = "$INVESTIGATIONS_PATH/*/board/notes"
 
 val SCOPE_RULES =
     listOf(
+        ScopeRule(HttpMethod.POST, CASES_PATH, "cases:create"),
         ScopeRule(HttpMethod.GET, CASES_PATH, "cases:search"),
+        ScopeRule(HttpMethod.POST, CATALOGUE_CASES_PATH, "catalogue:create"),
+        ScopeRule(HttpMethod.GET, CATALOGUE_CASES_PATH, "catalogue:search"),
+        ScopeRule(HttpMethod.POST, "$CATALOGUE_CASES_PATH/*/publish", "catalogue:publish"),
+        ScopeRule(HttpMethod.DELETE, "$CATALOGUE_CASES_PATH/*", "catalogue:delete"),
         ScopeRule(HttpMethod.POST, INVESTIGATIONS_PATH, "investigations:create"),
         ScopeRule(HttpMethod.POST, "$INVESTIGATIONS_PATH/*/abandon", "investigations:abandon"),
         ScopeRule(HttpMethod.POST, "$INVESTIGATIONS_PATH/*/solve", "investigations:solve"),

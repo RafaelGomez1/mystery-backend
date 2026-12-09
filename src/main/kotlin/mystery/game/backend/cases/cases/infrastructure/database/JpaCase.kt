@@ -1,51 +1,50 @@
 package mystery.game.backend.cases.cases.infrastructure.database
 
 import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.CaseReference
-import mystery.game.backend.cases.cases.domain.CaseTitle
-import mystery.game.backend.cases.cases.domain.Challenge
-import mystery.game.backend.cases.cases.domain.Character
-import mystery.game.backend.cases.cases.domain.CharacterId
-import mystery.game.backend.cases.cases.domain.CharacterName
-import mystery.game.backend.cases.cases.domain.Delay
-import mystery.game.backend.cases.cases.domain.Evidence
-import mystery.game.backend.cases.cases.domain.EvidenceId
-import mystery.game.backend.cases.cases.domain.EvidenceName
-import mystery.game.backend.cases.cases.domain.Hint
+import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.casecontent.CaseTitle
+import mystery.game.backend.shared.casecontent.Challenge
+import mystery.game.backend.shared.casecontent.Character
+import mystery.game.backend.shared.id.CharacterId
+import mystery.game.backend.shared.casecontent.CharacterName
+import mystery.game.backend.shared.casecontent.Delay
+import mystery.game.backend.shared.casecontent.Evidence
+import mystery.game.backend.shared.id.EvidenceId
+import mystery.game.backend.shared.casecontent.EvidenceName
+import mystery.game.backend.shared.casecontent.Hint
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.HintNumber
-import mystery.game.backend.cases.cases.domain.HintText
-import mystery.game.backend.cases.cases.domain.MessageContent
-import mystery.game.backend.cases.cases.domain.MessageText
-import mystery.game.backend.cases.cases.domain.ObjectKey
-import mystery.game.backend.cases.cases.domain.PhoneAction
-import mystery.game.backend.cases.cases.domain.PhoneEvent
-import mystery.game.backend.cases.cases.domain.PhoneEventId
-import mystery.game.backend.cases.cases.domain.PurchaseId
-import mystery.game.backend.cases.cases.domain.QuestionText
-import mystery.game.backend.cases.cases.domain.Sender
-import mystery.game.backend.cases.cases.domain.SenderLabel
-import mystery.game.backend.cases.cases.domain.SolutionText
-import mystery.game.backend.cases.cases.domain.Stage
-import mystery.game.backend.cases.cases.domain.StageTitle
-import mystery.game.backend.cases.cases.domain.Trigger
-import mystery.game.backend.cases.cases.domain.WalkthroughText
+import mystery.game.backend.shared.casecontent.HintText
+import mystery.game.backend.shared.casecontent.MessageContent
+import mystery.game.backend.shared.casecontent.MessageText
+import mystery.game.backend.shared.casecontent.ObjectKey
+import mystery.game.backend.shared.casecontent.PhoneAction
+import mystery.game.backend.shared.casecontent.PhoneEvent
+import mystery.game.backend.shared.id.PhoneEventId
+import mystery.game.backend.shared.casecontent.QuestionText
+import mystery.game.backend.shared.casecontent.Sender
+import mystery.game.backend.shared.casecontent.SenderLabel
+import mystery.game.backend.shared.casecontent.SolutionText
+import mystery.game.backend.shared.casecontent.Stage
+import mystery.game.backend.shared.casecontent.StageTitle
+import mystery.game.backend.shared.casecontent.Trigger
+import mystery.game.backend.shared.casecontent.WalkthroughText
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
 import org.springframework.data.annotation.Id
-import org.springframework.data.mongodb.core.index.Indexed
+import org.springframework.data.mongodb.core.index.CompoundIndex
 import org.springframework.data.mongodb.core.mapping.Document
 import java.time.Instant
 import java.time.ZoneOffset
 
 @Document(collection = "cases")
+@CompoundIndex(name = "owner_reference", def = "{'ownerId': 1, 'caseReference': 1}", unique = true)
 data class JpaCase(
     @Id val id: String,
     val caseReference: String,
-    @Indexed val ownerId: String,
-    @Indexed(unique = true) val purchaseId: String,
+    val ownerId: String,
     val purchasedAt: Instant,
     val title: String,
     val stages: List<JpaStage>,
@@ -134,9 +133,8 @@ private const val UNKNOWN = "UNKNOWN"
 fun Case.toDocument(): JpaCase =
     JpaCase(
         id = id.value.toString(),
-        caseReference = caseReference.value.toString(),
+        caseReference = caseReference.value,
         ownerId = ownerId.value.toString(),
-        purchaseId = purchaseId.value.toString(),
         purchasedAt = purchasedAt.toInstant(),
         title = title.value,
         stages = stages.map { it.toDocument() },
@@ -257,7 +255,6 @@ fun JpaCase.toDomain(): Case {
         id = CaseId.createOrElse(id, invalid("id")),
         caseReference = CaseReference.createOrElse(caseReference, invalid("caseReference")),
         ownerId = UserId.createOrElse(ownerId, invalid("ownerId")),
-        purchaseId = PurchaseId.createOrElse(purchaseId, invalid("purchaseId")),
         purchasedAt = purchasedAt.atOffset(ZoneOffset.UTC),
         title = CaseTitle.createOrElse(title, invalid("title")),
         stages =

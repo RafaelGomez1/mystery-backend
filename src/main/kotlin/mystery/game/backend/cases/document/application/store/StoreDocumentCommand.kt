@@ -1,19 +1,19 @@
 package mystery.game.backend.cases.document.application.store
 
 class StoreDocumentCommand(
-    val caseId: String,
+    val catalogueCaseId: String,
     val kind: String,
     val targetId: String?,
     val content: ByteArray,
 ) {
     override fun equals(other: Any?): Boolean =
         other is StoreDocumentCommand &&
-            caseId == other.caseId &&
+            catalogueCaseId == other.catalogueCaseId &&
             kind == other.kind &&
             targetId == other.targetId &&
             content.contentEquals(other.content)
 
-    override fun hashCode(): Int = listOf(caseId, kind, targetId, content.contentHashCode()).hashCode()
+    override fun hashCode(): Int = listOf(catalogueCaseId, kind, targetId, content.contentHashCode()).hashCode()
 
-    override fun toString(): String = "StoreDocumentCommand(caseId=$caseId, kind=$kind, targetId=$targetId, bytes=${content.size})"
+    override fun toString(): String = "StoreDocumentCommand(catalogueCaseId=$catalogueCaseId, kind=$kind, targetId=$targetId, bytes=${content.size})"
 }

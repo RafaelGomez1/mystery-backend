@@ -18,7 +18,7 @@ class SearchEvidencesE2ETest : AbstractE2ETest() {
     fun `the lead reads the evidences of the current stage and gets those of the next stage once it is unlocked`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId, "cases/requests/create-case-with-evidences-on-two-stages.json")
+        val investigation = startInvestigation(owner, ownerId, "catalogue/requests/create-catalogue-case-with-evidences-on-two-stages.json")
         val investigationId = JsonPath.read<String>(investigation, "$.id")
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
         assertEquals("s1", firstStage)

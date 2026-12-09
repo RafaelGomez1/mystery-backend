@@ -15,14 +15,14 @@ import java.util.concurrent.CompletableFuture
 fun startInvestigation(
     owner: WebTestClient,
     ownerId: String,
-    caseRequestFile: String = "cases/requests/create-case.json",
+    caseRequestFile: String = "catalogue/requests/create-catalogue-case.json",
 ): String =
     owner.post().uri("/v1/api/investigations")
         .contentType(MediaType.APPLICATION_JSON)
         .bodyValue(
             FileLoaderForTest.load(
                 "investigation/requests/create-investigation.json",
-                "caseId" to createCase(owner, ownerId, caseRequestFile),
+                "caseId" to createCase(owner, caseRequestFile),
             ),
         )
         .exchange()

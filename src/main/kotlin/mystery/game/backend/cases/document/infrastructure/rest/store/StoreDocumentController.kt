@@ -13,12 +13,12 @@ class StoreDocumentController(
     private val mapper = StoreDocumentApiMapper()
 
     override suspend fun storeDocument(
-        caseId: String,
+        catalogueCaseId: String,
         kind: String,
         file: Part,
         targetId: String?,
     ) {
         val content = file.readBytes(DocumentKind.RECORDING_MAX_BYTES)
-        handler.handle(mapper.toCommand(caseId, kind, targetId, content))
+        handler.handle(mapper.toCommand(catalogueCaseId, kind, targetId, content))
     }
 }

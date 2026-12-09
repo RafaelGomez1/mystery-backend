@@ -3,7 +3,7 @@ package mystery.game.backend.cases.cases.fakes
 import kotlinx.coroutines.delay
 import mystery.game.backend.cases.cases.domain.Document
 import mystery.game.backend.cases.cases.domain.DocumentClient
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.domain.DocumentUrl
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

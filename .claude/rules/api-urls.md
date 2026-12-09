@@ -21,7 +21,7 @@ Example: `/v1/api/investigations/{investigationId}/members/{memberId}`.
 
 1. **Version first.** Every endpoint starts with `/v{n}/api/`, beginning with `/v1`. Write the prefix literally in each
    `openapi.yaml` path. Do not add it with a Spring path prefix, and do not rely on the spec's `servers` base path.
-2. **Module next.** The segment after `/api` is the module the endpoint belongs to, as a plural noun (`investigations`).
+2. **Module next.** The segment after `/api` is the module the endpoint belongs to, as a plural noun (`investigations`); the one exception is `catalogue`, an uncountable noun (`/v1/api/catalogue/cases`).
    The sub-module or feature follows (`members`, `events`), then the resource ids and deeper sub-resources.
 3. **Nouns, plus one trailing verb.** Every segment is a noun (collections plural, an action named as a noun:
    `POST .../invite-code`, `POST .../members/lead`), with one exception: the **last** segment may be a verb when the

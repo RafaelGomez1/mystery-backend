@@ -4,7 +4,7 @@ import kotlin.test.assertNotNull
 
 private val URL_FIELD = Regex(""""(imageUrl|documentUrl)"\s*:\s*"([^"]+)"""")
 private val SIGNED_DOCUMENT_URL =
-    Regex("""^https?://[^/]+(?:/[^/?]+)?/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/((?:characters|evidences)/[^/?]+\.png)\?(.*)$""")
+    Regex("""^https?://[^/]+(?:/[^/?]+)?/[A-Z0-9]{8}/((?:characters|evidences)/[^/?]+\.png)\?(.*)$""")
 
 fun withSignedUrlsAsKeys(body: String): String =
     URL_FIELD.replace(body) { field ->

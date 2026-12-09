@@ -4,9 +4,9 @@ import mystery.game.backend.cases.document.application.store.StoreDocumentComman
 
 class StoreDocumentApiMapper {
     fun toCommand(
-        caseId: String,
+        catalogueCaseId: String,
         kind: String,
         targetId: String?,
         content: ByteArray,
-    ): StoreDocumentCommand = StoreDocumentCommand(caseId = caseId, kind = kind, targetId = targetId, content = content)
+    ): StoreDocumentCommand = StoreDocumentCommand(catalogueCaseId = catalogueCaseId, kind = kind, targetId = targetId, content = content)
 }

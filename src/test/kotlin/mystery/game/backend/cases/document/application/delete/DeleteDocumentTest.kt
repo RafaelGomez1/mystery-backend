@@ -1,20 +1,20 @@
 package mystery.game.backend.cases.document.application.delete
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.cases.cases.domain.Case
+import mystery.game.backend.cases.catalogue.domain.CatalogueCase
 import mystery.game.backend.cases.cases.domain.Document
-import mystery.game.backend.cases.cases.domain.DocumentReference
-import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
-import mystery.game.backend.cases.cases.domain.exception.DocumentTargetNotFound
-import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
-import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
+import mystery.game.backend.shared.casecontent.DocumentReference
+import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseNotFound
+import mystery.game.backend.cases.catalogue.domain.exception.DocumentTargetNotFound
+import mystery.game.backend.cases.catalogue.domain.exception.InvalidCatalogueCaseId
+import mystery.game.backend.cases.catalogue.fakes.FakeCatalogueCaseRepository
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
-import mystery.game.backend.cases.cases.mother.CaseMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
+import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
+import mystery.game.backend.shared.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.DocumentMother
-import mystery.game.backend.cases.cases.mother.DocumentReferenceMother
-import mystery.game.backend.cases.cases.mother.EvidenceIdMother
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
+import mystery.game.backend.shared.mother.DocumentReferenceMother
+import mystery.game.backend.shared.mother.EvidenceIdMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother
 import mystery.game.backend.cases.document.domain.DocumentKind
 import mystery.game.backend.cases.document.domain.exception.InvalidDocumentKind
 import mystery.game.backend.cases.document.domain.exception.InvalidDocumentTarget
@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertFailsWith
 
 class DeleteDocumentTest {
-    private val repository = FakeCaseRepository()
+    private val repository = FakeCatalogueCaseRepository()
     private val documentClient = FakeDocumentClient()
     private val handler = DeleteDocumentCommandHandler(repository, documentClient)
 
@@ -36,24 +36,24 @@ class DeleteDocumentTest {
 
     private class Stored(val reference: DocumentReference, val document: Document)
 
-    private fun given(case: Case = CaseMother.random()): Case = case.also { repository.elements[it.id] = it }
+    private fun given(case: CatalogueCase = CatalogueCaseMother.random()): CatalogueCase = case.also { repository.elements[it.id] = it }
 
     private suspend fun stored(reference: DocumentReference): Stored =
         Stored(reference, DocumentMother.random()).also { documentClient.store(it.reference, it.document) }
 
-    private fun Case.characterRaw() = characters.first().id.value
+    private fun CatalogueCase.characterRaw() = characters.first().id.value
 
-    private fun Case.evidenceRaw() = stages.first().evidences.first().id.value.toString()
+    private fun CatalogueCase.evidenceRaw() = stages.first().evidences.first().id.value.toString()
 
-    private fun Case.phoneRaw() = phoneEvents.first().id.value
+    private fun CatalogueCase.phoneRaw() = phoneEvents.first().id.value
 
     private fun command(
-        case: Case,
+        case: CatalogueCase,
         kind: DocumentKind,
         targetId: String?,
     ) = DeleteDocumentCommand(case.id.value.toString(), kind.value, targetId)
 
-    private fun Case.allReferences(): List<DocumentReference> =
+    private fun CatalogueCase.allReferences(): List<DocumentReference> =
         listOf(
             DocumentReferenceMother.cover(caseReference),
             DocumentReferenceMother.character(caseReference, characters.first().id),
@@ -62,7 +62,7 @@ class DeleteDocumentTest {
         )
 
     private suspend fun assertOnlyDeleted(
-        case: Case,
+        case: CatalogueCase,
         deleted: DocumentReference,
         kind: DocumentKind,
         targetId: String?,
@@ -135,11 +135,33 @@ class DeleteDocumentTest {
         runTest {
             val other = given()
             val otherCover = stored(DocumentReferenceMother.cover(other.caseReference))
-            val unknown = CaseMother.random()
+            val unknown = CatalogueCaseMother.random()
 
-            assertFailsWith<CaseNotFound> { handler.handle(command(unknown, DocumentKindMother.cover(), null)) }
+            assertFailsWith<CatalogueCaseNotFound> { handler.handle(command(unknown, DocumentKindMother.cover(), null)) }
 
             documentClient.assertStored(otherCover.reference, otherCover.document)
+        }
+
+    @Test
+    fun `a live case can have its documents deleted`() =
+        runTest {
+            val case = given(CatalogueCaseMother.live())
+            val cover = stored(DocumentReferenceMother.cover(case.caseReference))
+
+            handler.handle(command(case, DocumentKindMother.cover(), null))
+
+            documentClient.assertDoesNotContain(cover.reference)
+        }
+
+    @Test
+    fun `a deleted case is not found and its documents are untouched`() =
+        runTest {
+            val deleted = given(CatalogueCaseMother.deleted())
+            val cover = stored(DocumentReferenceMother.cover(deleted.caseReference))
+
+            assertFailsWith<CatalogueCaseNotFound> { handler.handle(command(deleted, DocumentKindMother.cover(), null)) }
+
+            documentClient.assertStored(cover.reference, cover.document)
         }
 
     @Test
@@ -186,7 +208,7 @@ class DeleteDocumentTest {
     @Test
     fun `an invalid case id is rejected`() =
         runTest {
-            assertFailsWith<InvalidCaseId> { handler.handle(DeleteDocumentCommand("nope", DocumentKindMother.cover().value, null)) }
+            assertFailsWith<InvalidCatalogueCaseId> { handler.handle(DeleteDocumentCommand("nope", DocumentKindMother.cover().value, null)) }
         }
 
     @Test

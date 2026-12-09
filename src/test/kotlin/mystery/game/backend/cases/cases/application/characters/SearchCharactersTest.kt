@@ -4,16 +4,16 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
 import mystery.game.backend.cases.cases.mother.CaseMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
-import mystery.game.backend.cases.cases.mother.CharacterMother
-import mystery.game.backend.cases.cases.mother.CharacterNameMother
+import mystery.game.backend.shared.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.CharacterMother
+import mystery.game.backend.shared.mother.CharacterNameMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.BeforeEach
@@ -46,7 +46,7 @@ class SearchCharactersTest {
         seatCaseId: String = case.id.value.toString(),
     ) = SearchCharactersQuery(case.id.value.toString(), seatCaseId, ownerId)
 
-    private fun imageUrl(case: Case, character: mystery.game.backend.cases.cases.domain.Character) =
+    private fun imageUrl(case: Case, character: mystery.game.backend.shared.casecontent.Character) =
         FakeDocumentClient.urlFor(DocumentReference.Character(case.caseReference, character.id)).value
 
     @Test

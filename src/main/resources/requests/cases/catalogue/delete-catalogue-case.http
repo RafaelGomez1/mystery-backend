@@ -1,0 +1,6 @@
+# Soft delete a catalogue case (draft or live): it is no longer listed and users cannot get a copy; their copies and the documents are kept.
+# Deleting a deleted case answers 204 too. Needs the scope catalogue:delete (accessToken in http-client.private.env.json).
+
+### Delete (204)
+DELETE {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}
+Authorization: Bearer {{accessToken}}

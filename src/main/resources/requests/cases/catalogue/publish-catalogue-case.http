@@ -1,0 +1,6 @@
+# Publish a draft catalogue case: it is then listed and users can get a copy. Publishing a live case answers 204 too; a deleted case is 404.
+# Needs the scope catalogue:publish (accessToken in http-client.private.env.json). catalogueCaseId is the id returned by create-catalogue-case.http.
+
+### Publish (204)
+POST {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/publish
+Authorization: Bearer {{accessToken}}

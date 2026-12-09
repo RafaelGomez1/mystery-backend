@@ -6,7 +6,7 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import mystery.game.backend.cases.cases.domain.Document
 import mystery.game.backend.cases.cases.domain.DocumentClient
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.domain.DocumentUrl
 import software.amazon.awssdk.core.async.AsyncRequestBody
 import software.amazon.awssdk.services.s3.S3AsyncClient

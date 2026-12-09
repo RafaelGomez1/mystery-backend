@@ -1,39 +1,39 @@
 package mystery.game.backend.cases.document.application
 
-import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.CharacterId
-import mystery.game.backend.cases.cases.domain.DocumentReference
-import mystery.game.backend.cases.cases.domain.EvidenceId
-import mystery.game.backend.cases.cases.domain.PhoneEventId
+import mystery.game.backend.cases.catalogue.domain.CatalogueCase
+import mystery.game.backend.shared.id.CharacterId
+import mystery.game.backend.shared.casecontent.DocumentReference
+import mystery.game.backend.shared.id.EvidenceId
+import mystery.game.backend.shared.id.PhoneEventId
 import mystery.game.backend.cases.document.domain.DocumentKind
 
 sealed interface DocumentTarget {
     val kind: DocumentKind
 
-    fun referenceIn(case: Case): DocumentReference
+    fun referenceIn(case: CatalogueCase): DocumentReference
 
     data object ForCover : DocumentTarget {
         override val kind = DocumentKind.Cover
 
-        override fun referenceIn(case: Case) = case.coverDocument()
+        override fun referenceIn(case: CatalogueCase) = case.coverDocument()
     }
 
     data class ForCharacter(val id: CharacterId) : DocumentTarget {
         override val kind = DocumentKind.Character
 
-        override fun referenceIn(case: Case) = case.characterDocument(id)
+        override fun referenceIn(case: CatalogueCase) = case.characterDocument(id)
     }
 
     data class ForEvidence(val id: EvidenceId) : DocumentTarget {
         override val kind = DocumentKind.Evidence
 
-        override fun referenceIn(case: Case) = case.evidenceDocument(id)
+        override fun referenceIn(case: CatalogueCase) = case.evidenceDocument(id)
     }
 
     data class ForPhone(val id: PhoneEventId) : DocumentTarget {
         override val kind = DocumentKind.Phone
 
-        override fun referenceIn(case: Case) = case.phoneDocument(id)
+        override fun referenceIn(case: CatalogueCase) = case.phoneDocument(id)
     }
 
     companion object {

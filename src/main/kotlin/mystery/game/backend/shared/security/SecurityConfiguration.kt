@@ -88,7 +88,6 @@ class SecurityConfiguration {
             .authorizeExchange { exchanges ->
                 exchanges.pathMatchers(*PUBLIC_PATHS).permitAll()
                 exchanges.pathMatchers(HttpMethod.POST, *PUBLIC_MEMBER_PATHS).permitAll()
-                exchanges.pathMatchers(HttpMethod.POST, CREATE_CASE_PATH).permitAll()
                 exchanges.pathMatchers(HttpMethod.POST, CASE_DOCUMENTS_PATH).permitAll()
                 exchanges.pathMatchers(HttpMethod.DELETE, CASE_DOCUMENTS_PATH).permitAll()
                 SCOPE_RULES.forEach { rule -> rule.methods.forEach { exchanges.pathMatchers(it, rule.pattern).hasAuthority(rule.scope) } }
@@ -113,8 +112,7 @@ class SecurityConfiguration {
     private companion object {
         const val PERMISSIONS_CLAIM = "permissions"
         const val PREFLIGHT_MAX_AGE_SECONDS = 3600L
-        const val CREATE_CASE_PATH = "$API_PREFIX/cases"
-        const val CASE_DOCUMENTS_PATH = "$API_PREFIX/cases/*/documents"
+        const val CASE_DOCUMENTS_PATH = "$API_PREFIX/catalogue/cases/*/documents"
         val PUBLIC_MEMBER_PATHS = arrayOf("$INVESTIGATIONS_PATH/members/display", "$INVESTIGATIONS_PATH/members/detective")
         val PUBLIC_PATHS = arrayOf("/scalar", "/scalar/**", "/openapi.yaml")
     }

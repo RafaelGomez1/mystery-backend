@@ -1,5 +1,7 @@
 package mystery.game.backend.cases.cases.domain
 
+import mystery.game.backend.shared.casecontent.DocumentReference
+
 interface DocumentClient {
     suspend fun store(reference: DocumentReference, document: Document)
 

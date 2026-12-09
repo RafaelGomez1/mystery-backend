@@ -1,16 +1,16 @@
 package mystery.game.backend.cases.document.infrastructure.rest.delete
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
-import mystery.game.backend.cases.cases.domain.exception.DocumentTargetNotFound
-import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
-import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
+import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseNotFound
+import mystery.game.backend.cases.catalogue.domain.exception.DocumentTargetNotFound
+import mystery.game.backend.cases.catalogue.domain.exception.InvalidCatalogueCaseId
+import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseExceptionHandler
 import mystery.game.backend.cases.document.application.delete.DeleteDocumentCommand
 import mystery.game.backend.cases.document.application.delete.DeleteDocumentCommandHandler
 import mystery.game.backend.cases.document.infrastructure.rest.DocumentErrorScenario
 import mystery.game.backend.cases.document.infrastructure.rest.DocumentErrorScenarios
 import mystery.game.backend.cases.document.infrastructure.rest.DocumentExceptionHandler
-import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -25,7 +25,7 @@ import org.springframework.test.web.reactive.server.WebTestClient
 import java.util.UUID
 
 @WebFluxTest(controllers = [DeleteDocumentController::class])
-@Import(DocumentExceptionHandler::class, CaseExceptionHandler::class)
+@Import(DocumentExceptionHandler::class, CatalogueCaseExceptionHandler::class)
 class DeleteDocumentControllerTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var handler: DeleteDocumentCommandHandler
@@ -62,30 +62,30 @@ class DeleteDocumentControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `an invalid case id is answered with 400`() =
+    fun `an invalid catalogue case id is answered with 400`() =
         runTest {
-            Mockito.`when`(handler.handle(COVER_COMMAND)).thenThrow(InvalidCaseId(CASE_ID))
+            Mockito.`when`(handler.handle(COVER_COMMAND)).thenThrow(InvalidCatalogueCaseId(CASE_ID))
 
             delete("kind=cover")
                 .expectStatus().isBadRequest
-                .expectBody().json(errorJson("INVALID_CASE_ID", "Invalid case id"), JsonCompareMode.STRICT)
+                .expectBody().json(errorJson("INVALID_CATALOGUE_CASE_ID", "Invalid catalogue case id"), JsonCompareMode.STRICT)
         }
 
     @Test
-    fun `an unknown case is answered with 404`() =
+    fun `an unknown catalogue case is answered with 404`() =
         runTest {
-            Mockito.`when`(handler.handle(COVER_COMMAND)).thenThrow(CaseNotFound(CaseId.from(UUID.fromString(CASE_ID))))
+            Mockito.`when`(handler.handle(COVER_COMMAND)).thenThrow(CatalogueCaseNotFound(CatalogueCaseId.from(UUID.fromString(CASE_ID))))
 
             delete("kind=cover")
                 .expectStatus().isNotFound
-                .expectBody().json(errorJson("CASE_NOT_FOUND", "Case not found"), JsonCompareMode.STRICT)
+                .expectBody().json(errorJson("CATALOGUE_CASE_NOT_FOUND", "Catalogue case not found"), JsonCompareMode.STRICT)
         }
 
     @Test
     fun `an unknown target is answered with 404`() =
         runTest {
             Mockito.`when`(handler.handle(COVER_COMMAND))
-                .thenThrow(DocumentTargetNotFound(CaseId.from(UUID.fromString(CASE_ID)), "character"))
+                .thenThrow(DocumentTargetNotFound(CatalogueCaseId.from(UUID.fromString(CASE_ID)), "character"))
 
             delete("kind=cover")
                 .expectStatus().isNotFound
@@ -121,7 +121,7 @@ class DeleteDocumentControllerTest : AbstractControllerTest() {
     companion object {
         private const val CASE_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         private const val TARGET_ID = "c1"
-        private const val PATH = "/v1/api/cases/$CASE_ID/documents"
+        private const val PATH = "/v1/api/catalogue/cases/$CASE_ID/documents"
         private val COVER_COMMAND = DeleteDocumentCommand(CASE_ID, "cover", null)
 
         @JvmStatic
