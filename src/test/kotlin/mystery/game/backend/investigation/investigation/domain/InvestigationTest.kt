@@ -22,7 +22,9 @@ import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFinal
 import mystery.game.backend.investigation.investigation.mother.AccusationPhaseMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
+import mystery.game.backend.investigation.investigation.mother.ChallengeOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
+import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
@@ -506,6 +508,29 @@ class InvestigationTest {
             snapshot.hints.map { DisclosedHint(it.number, it.id, it.text, revealed = it.id == hint) },
             disclosed.hints,
         )
+    }
+
+    @Test
+    fun `disclosing a question hides its solution and walkthrough until the solution is revealed`() {
+        val challenge = ChallengeOutlineMother.question()
+        val content = StageContentOutlineMother.random(id = stage, number = StageNumberMother.of(1), challenge = challenge)
+        val investigation = ongoing()
+
+        val before = investigation.disclose(content, outline).challenge
+        val after = investigation.revealSolution(stage, transitionDate).disclose(content, outline).challenge
+
+        assertEquals(DisclosedChallengeMother.question(challenge.text), before)
+        assertEquals(DisclosedChallengeMother.question(challenge.text, challenge.solution, challenge.walkthrough), after)
+    }
+
+    @Test
+    fun `disclosing a revealed question without a walkthrough discloses none`() {
+        val challenge = ChallengeOutlineMother.question(walkthrough = null)
+        val content = StageContentOutlineMother.random(id = stage, number = StageNumberMother.of(1), challenge = challenge)
+
+        val disclosed = ongoing().revealSolution(stage, transitionDate).disclose(content, outline).challenge
+
+        assertEquals(DisclosedChallengeMother.question(challenge.text, challenge.solution, null), disclosed)
     }
 
     @Test

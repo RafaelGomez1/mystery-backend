@@ -32,7 +32,7 @@ data class HintDefinition(
 )
 
 sealed interface ChallengeDefinition {
-    data class Question(val text: String, val solution: String) : ChallengeDefinition
+    data class Question(val text: String, val solution: String, val walkthrough: String?) : ChallengeDefinition
 
     data class CulpritSelection(val culprit: String, val walkthrough: String) : ChallengeDefinition
 }

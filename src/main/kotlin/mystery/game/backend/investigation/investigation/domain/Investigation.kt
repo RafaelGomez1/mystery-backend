@@ -150,7 +150,11 @@ data class Investigation private constructor(
             challenge =
                 when (val challenge = content.challenge) {
                     is ChallengeOutline.Question ->
-                        DisclosedChallenge.Question(challenge.text, challenge.solution.takeIf { solutionRevealed })
+                        DisclosedChallenge.Question(
+                            challenge.text,
+                            challenge.solution.takeIf { solutionRevealed },
+                            challenge.walkthrough.takeIf { solutionRevealed },
+                        )
                     is ChallengeOutline.CulpritSelection ->
                         DisclosedChallenge.CulpritSelection(challenge.walkthrough.takeIf { solutionRevealed })
                 },

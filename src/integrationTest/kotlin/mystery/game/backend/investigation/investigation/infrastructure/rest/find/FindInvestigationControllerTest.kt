@@ -81,7 +81,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
     @Test
     fun `the lead and the display get every hint with its revealed flag and the solution of a question stage`() =
         runTest {
-            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key"))
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key", walkthrough = "The spare key was copied last winter"))
 
             listOf(ParticipantRole.LEAD, ParticipantRole.DISPLAY).forEach { role ->
                 get(role)
@@ -110,6 +110,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                               {"id": "$HINT_3", "number": 3, "text": "Ask the cook", "revealed": false}
                             ],
                             "solution": "The butler had the key",
+                            "walkthrough": "The spare key was copied last winter",
                             "solutionRevealed": true
                           }
                         }
@@ -120,9 +121,43 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `a revealed question stage without a walkthrough has no walkthrough key`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key", hints = emptyList(), hintsUsed = 0))
+
+            get(ParticipantRole.LEAD)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "ONGOING",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "hintsUsed": 0,
+                      "accusationAttemptsLeft": 1,
+                      "accusedCharacters": [],
+                      "currentStage": {
+                        "id": "arrival",
+                        "number": 2,
+                        "title": "The arrival",
+                        "totalStages": 4,
+                        "isLastStage": false,
+                        "challenge": {"type": "question", "text": "Who opened the door?"},
+                        "hints": [],
+                        "solution": "The butler had the key",
+                        "solutionRevealed": true
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
     fun `a detective gets only the revealed hints without the revealed flag, and no hintsUsed, accusationAttemptsLeft or solution`() =
         runTest {
-            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key"))
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key", walkthrough = "The spare key was copied last winter"))
 
             get(ParticipantRole.DETECTIVE)
                 .expectStatus().isOk
@@ -280,6 +315,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                             "challenge": {"type": "culpritSelection"},
                             "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock", "revealed": true}],
                             "solution": "It was the gardener",
+                            "walkthrough": "It was the gardener",
                             "solutionRevealed": true
                           }
                         }
@@ -466,6 +502,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
 
     private fun questionState(
         solution: String?,
+        walkthrough: String? = null,
         hints: List<DisclosedHint> = threeHintsTwoRevealed(),
         hintsUsed: Int = hints.count { it.revealed },
     ): InvestigationState =
@@ -488,6 +525,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         DisclosedChallengeMother.question(
                             QuestionTextMother.of("Who opened the door?"),
                             solution?.let { SolutionTextMother.of(it) },
+                            walkthrough?.let { WalkthroughTextMother.of(it) },
                         ),
                     hints = hints,
                 ),

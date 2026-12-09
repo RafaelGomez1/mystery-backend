@@ -85,6 +85,23 @@ class CreateCaseControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `a question stage without a walkthrough reaches the handler with none`() =
+        runTest {
+            val withoutWalkthrough =
+                COMMAND.copy(
+                    stages =
+                        COMMAND.stages.mapIndexed { index, stage ->
+                            if (index == 0) stage.copy(challenge = ChallengeDefinition.Question("Who?", "Nobody", null)) else stage
+                        },
+                )
+            Mockito.`when`(handler.handle(withoutWalkthrough)).thenReturn(CreateCaseResult.Created(CaseId.from(CASE_UUID)))
+
+            post(REQUEST.replace(""", "walkthrough": "The clock stopped at nine"""", ""))
+                .expectStatus().isCreated
+                .expectBody().json("""{"id": "$CASE_ID"}""", JsonCompareMode.STRICT)
+        }
+
+    @Test
     fun `an already created case is answered with 200 and the same body`() =
         runTest {
             Mockito.`when`(handler.handle(COMMAND)).thenReturn(CreateCaseResult.AlreadyCreated(CaseId.from(CASE_UUID)))
@@ -189,7 +206,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
               "stages": [
                 {
                   "id": "s1", "number": 1, "title": "Stage s1",
-                  "challenge": {"type": "question", "text": "Who?", "solution": "Nobody"},
+                  "challenge": {"type": "question", "text": "Who?", "solution": "Nobody", "walkthrough": "The clock stopped at nine"},
                   "hints": [
                     {"id": "${HintIdMother.raw("h1")}", "text": "Look closer", "number": 1},
                     {"id": "${HintIdMother.raw("h2")}", "text": "Look again", "number": 2}
@@ -240,7 +257,7 @@ class CreateCaseControllerTest : AbstractControllerTest() {
                             "s1",
                             1,
                             "Stage s1",
-                            ChallengeDefinition.Question("Who?", "Nobody"),
+                            ChallengeDefinition.Question("Who?", "Nobody", "The clock stopped at nine"),
                             listOf(
                                 HintDefinition(HintIdMother.raw("h1"), 1, "Look closer"),
                                 HintDefinition(HintIdMother.raw("h2"), 2, "Look again"),

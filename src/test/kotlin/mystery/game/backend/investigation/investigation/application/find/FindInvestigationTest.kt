@@ -213,7 +213,7 @@ class FindInvestigationTest {
             val revealed = store(ongoingAt(firstStage, revealedSolutions = setOf(firstStage)))
 
             assertEquals(DisclosedChallengeMother.question(question.text), find(hidden).stage.challenge)
-            assertEquals(DisclosedChallengeMother.question(question.text, question.solution), find(revealed).stage.challenge)
+            assertEquals(DisclosedChallengeMother.question(question.text, question.solution, question.walkthrough), find(revealed).stage.challenge)
         }
 
     @Test

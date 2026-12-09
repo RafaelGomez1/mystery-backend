@@ -10,7 +10,8 @@ object ChallengeOutlineMother {
     fun question(
         text: QuestionText = QuestionTextMother.random(),
         solution: SolutionText = SolutionTextMother.random(),
-    ): ChallengeOutline.Question = ChallengeOutline.Question(text, solution)
+        walkthrough: WalkthroughText? = WalkthroughTextMother.random(),
+    ): ChallengeOutline.Question = ChallengeOutline.Question(text, solution, walkthrough)
 
     fun culpritSelection(
         walkthrough: WalkthroughText = WalkthroughTextMother.random(),

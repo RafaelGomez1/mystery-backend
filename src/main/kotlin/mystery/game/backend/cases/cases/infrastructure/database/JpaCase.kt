@@ -152,7 +152,7 @@ private fun Stage.toDocument(): JpaStage =
         challenge =
             when (val current = challenge) {
                 is Challenge.Question ->
-                    JpaChallenge(QUESTION, current.text.value, current.solution.value, null, null)
+                    JpaChallenge(QUESTION, current.text.value, current.solution.value, null, current.walkthrough?.value)
                 is Challenge.CulpritSelection ->
                     JpaChallenge(CULPRIT_SELECTION, null, null, current.culprit.value, current.walkthrough.value)
             },
@@ -222,6 +222,7 @@ fun JpaCase.toDomain(): Case {
                 Challenge.Question(
                     QuestionText.createOrElse(raw.text.required("$field.text"), invalid("$field.text")),
                     SolutionText.createOrElse(raw.solution.required("$field.solution"), invalid("$field.solution")),
+                    raw.walkthrough?.let { WalkthroughText.createOrElse(it, invalid("$field.walkthrough")) },
                 )
             CULPRIT_SELECTION ->
                 Challenge.CulpritSelection(

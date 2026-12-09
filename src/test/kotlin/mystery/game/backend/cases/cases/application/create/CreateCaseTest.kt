@@ -29,6 +29,7 @@ import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnk
 import mystery.game.backend.cases.cases.domain.exception.PhoneEventReferencesUnknownStage
 import mystery.game.backend.cases.cases.domain.exception.PurchaseDateInTheFuture
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
+import mystery.game.backend.cases.cases.domain.Challenge
 import mystery.game.backend.cases.cases.mother.CaseMother
 import mystery.game.backend.cases.cases.mother.CaseReferenceMother
 import mystery.game.backend.cases.cases.mother.CaseTitleMother
@@ -72,6 +73,7 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CreateCaseTest {
@@ -100,7 +102,7 @@ class CreateCaseTest {
 
     private fun stage(
         id: String,
-        challenge: ChallengeDefinition = ChallengeDefinition.Question("Who?", "Nobody"),
+        challenge: ChallengeDefinition = ChallengeDefinition.Question("Who?", "Nobody", null),
         hints: List<HintDefinition> = emptyList(),
         evidences: List<EvidenceDefinition> = emptyList(),
         number: Int = id.removePrefix("s").toIntOrNull() ?: 1,
@@ -216,7 +218,7 @@ class CreateCaseTest {
                                 StageIdMother.of("s1"),
                                 StageNumberMother.of(1),
                                 StageTitleMother.of("Stage s1"),
-                                ChallengeMother.question(QuestionTextMother.of("Who?"), SolutionTextMother.of("Nobody")),
+                                ChallengeMother.question(QuestionTextMother.of("Who?"), SolutionTextMother.of("Nobody"), null),
                                 listOf(HintMother.random(HintIdMother.named("h1"), HintNumberMother.of(1), HintTextMother.of("Look closer"))),
                                 emptyList(),
                             ),
@@ -284,6 +286,24 @@ class CreateCaseTest {
             val result = handler.handle(command())
 
             assertEquals(Created(CaseId.from(newId)), result)
+        }
+
+    @Test
+    fun `a question walkthrough is saved with the stage and its absence is kept`() =
+        runTest {
+            declareNewCase()
+            val stages =
+                listOf(
+                    stage("s1", ChallengeDefinition.Question("Who?", "Nobody", "The clock stopped at nine")),
+                    stage("s2", ChallengeDefinition.Question("Where?", "Upstairs", null)),
+                    culpritStage("s3"),
+                )
+
+            handler.handle(command(stages = stages))
+
+            val challenges = repository.elements.values.single().stages.map { it.challenge }
+            assertEquals(WalkthroughTextMother.of("The clock stopped at nine"), (challenges[0] as Challenge.Question).walkthrough)
+            assertNull((challenges[1] as Challenge.Question).walkthrough)
         }
 
     @Test
@@ -451,7 +471,9 @@ class CreateCaseTest {
                     "stages[1].title" to command(stages = listOf(stage("s1"), stage("s2").copy(title = ""))),
                     "stages[0].id" to command(stages = listOf(stage(" "))),
                     "stages[0].challenge.text" to
-                        command(stages = listOf(stage("s1", ChallengeDefinition.Question("", "x")))),
+                        command(stages = listOf(stage("s1", ChallengeDefinition.Question("", "x", null)))),
+                    "stages[0].challenge.walkthrough" to
+                        command(stages = listOf(stage("s1", ChallengeDefinition.Question("Who?", "x", " ")))),
                     "stages[0].hints[0].id" to
                         command(stages = listOf(stage("s1", hints = listOf(HintDefinition("not-a-uuid", 1, "a"))))),
                     "phoneEvents[0].trigger.hint" to

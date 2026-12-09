@@ -59,6 +59,7 @@ class FindInvestigationApiMapper {
             challenge = challenge.toResponse(),
             hints = hintResponses(withProgress),
             solution = if (withProgress) challenge.solution() else null,
+            walkthrough = if (withProgress) challenge.walkthrough() else null,
             solutionRevealed = if (withProgress) challenge.solution() != null else null,
         )
 
@@ -76,6 +77,12 @@ class FindInvestigationApiMapper {
     private fun DisclosedChallenge.solution(): String? =
         when (this) {
             is DisclosedChallenge.Question -> solution?.value
+            is DisclosedChallenge.CulpritSelection -> walkthrough?.value
+        }
+
+    private fun DisclosedChallenge.walkthrough(): String? =
+        when (this) {
+            is DisclosedChallenge.Question -> walkthrough?.value
             is DisclosedChallenge.CulpritSelection -> walkthrough?.value
         }
 

@@ -180,6 +180,39 @@ class MongoCaseRepositoryTest(
         }
 
     @Test
+    fun `a question stage without a walkthrough survives the round trip and its stored document loads`() =
+        runTest {
+            val ada = CharacterMother.random()
+            val stages =
+                listOf(
+                    StageMother.random(number = StageNumberMother.of(1), challenge = ChallengeMother.question(walkthrough = null), hints = emptyList()),
+                    StageMother.random(number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList()),
+                )
+            val case = CaseMother.random(characters = listOf(ada), stages = stages, phoneEvents = emptyList())
+            repository.save(case)
+
+            assertEquals(case, repository.find(ByPurchaseId(case.purchaseId)))
+            assertNull(jpaRepository.findById(case.id.value.toString())!!.stages.first().challenge.walkthrough)
+        }
+
+    @Test
+    fun `a stored culprit selection without a walkthrough fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            val corrupt =
+                document.copy(
+                    stages =
+                        document.stages.map {
+                            if (it.challenge.type == "CULPRIT_SELECTION") it.copy(challenge = it.challenge.copy(walkthrough = null)) else it
+                        },
+                )
+            jpaRepository.save(corrupt)
+
+            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+        }
+
+    @Test
     fun `a stored document with an invalid owner fails as a data error`() =
         runTest {
             val case = CaseMother.random()

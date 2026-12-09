@@ -66,7 +66,7 @@ class CaseOutlineFinder(
                 title = stage.title.value,
                 challenge =
                     when (val challenge = stage.challenge) {
-                        is Challenge.Question -> ChallengeView.Question(challenge.text.value, challenge.solution.value)
+                        is Challenge.Question -> ChallengeView.Question(challenge.text.value, challenge.solution.value, challenge.walkthrough?.value)
                         is Challenge.CulpritSelection -> ChallengeView.CulpritSelection(challenge.walkthrough.value)
                     },
             )

@@ -621,8 +621,9 @@ paths:
         one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`. What the answer holds depends on the seat's role. The
         display and the lead also get `hintsUsed`, `accusationAttemptsLeft`, every hint of the current stage (`hints`,
         ordered by `number`, each with its `id`, `number`, `text` and whether it is `revealed`) and, once the solution is
-        revealed, `solution` (the answer of a question stage or the walkthrough of the culprit selection stage). A
-        detective gets neither `hintsUsed`, `accusationAttemptsLeft` nor `solution`, and only the hints already revealed
+        revealed, `solution` (the answer of a question stage or the walkthrough of the culprit selection stage, the latter deprecated)
+        and `walkthrough` (when the stage has one). A
+        detective gets neither `hintsUsed`, `accusationAttemptsLeft`, `solution` nor `walkthrough`, and only the hints already revealed
         (without `revealed`); `FINISHED` with `accusationAttemptsLeft` 0 means the lead used every accusation attempt. A hint
         that has not been revealed is never returned to a detective, nor is the solution before it is revealed, the culprit,
         the display code or the owner. The `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded` events on
@@ -2526,6 +2527,9 @@ components:
           type: string
         solution:
           type: string
+        walkthrough:
+          type: string
+          description: Optional context that explains how the solution is reached. Must not be blank when present.
     CulpritSelectionChallengeRequest:
       type: object
       required:
@@ -2916,6 +2920,7 @@ components:
         revealed ones for a detective. `solution` is absent for a detective and until the lead reveals it, and
         `solutionRevealed` tells the display and the lead whether it was revealed; it is absent for a detective. Every
         stage has a solution, so there is nothing else to wait for: the next stage can be unlocked once it is `true`.
+        `walkthrough` follows the same visibility as `solution`.
       required:
         - id
         - number
@@ -2955,7 +2960,12 @@ components:
           type: string
           description: >
             The answer of a question stage, or the walkthrough of the culprit selection stage, once the lead has revealed
-            it. Absent before that and for a detective.
+            it. Absent before that and for a detective. Deprecated for the culprit selection stage: read `walkthrough` instead.
+        walkthrough:
+          type: string
+          description: >
+            The context of the solution of the stage, once the lead has revealed it. Absent before that, for a detective
+            and for a question stage that has none.
         solutionRevealed:
           type: boolean
           description: >

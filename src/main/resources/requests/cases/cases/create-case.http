@@ -22,7 +22,7 @@ Content-Type: application/json
       "id": "6fdf0042-234d-4d64-980d-af25d2540bd9",
       "number": 1,
       "title": "The arrival",
-      "challenge": {"type": "question", "text": "Who rang the bell at midnight?", "solution": "The butler"},
+      "challenge": {"type": "question", "text": "Who rang the bell at midnight?", "solution": "The butler", "walkthrough": "The bell wire was cut from inside the pantry"},
       "hints": [
         {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0101", "number": 1, "text": "Look at the guest list"},
         {"id": "5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0102", "number": 2, "text": "Count the umbrellas by the door"}

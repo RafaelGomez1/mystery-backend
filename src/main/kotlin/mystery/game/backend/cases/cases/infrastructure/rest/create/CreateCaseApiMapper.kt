@@ -62,7 +62,7 @@ class CreateCaseApiMapper {
 
     private fun CaseChallengeRequest.toDefinition(): ChallengeDefinition =
         when (this) {
-            is QuestionChallengeRequest -> ChallengeDefinition.Question(text, solution)
+            is QuestionChallengeRequest -> ChallengeDefinition.Question(text, solution, walkthrough)
             is CulpritSelectionChallengeRequest -> ChallengeDefinition.CulpritSelection(culprit, walkthrough)
         }
 

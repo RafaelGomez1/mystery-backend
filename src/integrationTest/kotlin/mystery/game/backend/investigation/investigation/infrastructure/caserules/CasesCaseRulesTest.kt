@@ -48,6 +48,7 @@ import mystery.game.backend.investigation.investigation.mother.QuestionTextMothe
 import mystery.game.backend.investigation.investigation.mother.SolutionTextMother
 import mystery.game.backend.investigation.investigation.mother.StageContentOutlineMother
 import mystery.game.backend.investigation.investigation.mother.StageTitleMother
+import mystery.game.backend.investigation.investigation.domain.ChallengeOutline
 import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
 import mystery.game.backend.cases.cases.mother.StageMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
@@ -267,7 +268,7 @@ class CasesCaseRulesTest {
                     id = StageIdMother.of("arrival"),
                     number = StageNumberMother.of(1),
                     title = CasesStageTitleMother.of("The arrival"),
-                    challenge = ChallengeMother.question(CasesQuestionTextMother.of("Who opened the door?"), CasesSolutionTextMother.of("The butler")),
+                    challenge = ChallengeMother.question(CasesQuestionTextMother.of("Who opened the door?"), CasesSolutionTextMother.of("The butler"), CasesWalkthroughTextMother.of("The spare key was copied")),
                     hints = listOf(hint),
                 )
             val accusation = StageMother.random(number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList())
@@ -279,10 +280,30 @@ class CasesCaseRulesTest {
                     id = StageIdMother.of("arrival"),
                     number = StageNumberMother.of(1),
                     title = StageTitleMother.of("The arrival"),
-                    challenge = ChallengeOutlineMother.question(QuestionTextMother.of("Who opened the door?"), SolutionTextMother.of("The butler")),
+                    challenge = ChallengeOutlineMother.question(QuestionTextMother.of("Who opened the door?"), SolutionTextMother.of("The butler"), WalkthroughTextMother.of("The spare key was copied")),
                 ),
                 rules.stageContent(case.id, owner, StageIdMother.of("arrival")),
             )
+        }
+
+    @Test
+    fun `the content of a question stage without a walkthrough carries none`() =
+        runTest {
+            val ada = CharacterMother.random()
+            val stage =
+                StageMother.random(
+                    id = StageIdMother.of("arrival"),
+                    number = StageNumberMother.of(1),
+                    challenge = ChallengeMother.question(walkthrough = null),
+                    hints = emptyList(),
+                )
+            val accusation = StageMother.random(number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id), hints = emptyList())
+            val case = CaseMother.random(ownerId = owner, characters = listOf(ada), stages = listOf(stage, accusation), phoneEvents = emptyList())
+            repository.save(case)
+
+            val challenge = rules.stageContent(case.id, owner, StageIdMother.of("arrival"))!!.challenge
+
+            assertNull((challenge as ChallengeOutline.Question).walkthrough)
         }
 
     @Test

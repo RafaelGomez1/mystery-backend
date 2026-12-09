@@ -17,6 +17,7 @@
       { "id": "{{secondHintId}}", "number": 2, "text": "Count the umbrellas", "revealed": false }
     ],
     "solution": "The butler",
+    "walkthrough": "The umbrella was still wet at midnight",
     "solutionRevealed": true
   }
 }

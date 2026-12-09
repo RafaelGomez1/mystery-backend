@@ -88,6 +88,7 @@ class CaseParser {
                 Challenge.Question(
                     QuestionText.createOrElse(raw.text) { InvalidCaseContent("$path.text") },
                     SolutionText.createOrElse(raw.solution) { InvalidCaseContent("$path.solution") },
+                    raw.walkthrough?.let { walkthrough -> WalkthroughText.createOrElse(walkthrough) { InvalidCaseContent("$path.walkthrough") } },
                 )
             is ChallengeDefinition.CulpritSelection ->
                 Challenge.CulpritSelection(

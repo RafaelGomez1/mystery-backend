@@ -32,7 +32,7 @@ data class StageEvidence(
 )
 
 sealed interface Challenge {
-    data class Question(val text: QuestionText, val solution: SolutionText) : Challenge
+    data class Question(val text: QuestionText, val solution: SolutionText, val walkthrough: WalkthroughText?) : Challenge
 
     data class CulpritSelection(val culprit: CharacterId, val walkthrough: WalkthroughText) : Challenge
 }

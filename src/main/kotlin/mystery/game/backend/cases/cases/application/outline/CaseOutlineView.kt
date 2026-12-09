@@ -27,7 +27,7 @@ data class PhoneDocumentView(
 )
 
 sealed interface ChallengeView {
-    data class Question(val text: String, val solution: String) : ChallengeView
+    data class Question(val text: String, val solution: String, val walkthrough: String?) : ChallengeView
 
     data class CulpritSelection(val walkthrough: String) : ChallengeView
 }

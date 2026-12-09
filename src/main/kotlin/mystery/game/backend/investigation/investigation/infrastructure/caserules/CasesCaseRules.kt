@@ -127,6 +127,7 @@ class CasesCaseRules(
                         ChallengeOutline.Question(
                             QuestionText.createOrElse(view.text) { corrupt("question text") },
                             SolutionText.createOrElse(view.solution) { corrupt("solution text") },
+                            view.walkthrough?.let { WalkthroughText.createOrElse(it) { corrupt("walkthrough text") } },
                         )
                     is ChallengeView.CulpritSelection ->
                         ChallengeOutline.CulpritSelection(WalkthroughText.createOrElse(view.walkthrough) { corrupt("walkthrough text") })

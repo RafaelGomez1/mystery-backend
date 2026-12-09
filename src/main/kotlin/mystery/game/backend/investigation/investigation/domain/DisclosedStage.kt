@@ -6,7 +6,7 @@ import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 
 sealed interface DisclosedChallenge {
-    data class Question(val text: QuestionText, val solution: SolutionText?) : DisclosedChallenge
+    data class Question(val text: QuestionText, val solution: SolutionText?, val walkthrough: WalkthroughText?) : DisclosedChallenge
 
     data class CulpritSelection(val walkthrough: WalkthroughText?) : DisclosedChallenge
 }

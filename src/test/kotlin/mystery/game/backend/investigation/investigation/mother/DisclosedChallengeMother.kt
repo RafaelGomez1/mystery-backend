@@ -10,7 +10,8 @@ object DisclosedChallengeMother {
     fun question(
         text: QuestionText = QuestionTextMother.random(),
         solution: SolutionText? = null,
-    ): DisclosedChallenge.Question = DisclosedChallenge.Question(text, solution)
+        walkthrough: WalkthroughText? = null,
+    ): DisclosedChallenge.Question = DisclosedChallenge.Question(text, solution, walkthrough)
 
     fun culpritSelection(walkthrough: WalkthroughText? = null): DisclosedChallenge.CulpritSelection =
         DisclosedChallenge.CulpritSelection(walkthrough)

@@ -589,7 +589,7 @@ class FindCaseOutlineTest {
     @Test
     fun `the stage content of a question stage carries title number question and solution`() =
         runTest {
-            val question = ChallengeMother.question(QuestionTextMother.of("Who was there?"), SolutionTextMother.of("Everyone"))
+            val question = ChallengeMother.question(QuestionTextMother.of("Who was there?"), SolutionTextMother.of("Everyone"), WalkthroughTextMother.of("Nobody left the hall"))
                         val case =
                 storedCase(
                     emptyList(),
@@ -606,8 +606,29 @@ class FindCaseOutlineTest {
                     id = "arrival",
                     number = 1,
                     title = "Arrival",
-                    challenge = ChallengeView.Question("Who was there?", "Everyone"),
+                    challenge = ChallengeView.Question("Who was there?", "Everyone", "Nobody left the hall"),
                 ),
+                content,
+            )
+        }
+
+    @Test
+    fun `the stage content of a question stage without a walkthrough carries none`() =
+        runTest {
+            val challenge = ChallengeMother.question(QuestionTextMother.of("Who?"), SolutionTextMother.of("Nobody"), null)
+            val case =
+                storedCase(
+                    emptyList(),
+                    listOf(
+                        StageMother.random(id = arrival, number = StageNumberMother.of(1), title = StageTitleMother.of("Arrival"), challenge = challenge, hints = emptyList()),
+                        StageMother.random(id = accusation, number = StageNumberMother.of(2), challenge = ChallengeMother.culpritSelection(ada.id)),
+                    ),
+                )
+
+            val content = handler.handle(stageContentQuery(case, "arrival"))
+
+            assertEquals(
+                CaseOutlineView.StageContent("arrival", 1, "Arrival", ChallengeView.Question("Who?", "Nobody", null)),
                 content,
             )
         }
