@@ -5,7 +5,7 @@ import mystery.game.backend.investigation.investigation.application.findculprit.
 import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQuery
 import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQueryHandler
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
-import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
@@ -43,6 +43,7 @@ import mystery.game.backend.shared.security.ParticipantAuthentication
 import mystery.game.backend.shared.security.ParticipantRole
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest
@@ -75,6 +76,30 @@ class FindCulpritControllerTest : AbstractControllerTest() {
             get()
                 .expectStatus().isOk
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody().json(
+                    """
+                    {
+                      "culprit": {"id": "gardener", "name": "The gardener"},
+                      "walkthrough": "The gardener used the spare key"
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @ParameterizedTest
+    @EnumSource(ParticipantRole::class)
+    fun `every seat role reads the culprit and the walkthrough`(role: ParticipantRole) =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(
+                CulpritReveal(
+                    culprit = CharacterOutlineMother.random(CharacterIdMother.of("gardener"), CharacterNameMother.of("The gardener")),
+                    walkthrough = WalkthroughTextMother.of("The gardener used the spare key"),
+                ),
+            )
+
+            seat(role = role).get().uri(PATH.replace("seat=display", "seat=${role.name.lowercase()}")).exchange()
+                .expectStatus().isOk
                 .expectBody().json(
                     """
                     {
@@ -146,9 +171,12 @@ class FindCulpritControllerTest : AbstractControllerTest() {
 
     private fun get() = seat().get().uri(PATH).exchange()
 
-    private fun seat(investigationId: String = INVESTIGATION_ID): WebTestClient =
+    private fun seat(
+        investigationId: String = INVESTIGATION_ID,
+        role: ParticipantRole = ParticipantRole.DISPLAY,
+    ): WebTestClient =
         client.mutateWith(
-            mockAuthentication(ParticipantAuthentication(MEMBER_ID, investigationId, CASE_ID, OWNER_ID, ParticipantRole.DISPLAY)),
+            mockAuthentication(ParticipantAuthentication(MEMBER_ID, investigationId, CASE_ID, OWNER_ID, role)),
         )
 
     data class Scenario(
@@ -203,10 +231,10 @@ class FindCulpritControllerTest : AbstractControllerTest() {
                 Scenario(StageNotFound(caseId, StageIdMother.random()), HttpStatus.NOT_FOUND, "STAGE_NOT_FOUND", "Stage not found"),
                 Scenario(CharacterNotFound(CharacterIdMother.random()), HttpStatus.NOT_FOUND, "CHARACTER_NOT_FOUND", "Character not found"),
                 Scenario(
-                    AccusationAttemptsNotExhausted(investigationId),
+                    InvestigationNotFinished(investigationId),
                     HttpStatus.CONFLICT,
-                    "ACCUSATION_ATTEMPTS_NOT_EXHAUSTED",
-                    "The accusation attempts are not exhausted",
+                    "INVESTIGATION_NOT_FINISHED",
+                    "The investigation is not finished",
                 ),
             )
         }

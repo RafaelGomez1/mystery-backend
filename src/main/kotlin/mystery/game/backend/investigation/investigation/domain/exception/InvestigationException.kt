@@ -69,5 +69,5 @@ class CharacterAlreadyAccused(id: InvestigationId, characterId: CharacterId) :
 
 class InvalidCharacterId(characterId: String) : InvestigationException("Invalid character id: $characterId")
 
-class AccusationAttemptsNotExhausted(id: InvestigationId) :
-    InvestigationException("Accusation attempts are not exhausted in investigation ${id.value}")
+class InvestigationNotFinished(id: InvestigationId) :
+    InvestigationException("Investigation ${id.value} is not finished")

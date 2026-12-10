@@ -5,7 +5,7 @@ import mystery.game.backend.investigation.investigation.application.find.FindInv
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
-import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
@@ -619,7 +619,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         private val ACCUSATION_STARTED_AT = OffsetDateTime.parse("2026-11-28T11:30:00Z")
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
-                AccusationAttemptsNotExhausted::class,
+                InvestigationNotFinished::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
                 CharacterAlreadyAccused::class,

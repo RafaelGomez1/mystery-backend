@@ -143,5 +143,6 @@ class InvestigationDependencies {
     fun findCulpritQueryHandler(
         repository: InvestigationRepository,
         caseRules: CaseRules,
-    ): FindCulpritQueryHandler = FindCulpritQueryHandler(repository, caseRules)
+        clock: Clock,
+    ): FindCulpritQueryHandler = FindCulpritQueryHandler(repository, caseRules, clock)
 }

@@ -5,7 +5,7 @@ import mystery.game.backend.investigation.investigation.application.create.Creat
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
-import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidCaseId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidDisplayCode
@@ -96,7 +96,7 @@ class CreateInvestigationControllerTest : AbstractControllerTest() {
         val coveredByRevealHint = setOf(InvalidStageId::class, InvalidHintId::class, StageNotFound::class, HintNotFound::class, HintOutOfOrder::class, StageNotCurrent::class)
         val coveredByStageOperations = setOf(SolutionNotRevealed::class, NoNextStage::class)
         val coveredBySolve = setOf(InvalidCharacterId::class, CharacterNotFound::class, CharacterAlreadyAccused::class, StageNotFinal::class)
-        val coveredByFindCulprit = setOf(AccusationAttemptsNotExhausted::class)
+        val coveredByFindCulprit = setOf(InvestigationNotFinished::class)
         val covered =
             scenarios().map { it.exception::class }.toSet() + coveredByRevealHint + coveredByStageOperations + coveredBySolve + coveredByFindCulprit
 

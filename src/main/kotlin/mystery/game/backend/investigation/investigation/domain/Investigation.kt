@@ -7,7 +7,7 @@ import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
-import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
@@ -91,8 +91,8 @@ data class Investigation private constructor(
         return copy(progress = progress.copy(accusation = AccusationPhase.Started(now)))
     }
 
-    fun requireAttemptsExhausted() {
-        if (status !is Finished || !progress.failedAccusations.isExhausted()) throw AccusationAttemptsNotExhausted(id)
+    fun requireFinished() {
+        if (status !is Finished) throw InvestigationNotFinished(id)
     }
 
     fun revealHint(

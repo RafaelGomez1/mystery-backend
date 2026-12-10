@@ -53,7 +53,7 @@ tags:
     description: Tell the display that the lead started the accusation; the display receives an event.
   - name: FindCulprit
     x-displayName: Read the culprit
-    description: Read the culprit and the walkthrough once the accusation attempts are exhausted; display only.
+    description: Read the culprit and the walkthrough once the investigation is finished; every seat role.
   - name: RevealHint
     x-displayName: Reveal a hint
     description: Reveal a hint of the current stage to the display and the lead.
@@ -1329,9 +1329,9 @@ paths:
         and the lead (`payload.attemptsLeft`, always 1 or 2), and the lead can accuse again until none is left, but never
         a character already accused wrongly (`409` `CHARACTER_ALREADY_ACCUSED`, no attempt is consumed). The
         third wrong accusation moves the investigation to `FINISHED`, like a correct one, and records
-        `accusation.attemptsExhausted` instead of `accusation.failed`, followed by `investigation.ended`; the display then
-        reads the culprit and the walkthrough from `GET /v1/api/investigations/{investigationId}/culprit`. A correct accusation moves the investigation to
-        `FINISHED` and records `accusation.succeeded` followed by `investigation.ended`, all in one transaction.
+        `accusation.attemptsExhausted` instead of `accusation.failed`, followed by `investigation.ended`. A correct accusation moves the investigation to
+        `FINISHED` and records `accusation.succeeded` followed by `investigation.ended`, all in one transaction. Once
+        finished, either way, every seat reads the culprit and the walkthrough from `GET /v1/api/investigations/{investigationId}/culprit`.
         The three `accusation` events are for everyone and carry the accused character in `payload.characterId`.
         `investigation.ended` is terminal: every open event stream receives it and is then closed by the server. A finished
         investigation cannot be accused again (`409` `INVESTIGATION_ALREADY_FINISHED`). For 15 minutes after the
@@ -1486,17 +1486,16 @@ paths:
       tags:
         - FindCulprit
       operationId: findCulprit
-      summary: Read the culprit and the walkthrough once the accusation attempts are exhausted.
+      summary: Read the culprit and the walkthrough once the investigation is finished.
       description: >
-        Returns the character who did it and the walkthrough of the final stage. It is answered only after the lead used
-        the 3 accusation attempts without naming the culprit: before that, and after a correct accusation, the answer is
-        `409` `ACCUSATION_ATTEMPTS_NOT_EXHAUSTED`. The display reads it when it receives `accusation.attemptsExhausted`,
-        and again after a refresh when `GET /v1/api/investigations/{investigationId}` shows `FINISHED` with
-        `accusationAttemptsLeft` 0. The caller is identified only by the per-role seat cookie
-        `part-{investigationId}-{role}` named by the required `seat` query parameter; the `Authorization` header is ignored. Only the display seat can read it for now: a lead
-        or detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`.
-      x-seat-roles:
-        - DISPLAY
+        Returns the character who did it and the walkthrough of the final stage. It is answered to every seat role
+        (display, lead and detective) once the investigation is `FINISHED`, whether the lead named the culprit
+        (`accusation.succeeded`) or used the 3 accusation attempts (`accusation.attemptsExhausted`); while it is still
+        ongoing the answer is `409` `INVESTIGATION_NOT_FINISHED`. A client reads it when it receives
+        `investigation.ended`, and again after a refresh when `GET /v1/api/investigations/{investigationId}` shows
+        `FINISHED`. The caller is identified only by the per-role seat cookie
+        `part-{investigationId}-{role}` named by the required `seat` query parameter; the `Authorization` header is ignored.
+        A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`.
       security:
         - cookieAuth: []
       parameters:
@@ -1523,12 +1522,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: The seat is not the display's (`FORBIDDEN`).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: >
             The investigation does not exist (`INVESTIGATION_NOT_FOUND`) or its case is not found (`CASE_NOT_FOUND`).
@@ -1537,7 +1530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
-          description: The accusation attempts are not exhausted (`ACCUSATION_ATTEMPTS_NOT_EXHAUSTED`).
+          description: The investigation is not finished yet (`INVESTIGATION_NOT_FINISHED`).
           content:
             application/json:
               schema:
@@ -3058,7 +3051,7 @@ components:
         - INVESTIGATION_ALREADY_CANCELED
         - INVESTIGATION_ALREADY_FINISHED
         - STAGE_NOT_FINAL
-        - ACCUSATION_ATTEMPTS_NOT_EXHAUSTED
+        - INVESTIGATION_NOT_FINISHED
         - CHARACTER_NOT_FOUND
         - CHARACTER_ALREADY_ACCUSED
         - INVALID_CHARACTER_ID
@@ -3176,8 +3169,8 @@ components:
           minimum: 0
           maximum: 3
           description: >
-            Wrong accusations the lead can still make. Absent for a detective. With status `FINISHED` and 0 left, the
-            attempts were used up and the culprit is read with the culprit operation.
+            Wrong accusations the lead can still make. Absent for a detective. With status `FINISHED`, solved or with
+            the attempts used up, the culprit is read with the culprit operation.
         accusationStartedAt:
           type: string
           format: date-time
