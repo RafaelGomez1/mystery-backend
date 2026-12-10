@@ -207,6 +207,8 @@ tasks.withType<Test> {
     useJUnitPlatform()
     // Tests (test and integrationTest) run with the `test` profile: src/test/resources/application-test.properties.
     systemProperty("spring.profiles.active", "test")
+    // Each cached Spring context retains the class metadata of the whole app; the default of 32 exhausts the default test heap.
+    systemProperty("spring.test.context.cache.maxSize", "16")
     // The build cache is for compilation only: a test run depends on Docker, so it must always really run.
     outputs.doNotCacheIf("tests depend on Docker and must always run") { true }
 }
