@@ -1,13 +1,10 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
 import mystery.game.backend.investigation.board.domain.Board
 import mystery.game.backend.investigation.board.domain.BoardRepository
 import mystery.game.backend.investigation.board.domain.FindBoardCriteria
-import mystery.game.backend.investigation.board.infrastructure.database.MongoBoardRepository
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommand
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult
@@ -21,31 +18,19 @@ import mystery.game.backend.investigation.phone.application.open.OpenPhoneComman
 import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
 import mystery.game.backend.investigation.phone.domain.Phone
 import mystery.game.backend.investigation.phone.domain.PhoneRepository
-import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.config.SharedDependencies
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-@DataMongoTest
-@Import(
-    TestcontainersConfiguration::class,
-    MongoIndexesConfiguration::class,
-    SharedDependencies::class,
-    MongoInvestigationRepository::class,
-    MongoPhoneRepository::class,
-    MongoBoardRepository::class,
-)
 class CreateInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val phones: PhoneRepository,
@@ -53,7 +38,7 @@ class CreateInvestigationAtomicityTest(
     @Autowired private val idGenerator: IdGenerator,
     @Autowired private val clock: Clock,
     @Autowired private val transactions: TransactionRunner,
-) {
+) : AbstractMongoAdapterTest() {
     private val caseRules = FakeCaseRules()
     private val codeGenerator = FakeCodeGenerator()
     private val caseId = CaseIdMother.random()

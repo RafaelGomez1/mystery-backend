@@ -2,24 +2,24 @@ package mystery.game.backend.investigation.investigation.infrastructure.caserule
 
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
 import mystery.game.backend.investigation.investigation.domain.DocumentUrl
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.Trigger
+import mystery.game.backend.shared.casecontent.Trigger
 import mystery.game.backend.cases.cases.mother.CaseMother
-import mystery.game.backend.cases.cases.mother.MessageContentMother
-import mystery.game.backend.cases.cases.mother.SenderMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother as CasesCharacterIdMother
-import mystery.game.backend.cases.cases.mother.CharacterNameMother as CasesCharacterNameMother
-import mystery.game.backend.cases.cases.mother.DelayMother as CasesDelayMother
-import mystery.game.backend.cases.cases.mother.MessageTextMother as CasesMessageTextMother
-import mystery.game.backend.cases.cases.mother.ObjectKeyMother as CasesObjectKeyMother
-import mystery.game.backend.cases.cases.mother.PhoneActionMother as CasesPhoneActionMother
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother as CasesPhoneEventIdMother
-import mystery.game.backend.cases.cases.mother.PhoneEventMother as CasesPhoneEventMother
-import mystery.game.backend.cases.cases.mother.SenderLabelMother as CasesSenderLabelMother
+import mystery.game.backend.shared.mother.MessageContentMother
+import mystery.game.backend.shared.mother.SenderMother
+import mystery.game.backend.shared.mother.CharacterIdMother as CasesCharacterIdMother
+import mystery.game.backend.shared.mother.CharacterNameMother as CasesCharacterNameMother
+import mystery.game.backend.shared.mother.DelayMother as CasesDelayMother
+import mystery.game.backend.shared.mother.MessageTextMother as CasesMessageTextMother
+import mystery.game.backend.shared.mother.ObjectKeyMother as CasesObjectKeyMother
+import mystery.game.backend.shared.mother.PhoneActionMother as CasesPhoneActionMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother as CasesPhoneEventIdMother
+import mystery.game.backend.shared.mother.PhoneEventMother as CasesPhoneEventMother
+import mystery.game.backend.shared.mother.SenderLabelMother as CasesSenderLabelMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.CharacterNameMother
 import mystery.game.backend.investigation.investigation.mother.MediaKeyMother
@@ -30,16 +30,16 @@ import mystery.game.backend.investigation.investigation.mother.PhoneEventOutline
 import mystery.game.backend.investigation.investigation.mother.PhoneTriggerMother
 import mystery.game.backend.investigation.investigation.mother.SenderLabelMother
 import mystery.game.backend.shared.mother.CaseIdMother
-import mystery.game.backend.cases.cases.mother.CharacterMother
-import mystery.game.backend.cases.cases.mother.ChallengeMother
-import mystery.game.backend.cases.cases.mother.EvidenceIdMother as CasesEvidenceIdMother
-import mystery.game.backend.cases.cases.mother.EvidenceMother
-import mystery.game.backend.cases.cases.mother.HintMother
-import mystery.game.backend.cases.cases.mother.HintTextMother as CasesHintTextMother
-import mystery.game.backend.cases.cases.mother.QuestionTextMother as CasesQuestionTextMother
-import mystery.game.backend.cases.cases.mother.SolutionTextMother as CasesSolutionTextMother
-import mystery.game.backend.cases.cases.mother.StageTitleMother as CasesStageTitleMother
-import mystery.game.backend.cases.cases.mother.WalkthroughTextMother as CasesWalkthroughTextMother
+import mystery.game.backend.shared.mother.CharacterMother
+import mystery.game.backend.shared.mother.ChallengeMother
+import mystery.game.backend.shared.mother.EvidenceIdMother as CasesEvidenceIdMother
+import mystery.game.backend.shared.mother.EvidenceMother
+import mystery.game.backend.shared.mother.HintMother
+import mystery.game.backend.shared.mother.HintTextMother as CasesHintTextMother
+import mystery.game.backend.shared.mother.QuestionTextMother as CasesQuestionTextMother
+import mystery.game.backend.shared.mother.SolutionTextMother as CasesSolutionTextMother
+import mystery.game.backend.shared.mother.StageTitleMother as CasesStageTitleMother
+import mystery.game.backend.shared.mother.WalkthroughTextMother as CasesWalkthroughTextMother
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.mother.ChallengeOutlineMother
 import mystery.game.backend.investigation.investigation.mother.HintOutlineMother
@@ -50,7 +50,7 @@ import mystery.game.backend.investigation.investigation.mother.StageContentOutli
 import mystery.game.backend.investigation.investigation.mother.StageTitleMother
 import mystery.game.backend.investigation.investigation.domain.ChallengeOutline
 import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
-import mystery.game.backend.cases.cases.mother.StageMother
+import mystery.game.backend.shared.mother.StageMother
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.CharacterOutlineMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceIdMother
@@ -355,7 +355,7 @@ class CasesCaseRulesTest {
         runTest {
             val valid = CaseMother.random(ownerId = owner, phoneEvents = emptyList())
             val corrupt =
-                Case.restore(valid.id, valid.caseReference, owner, valid.purchaseId, valid.purchasedAt, valid.title, emptyList(), valid.characters, emptyList())
+                Case.restore(valid.id, valid.caseReference, owner, valid.purchasedAt, valid.title, emptyList(), valid.characters, emptyList())
             repository.save(corrupt)
 
             assertFailsWith<CaseWithoutStages> { rules.outline(corrupt.id, owner) }
@@ -516,7 +516,6 @@ class CasesCaseRulesTest {
                     valid.id,
                     valid.caseReference,
                     owner,
-                    valid.purchaseId,
                     valid.purchasedAt,
                     valid.title,
                     valid.stages,

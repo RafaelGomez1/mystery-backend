@@ -2,8 +2,8 @@ package mystery.game.backend.cases.cases.application.outline
 
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.DocumentClient
-import mystery.game.backend.cases.cases.domain.PhoneEventId
-import mystery.game.backend.cases.cases.domain.Trigger
+import mystery.game.backend.shared.id.PhoneEventId
+import mystery.game.backend.shared.casecontent.Trigger
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId

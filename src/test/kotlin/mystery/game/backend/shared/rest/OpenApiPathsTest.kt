@@ -12,7 +12,10 @@ class OpenApiPathsTest {
             listOf(
                 "/v1/api/cases",
                 "/v1/api/cases/{caseId}/characters",
-                "/v1/api/cases/{caseId}/documents",
+                "/v1/api/catalogue/cases",
+                "/v1/api/catalogue/cases/{catalogueCaseId}",
+                "/v1/api/catalogue/cases/{catalogueCaseId}/documents",
+                "/v1/api/catalogue/cases/{catalogueCaseId}/publish",
                 "/v1/api/investigations",
                 "/v1/api/investigations/{investigationId}",
                 "/v1/api/investigations/{investigationId}/board",

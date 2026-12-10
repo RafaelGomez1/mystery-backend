@@ -1,32 +1,31 @@
 package mystery.game.backend.cases.document.application.store
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.DocumentReference
-import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
-import mystery.game.backend.cases.cases.domain.exception.DocumentTargetNotFound
-import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
-import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
+import mystery.game.backend.cases.catalogue.domain.CatalogueCase
+import mystery.game.backend.shared.casecontent.DocumentReference
+import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseNotFound
+import mystery.game.backend.cases.catalogue.domain.exception.DocumentTargetNotFound
+import mystery.game.backend.cases.catalogue.domain.exception.InvalidCatalogueCaseId
+import mystery.game.backend.cases.catalogue.fakes.FakeCatalogueCaseRepository
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
-import mystery.game.backend.cases.cases.mother.CaseMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
+import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
+import mystery.game.backend.shared.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.DocumentMother
-import mystery.game.backend.cases.cases.mother.DocumentReferenceMother
-import mystery.game.backend.cases.cases.mother.EvidenceIdMother
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
+import mystery.game.backend.shared.mother.DocumentReferenceMother
+import mystery.game.backend.shared.mother.EvidenceIdMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother
 import mystery.game.backend.cases.document.domain.DocumentKind
 import mystery.game.backend.cases.document.domain.exception.DocumentTooLarge
 import mystery.game.backend.cases.document.domain.exception.InvalidDocument
 import mystery.game.backend.cases.document.domain.exception.InvalidDocumentKind
 import mystery.game.backend.cases.document.domain.exception.InvalidDocumentTarget
 import mystery.game.backend.cases.document.mother.DocumentKindMother
-import mystery.game.backend.shared.mother.CaseIdMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertFailsWith
 
 class StoreDocumentTest {
-    private val repository = FakeCaseRepository()
+    private val repository = FakeCatalogueCaseRepository()
     private val documentClient = FakeDocumentClient()
     private val handler = StoreDocumentCommandHandler(repository, documentClient)
 
@@ -36,16 +35,16 @@ class StoreDocumentTest {
         documentClient.resetFake()
     }
 
-    private fun given(case: Case = CaseMother.random()): Case = case.also { repository.elements[it.id] = it }
+    private fun given(case: CatalogueCase = CatalogueCaseMother.random()): CatalogueCase = case.also { repository.elements[it.id] = it }
 
-    private fun Case.characterRaw() = characters.first().id.value
+    private fun CatalogueCase.characterRaw() = characters.first().id.value
 
-    private fun Case.evidenceRaw() = stages.first().evidences.first().id.value.toString()
+    private fun CatalogueCase.evidenceRaw() = stages.first().evidences.first().id.value.toString()
 
-    private fun Case.phoneRaw() = phoneEvents.first().id.value
+    private fun CatalogueCase.phoneRaw() = phoneEvents.first().id.value
 
     private fun command(
-        case: Case,
+        case: CatalogueCase,
         kind: DocumentKind,
         targetId: String?,
         content: ByteArray = DocumentMother.random().content,
@@ -139,9 +138,30 @@ class StoreDocumentTest {
     @Test
     fun `an unknown case is not found and nothing is stored`() =
         runTest {
-            val unknown = CaseMother.random()
+            val unknown = CatalogueCaseMother.random()
 
-            assertFailsWith<CaseNotFound> { handler.handle(command(unknown, DocumentKindMother.cover(), null)) }
+            assertFailsWith<CatalogueCaseNotFound> { handler.handle(command(unknown, DocumentKindMother.cover(), null)) }
+
+            documentClient.assertEmpty()
+        }
+
+    @Test
+    fun `a live case accepts documents too`() =
+        runTest {
+            val case = given(CatalogueCaseMother.live())
+            val document = DocumentMother.random()
+
+            handler.handle(command(case, DocumentKindMother.cover(), null, document.content))
+
+            documentClient.assertStored(DocumentReferenceMother.cover(case.caseReference), document)
+        }
+
+    @Test
+    fun `a deleted case is not found and nothing is stored`() =
+        runTest {
+            val deleted = given(CatalogueCaseMother.deleted())
+
+            assertFailsWith<CatalogueCaseNotFound> { handler.handle(command(deleted, DocumentKindMother.cover(), null)) }
 
             documentClient.assertEmpty()
         }
@@ -263,7 +283,7 @@ class StoreDocumentTest {
     @Test
     fun `an invalid case id is rejected`() =
         runTest {
-            assertFailsWith<InvalidCaseId> {
+            assertFailsWith<InvalidCatalogueCaseId> {
                 handler.handle(StoreDocumentCommand("nope", DocumentKindMother.cover().value, null, byteArrayOf(1)))
             }
 

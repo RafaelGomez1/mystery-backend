@@ -5,7 +5,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
 import mystery.game.backend.cases.cases.mother.CaseMother

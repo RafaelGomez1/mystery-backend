@@ -5,8 +5,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.application.record.PhoneContentToRecord
 import mystery.game.backend.investigation.events.application.record.PhoneSenderToRecord
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
@@ -21,35 +19,20 @@ import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
-import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
 import mystery.game.backend.investigation.phone.domain.PhoneRepository
-import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import mystery.game.backend.investigation.phone.mother.PhoneMother
 import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.config.SharedDependencies
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import kotlin.test.assertEquals
 
-@DataMongoTest
-@Import(
-    TestcontainersConfiguration::class,
-    MongoIndexesConfiguration::class,
-    SharedDependencies::class,
-    MongoInvestigationRepository::class,
-    MongoInvestigationEventRepository::class,
-    MongoSequenceNumberAllocator::class,
-    MongoDelayedEventRepository::class,
-    MongoPhoneRepository::class,
-)
 class PhoneEntryConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val events: InvestigationEventRepository,
@@ -59,7 +42,7 @@ class PhoneEntryConcurrencyTest(
     @Autowired private val clock: Clock,
     @Autowired private val phones: PhoneRepository,
     @Autowired transactions: TransactionRunner,
-) {
+) : AbstractMongoAdapterTest() {
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,

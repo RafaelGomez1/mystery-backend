@@ -1,7 +1,7 @@
 package mystery.game.backend.cases.cases.application.search
 
-import mystery.game.backend.cases.cases.domain.CaseReference
-import mystery.game.backend.cases.cases.domain.CaseTitle
+import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.cases.cases.domain.DocumentUrl
 import mystery.game.backend.shared.id.CaseId
 import java.time.OffsetDateTime

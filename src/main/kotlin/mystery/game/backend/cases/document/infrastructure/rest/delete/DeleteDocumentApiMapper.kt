@@ -4,8 +4,8 @@ import mystery.game.backend.cases.document.application.delete.DeleteDocumentComm
 
 class DeleteDocumentApiMapper {
     fun toCommand(
-        caseId: String,
+        catalogueCaseId: String,
         kind: String,
         targetId: String?,
-    ): DeleteDocumentCommand = DeleteDocumentCommand(caseId = caseId, kind = kind, targetId = targetId)
+    ): DeleteDocumentCommand = DeleteDocumentCommand(catalogueCaseId = catalogueCaseId, kind = kind, targetId = targetId)
 }

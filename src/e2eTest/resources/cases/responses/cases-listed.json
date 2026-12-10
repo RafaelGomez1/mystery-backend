@@ -2,7 +2,6 @@
   {
     "id": "{{id}}",
     "caseReference": "{{caseReference}}",
-    "title": "The Manor",
-    "purchasedAt": "2026-03-01T09:00:00Z"
+    "title": "The Manor"
   }
 ]

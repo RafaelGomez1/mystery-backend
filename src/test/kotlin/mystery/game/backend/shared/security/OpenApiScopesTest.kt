@@ -41,7 +41,10 @@ class OpenApiScopesTest {
 
     private fun expectedOperationName(op: Operation): String {
         val noun = op.group.lowercase().removeSuffix("s")
-        return op.id.replace(CAMEL_BOUNDARY, "$1-$2").lowercase().replace("-$noun-", "-").removeSuffix("-$noun").removeSuffix("-${noun}s")
+        val name = op.id.replace(CAMEL_BOUNDARY, "$1-$2").lowercase()
+        return listOf("$noun-case", noun).fold(name) { acc, resource ->
+            acc.replace("-$resource-", "-").removeSuffix("-$resource").removeSuffix("-${resource}s")
+        }
     }
 
     private fun operations(): List<Operation> {

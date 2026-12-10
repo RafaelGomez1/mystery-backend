@@ -10,9 +10,8 @@ import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
-import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
-import mystery.game.backend.shared.loader.FileLoaderForTest
+import mystery.game.backend.shared.createCatalogueCase
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Value
@@ -33,9 +32,10 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
     }
 
     @Test
-    fun `a client can store the cover, a character, an evidence and a phone document of a case then delete them, without a token`() {
-        val caseReference = UUID.randomUUID().toString()
-        val caseId = createCase(caseReference)
+    fun `a client can store the cover, a character, an evidence and a phone document of a catalogue case then delete them, without a token`() {
+        val created = createCatalogueCase(clientAuthenticatedAs(UUID.randomUUID().toString()), "catalogue/requests/create-catalogue-case-with-document-targets.json")
+        val catalogueCaseId = created.id
+        val caseReference = created.caseReference
         storage.stubFor(put(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(200)))
         storage.stubFor(delete(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(204)))
         val documents =
@@ -47,7 +47,7 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
             )
 
         documents.forEach { document ->
-            client.post().uri("/v1/api/cases/$caseId/documents?${document.query()}")
+            client.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?${document.query()}")
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(BodyInserters.fromMultipartData(fileOf(document.content).build()))
                 .exchange()
@@ -63,7 +63,7 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
         }
 
         documents.forEach { document ->
-            client.delete().uri("/v1/api/cases/$caseId/documents?${document.query()}")
+            client.delete().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?${document.query()}")
                 .exchange()
                 .expectStatus().isNoContent
                 .expectBody().isEmpty
@@ -72,26 +72,6 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
         documents.forEach { document ->
             storage.verify(1, deleteRequestedFor(urlPathEqualTo("/$bucket/${document.key}")))
         }
-    }
-
-    private fun createCase(caseReference: String): String {
-        val request =
-            FileLoaderForTest.load(
-                "cases/requests/create-case-with-document-targets.json",
-                "ownerId" to UUID.randomUUID().toString(),
-                "purchaseId" to UUID.randomUUID().toString(),
-                "caseReference" to caseReference,
-            )
-        val created =
-            client.post().uri("/v1/api/cases")
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(request)
-                .exchange()
-                .expectStatus().isCreated
-                .expectBody(String::class.java)
-                .returnResult()
-                .responseBody!!
-        return JsonPath.read(created, "$.id")
     }
 
     private fun fileOf(content: ByteArray) = MultipartBodyBuilder().apply { part("file", content).filename("document.bin") }

@@ -14,10 +14,10 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.DocumentMother
-import mystery.game.backend.cases.cases.mother.DocumentReferenceMother
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
+import mystery.game.backend.shared.mother.DocumentReferenceMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll

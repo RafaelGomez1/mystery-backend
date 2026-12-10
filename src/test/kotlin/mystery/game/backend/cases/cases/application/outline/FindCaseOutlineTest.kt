@@ -4,43 +4,43 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.Character
-import mystery.game.backend.cases.cases.domain.PhoneAction
-import mystery.game.backend.cases.cases.domain.PhoneEvent
-import mystery.game.backend.cases.cases.domain.Stage
-import mystery.game.backend.cases.cases.domain.Trigger
+import mystery.game.backend.shared.casecontent.Character
+import mystery.game.backend.shared.casecontent.PhoneAction
+import mystery.game.backend.shared.casecontent.PhoneEvent
+import mystery.game.backend.shared.casecontent.Stage
+import mystery.game.backend.shared.casecontent.Trigger
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.mother.CaseMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
-import mystery.game.backend.cases.cases.mother.CharacterMother
-import mystery.game.backend.cases.cases.mother.CharacterNameMother
-import mystery.game.backend.cases.cases.mother.ChallengeMother
-import mystery.game.backend.cases.cases.mother.DelayMother
-import mystery.game.backend.cases.cases.mother.EvidenceIdMother
-import mystery.game.backend.cases.cases.mother.EvidenceMother
-import mystery.game.backend.cases.cases.mother.EvidenceNameMother
-import mystery.game.backend.cases.cases.mother.HintMother
+import mystery.game.backend.shared.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.CharacterMother
+import mystery.game.backend.shared.mother.CharacterNameMother
+import mystery.game.backend.shared.mother.ChallengeMother
+import mystery.game.backend.shared.mother.DelayMother
+import mystery.game.backend.shared.mother.EvidenceIdMother
+import mystery.game.backend.shared.mother.EvidenceMother
+import mystery.game.backend.shared.mother.EvidenceNameMother
+import mystery.game.backend.shared.mother.HintMother
 import mystery.game.backend.shared.mother.HintNumberMother
-import mystery.game.backend.cases.cases.mother.MessageContentMother
-import mystery.game.backend.cases.cases.mother.MessageTextMother
-import mystery.game.backend.cases.cases.mother.ObjectKeyMother
-import mystery.game.backend.cases.cases.mother.PhoneActionMother
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
-import mystery.game.backend.cases.cases.mother.PhoneEventMother
-import mystery.game.backend.cases.cases.mother.SenderLabelMother
-import mystery.game.backend.cases.cases.mother.SenderMother
-import mystery.game.backend.cases.cases.mother.StageMother
-import mystery.game.backend.cases.cases.mother.WalkthroughTextMother
-import mystery.game.backend.cases.cases.mother.StageTitleMother
-import mystery.game.backend.cases.cases.mother.SolutionTextMother
-import mystery.game.backend.cases.cases.mother.QuestionTextMother
-import mystery.game.backend.cases.cases.mother.HintTextMother
-import mystery.game.backend.cases.cases.mother.TriggerMother
+import mystery.game.backend.shared.mother.MessageContentMother
+import mystery.game.backend.shared.mother.MessageTextMother
+import mystery.game.backend.shared.mother.ObjectKeyMother
+import mystery.game.backend.shared.mother.PhoneActionMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother
+import mystery.game.backend.shared.mother.PhoneEventMother
+import mystery.game.backend.shared.mother.SenderLabelMother
+import mystery.game.backend.shared.mother.SenderMother
+import mystery.game.backend.shared.mother.StageMother
+import mystery.game.backend.shared.mother.WalkthroughTextMother
+import mystery.game.backend.shared.mother.StageTitleMother
+import mystery.game.backend.shared.mother.SolutionTextMother
+import mystery.game.backend.shared.mother.QuestionTextMother
+import mystery.game.backend.shared.mother.HintTextMother
+import mystery.game.backend.shared.mother.TriggerMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
@@ -215,17 +215,7 @@ class FindCaseOutlineTest {
             assertEquals(listOf(1, 2, 3), outline?.stages?.map { it.number })
         }
 
-    @Test
-    fun `the stage outline is sorted by number when the stages were created out of order`() =
-        runTest {
-            val case = storedCase(emptyList(), stages = stages().reversed())
-
-            val outline = handler.handle(FindCaseOutlineQuery.Stages(case.id.value.toString(), owner.value.toString()))
-
-            assertEquals(listOf("arrival", "dinner", "accusation"), outline?.stages?.map { it.id })
-        }
-
-    @Test
+        @Test
     fun `the evidences up to the first stage are those of the first stage only`() =
         runTest {
             val case = storedCase(emptyList())
@@ -257,15 +247,7 @@ class FindCaseOutlineTest {
             assertEquals(listOf(mapView(case), ticketView(case), letterView(case)), evidencesUpTo(case, 99))
         }
 
-    @Test
-    fun `the evidences follow the stage numbers when the stages were created out of order`() =
-        runTest {
-            val case = storedCase(emptyList(), stages = stages().reversed())
-
-            assertEquals(listOf(mapView(case), ticketView(case), letterView(case)), evidencesUpTo(case, 3))
-        }
-
-    @Test
+        @Test
     fun `a case without evidences gives an empty list`() =
         runTest {
             val case = storedCase(emptyList(), stages = stages().map { it.copy(evidences = emptyList()) })

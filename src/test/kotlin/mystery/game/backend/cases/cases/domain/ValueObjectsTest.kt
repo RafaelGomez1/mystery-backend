@@ -1,13 +1,21 @@
 package mystery.game.backend.cases.cases.domain
 
 import mystery.game.backend.shared.id.HintId
-import mystery.game.backend.cases.cases.mother.DelayMother
-import mystery.game.backend.cases.cases.mother.ObjectKeyMother
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.DelayMother
+import mystery.game.backend.shared.mother.ObjectKeyMother
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CharacterId
+import mystery.game.backend.shared.id.EvidenceId
+import mystery.game.backend.shared.casecontent.CaseTitle
+import mystery.game.backend.shared.casecontent.EvidenceName
+import mystery.game.backend.shared.casecontent.ObjectKey
+import mystery.game.backend.shared.casecontent.Delay
 
 class ValueObjectsTest {
     private class Rejected : RuntimeException()
@@ -61,8 +69,29 @@ class ValueObjectsTest {
     }
 
     @Test
-    fun `reference and purchase ids accept only uuids`() {
-        assertFailsWith<Rejected> { CaseReference.createOrElse("nope") { Rejected() } }
-        assertFailsWith<Rejected> { PurchaseId.createOrElse("") { Rejected() } }
+    fun `a case reference accepts exactly eight uppercase letters or digits`() {
+        listOf("ABCDEFGH", "12345678", "A1B2C3D4", "ZZZZZZZZ").forEach { raw ->
+            assertEquals(raw, CaseReferenceMother.of(raw).value)
+        }
+    }
+
+    @Test
+    fun `a case reference rejects other lengths, lowercase, symbols, padding and uuids`() {
+        listOf(
+            "",
+            "        ",
+            "ABCDEFG",
+            "ABCDEFGHI",
+            "abcdefgh",
+            "ABCDEFGh",
+            "ABCD-FGH",
+            "ABCDEFG ",
+            " ABCDEFG",
+            "ABCDEFGH\n",
+            "ÀBCDEFGH",
+            UUID.randomUUID().toString(),
+        ).forEach { raw ->
+            assertFailsWith<Rejected>("raw=[$raw]") { CaseReference.createOrElse(raw) { Rejected() } }
+        }
     }
 }

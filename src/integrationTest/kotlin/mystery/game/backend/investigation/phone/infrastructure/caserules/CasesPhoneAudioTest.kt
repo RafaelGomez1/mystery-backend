@@ -3,17 +3,17 @@ package mystery.game.backend.investigation.phone.infrastructure.caserules
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.DocumentReference
-import mystery.game.backend.cases.cases.domain.PhoneEvent
+import mystery.game.backend.shared.casecontent.DocumentReference
+import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
 import mystery.game.backend.cases.cases.mother.CaseMother
-import mystery.game.backend.cases.cases.mother.CharacterMother
-import mystery.game.backend.cases.cases.mother.PhoneActionMother
-import mystery.game.backend.cases.cases.mother.PhoneEventMother
-import mystery.game.backend.cases.cases.mother.SenderMother
-import mystery.game.backend.cases.cases.mother.StageMother
+import mystery.game.backend.shared.mother.CharacterMother
+import mystery.game.backend.shared.mother.PhoneActionMother
+import mystery.game.backend.shared.mother.PhoneEventMother
+import mystery.game.backend.shared.mother.SenderMother
+import mystery.game.backend.shared.mother.StageMother
 import mystery.game.backend.investigation.phone.domain.AudioUrl
 import mystery.game.backend.investigation.phone.mother.AudioUrlMother
 import mystery.game.backend.investigation.phone.mother.PhoneEventIdMother
@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother as CasesPhoneEventIdMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother as CasesPhoneEventIdMother
 
 class CasesPhoneAudioTest {
     private val repository = FakeCaseRepository()

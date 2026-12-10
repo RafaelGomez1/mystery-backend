@@ -4,7 +4,10 @@ import kotlinx.coroutines.flow.Flow
 import org.springframework.data.repository.kotlin.CoroutineCrudRepository
 
 interface JpaCaseRepository : CoroutineCrudRepository<JpaCase, String> {
-    suspend fun findByPurchaseId(purchaseId: String): JpaCase?
+    suspend fun findByOwnerIdAndCaseReference(
+        ownerId: String,
+        caseReference: String,
+    ): JpaCase?
 
     fun findAllByOwnerIdOrderByPurchasedAtDescIdDesc(ownerId: String): Flow<JpaCase>
 }

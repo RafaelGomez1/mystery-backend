@@ -1,8 +1,6 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.domain.AccusationStarted
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.FindInvestigationEventCriteria
@@ -19,17 +17,16 @@ import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.NoteIdMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.InvestigationId
-import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.HintNumberMother
+import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -41,12 +38,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoInvestigationEventRepository::class)
 class MongoInvestigationEventRepositoryTest(
     @Autowired private val repository: InvestigationEventRepository,
     @Autowired private val jpaRepository: JpaInvestigationEventRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `search returns the events in ascending sequence order`() = runTest {
         val investigationId = InvestigationIdMother.random()

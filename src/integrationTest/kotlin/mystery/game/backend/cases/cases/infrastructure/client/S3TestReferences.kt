@@ -1,12 +1,12 @@
 package mystery.game.backend.cases.cases.infrastructure.client
 
-import mystery.game.backend.cases.cases.domain.CaseReference
-import mystery.game.backend.cases.cases.domain.DocumentReference
-import mystery.game.backend.cases.cases.mother.CaseReferenceMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
-import mystery.game.backend.cases.cases.mother.DocumentReferenceMother
-import mystery.game.backend.cases.cases.mother.EvidenceIdMother
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
+import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.casecontent.DocumentReference
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.DocumentReferenceMother
+import mystery.game.backend.shared.mother.EvidenceIdMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother
 import java.util.UUID
 
 class DocumentVariant(

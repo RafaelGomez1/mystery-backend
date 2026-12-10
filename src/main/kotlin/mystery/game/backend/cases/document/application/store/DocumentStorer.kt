@@ -1,24 +1,24 @@
 package mystery.game.backend.cases.document.application.store
 
-import mystery.game.backend.cases.cases.domain.CaseRepository
+import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
+import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
+import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseNotFound
 import mystery.game.backend.cases.cases.domain.Document
 import mystery.game.backend.cases.cases.domain.DocumentClient
-import mystery.game.backend.cases.cases.domain.FindCaseCriteria
-import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
 import mystery.game.backend.cases.document.application.DocumentTarget
-import mystery.game.backend.shared.id.CaseId
 
 class DocumentStorer(
-    private val repository: CaseRepository,
+    private val repository: CatalogueCaseRepository,
     private val documentClient: DocumentClient,
 ) {
     suspend operator fun invoke(
-        caseId: CaseId,
+        catalogueCaseId: CatalogueCaseId,
         target: DocumentTarget,
         document: Document,
     ) {
         target.kind.requireFits(document.content.size)
-        val case = repository.find(FindCaseCriteria.ById(caseId)) ?: throw CaseNotFound(caseId)
+        val case = repository.find(FindCatalogueCaseCriteria.ById(catalogueCaseId)) ?: throw CatalogueCaseNotFound(catalogueCaseId)
         documentClient.store(target.referenceIn(case), document)
     }
 }

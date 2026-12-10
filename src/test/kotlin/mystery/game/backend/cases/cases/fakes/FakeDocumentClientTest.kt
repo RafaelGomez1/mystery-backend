@@ -3,10 +3,10 @@ package mystery.game.backend.cases.cases.fakes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.cases.cases.mother.CaseReferenceMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.CharacterIdMother
 import mystery.game.backend.cases.cases.mother.DocumentMother
-import mystery.game.backend.cases.cases.mother.DocumentReferenceMother
+import mystery.game.backend.shared.mother.DocumentReferenceMother
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows

@@ -1,16 +1,16 @@
 package mystery.game.backend.cases.cases.application.outline
 
 import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.Challenge
+import mystery.game.backend.shared.casecontent.Challenge
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.DocumentClient
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
-import mystery.game.backend.cases.cases.domain.Hint
-import mystery.game.backend.cases.cases.domain.MessageContent
-import mystery.game.backend.cases.cases.domain.PhoneAction
-import mystery.game.backend.cases.cases.domain.PhoneEvent
-import mystery.game.backend.cases.cases.domain.Sender
+import mystery.game.backend.shared.casecontent.Hint
+import mystery.game.backend.shared.casecontent.MessageContent
+import mystery.game.backend.shared.casecontent.PhoneAction
+import mystery.game.backend.shared.casecontent.PhoneEvent
+import mystery.game.backend.shared.casecontent.Sender
 import mystery.game.backend.shared.concurrency.mapInParallel
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.UserId

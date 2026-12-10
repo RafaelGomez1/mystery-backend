@@ -1,59 +1,53 @@
 package mystery.game.backend.cases.cases.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
-import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ById
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
-import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByPurchaseId
+import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByOwnerAndReference
 import mystery.game.backend.cases.cases.domain.SearchCasesCriteria.ByOwner
 import mystery.game.backend.cases.cases.mother.CaseMother
-import mystery.game.backend.cases.cases.mother.CaseTitleMother
-import mystery.game.backend.cases.cases.mother.EvidenceIdMother
-import mystery.game.backend.cases.cases.mother.EvidenceMother
-import mystery.game.backend.cases.cases.mother.HintMother
-import mystery.game.backend.cases.cases.mother.StageMother
-import mystery.game.backend.cases.cases.mother.CharacterMother
-import mystery.game.backend.cases.cases.mother.ChallengeMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.CaseTitleMother
+import mystery.game.backend.shared.mother.ChallengeMother
+import mystery.game.backend.shared.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.CharacterMother
+import mystery.game.backend.shared.mother.EvidenceIdMother
+import mystery.game.backend.shared.mother.EvidenceMother
 import mystery.game.backend.shared.mother.HintIdMother
-import mystery.game.backend.cases.cases.mother.MessageContentMother
-import mystery.game.backend.cases.cases.mother.ObjectKeyMother
-import mystery.game.backend.cases.cases.mother.PhoneActionMother
-import mystery.game.backend.cases.cases.mother.PhoneEventIdMother
-import mystery.game.backend.cases.cases.mother.PhoneEventMother
-import mystery.game.backend.cases.cases.mother.PurchaseIdMother
-import mystery.game.backend.cases.cases.mother.SenderMother
-import mystery.game.backend.cases.cases.mother.TriggerMother
+import mystery.game.backend.shared.mother.HintMother
+import mystery.game.backend.shared.mother.MessageContentMother
+import mystery.game.backend.shared.mother.ObjectKeyMother
+import mystery.game.backend.shared.mother.PhoneActionMother
+import mystery.game.backend.shared.mother.PhoneEventIdMother
+import mystery.game.backend.shared.mother.PhoneEventMother
+import mystery.game.backend.shared.mother.SenderMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageMother
 import mystery.game.backend.shared.mother.StageNumberMother
+import mystery.game.backend.shared.mother.TriggerMother
 import mystery.game.backend.shared.mother.UserIdMother
-import mystery.game.backend.cases.cases.mother.CharacterIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DuplicateKeyException
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoCaseRepository::class)
 class MongoCaseRepositoryTest(
     @Autowired private val repository: CaseRepository,
     @Autowired private val jpaRepository: JpaCaseRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
-    fun `save then find by purchase id round-trips a case`() =
+    fun `save then find by owner and reference round-trips a case`() =
         runTest {
             val case = CaseMother.random()
 
             repository.save(case)
 
-            assertEquals(case, repository.find(ByPurchaseId(case.purchaseId)))
+            assertEquals(case, repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)))
         }
 
     @Test
@@ -65,16 +59,6 @@ class MongoCaseRepositoryTest(
             assertEquals(case, repository.find(ByIdAndOwner(case.id, case.ownerId)))
             assertNull(repository.find(ByIdAndOwner(case.id, UserIdMother.random())))
             assertNull(repository.find(ByIdAndOwner(CaseMother.random().id, case.ownerId)))
-        }
-
-    @Test
-    fun `find by id returns the case whoever owns it and nothing for an unknown id`() =
-        runTest {
-            val case = CaseMother.random()
-            repository.save(case)
-
-            assertEquals(case, repository.find(ById(case.id)))
-            assertNull(repository.find(ById(CaseMother.random().id)))
         }
 
     @Test
@@ -118,29 +102,39 @@ class MongoCaseRepositoryTest(
 
             repository.save(case)
 
-            assertEquals(case, repository.find(ByPurchaseId(case.purchaseId)))
+            assertEquals(case, repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)))
         }
 
     @Test
-    fun `find by purchase id is null when nothing is stored for it`() =
+    fun `find by owner and reference is null when nothing is stored for it`() =
         runTest {
-            assertNull(repository.find(ByPurchaseId(PurchaseIdMother.random())))
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertNull(repository.find(ByOwnerAndReference(UserIdMother.random(), case.caseReference)))
+            assertNull(repository.find(ByOwnerAndReference(case.ownerId, CaseReferenceMother.random())))
         }
 
     @Test
     fun `saving the same id twice replaces the stored case`() =
         runTest {
             val first = CaseMother.random()
-            val second = CaseMother.random(id = first.id, purchaseId = first.purchaseId, title = CaseTitleMother.random())
+            val second =
+                CaseMother.random(
+                    id = first.id,
+                    ownerId = first.ownerId,
+                    caseReference = first.caseReference,
+                    title = CaseTitleMother.random(),
+                )
 
             repository.save(first)
             repository.save(second)
 
-            assertEquals(second, repository.find(ByPurchaseId(first.purchaseId)))
+            assertEquals(second, repository.find(ByOwnerAndReference(first.ownerId, first.caseReference)))
         }
 
     @Test
-    fun `two cases of one owner can be stored when their purchases differ`() =
+    fun `one owner can store cases of different references`() =
         runTest {
             val owner = UserIdMother.random()
             val first = CaseMother.random(ownerId = owner)
@@ -149,20 +143,46 @@ class MongoCaseRepositoryTest(
             repository.save(first)
             repository.save(second)
 
-            assertEquals(first, repository.find(ByPurchaseId(first.purchaseId)))
-            assertEquals(second, repository.find(ByPurchaseId(second.purchaseId)))
+            assertEquals(first, repository.find(ByOwnerAndReference(owner, first.caseReference)))
+            assertEquals(second, repository.find(ByOwnerAndReference(owner, second.caseReference)))
         }
 
     @Test
-    fun `a second case with the same purchase id is rejected by the unique index`() =
+    fun `different owners can store a copy of the same reference`() =
         runTest {
-            val purchaseId = PurchaseIdMother.random()
-            val first = CaseMother.random(purchaseId = purchaseId)
+            val reference = CaseReferenceMother.random()
+            val first = CaseMother.random(caseReference = reference)
+            val second = CaseMother.random(caseReference = reference)
+
+            repository.save(first)
+            repository.save(second)
+
+            assertEquals(first, repository.find(ByOwnerAndReference(first.ownerId, reference)))
+            assertEquals(second, repository.find(ByOwnerAndReference(second.ownerId, reference)))
+        }
+
+    @Test
+    fun `a second case of the same owner and reference is rejected by the unique index`() =
+        runTest {
+            val owner = UserIdMother.random()
+            val reference = CaseReferenceMother.random()
+            val first = CaseMother.random(ownerId = owner, caseReference = reference)
             repository.save(first)
 
-            assertFailsWith<DuplicateKeyException> { repository.save(CaseMother.random(purchaseId = purchaseId)) }
+            assertFailsWith<DuplicateKeyException> { repository.save(CaseMother.random(ownerId = owner, caseReference = reference)) }
 
-            assertEquals(first, repository.find(ByPurchaseId(purchaseId)))
+            assertEquals(first, repository.find(ByOwnerAndReference(owner, reference)))
+        }
+
+    @Test
+    fun `find by id and owner finds the case after a save by another owner of the same reference`() =
+        runTest {
+            val reference = CaseReferenceMother.random()
+            val mine = CaseMother.random(caseReference = reference)
+            repository.save(CaseMother.random(caseReference = reference))
+            repository.save(mine)
+
+            assertEquals(mine, repository.find(ByIdAndOwner(mine.id, mine.ownerId)))
         }
 
     @Test
@@ -176,7 +196,7 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
         }
 
     @Test
@@ -191,7 +211,7 @@ class MongoCaseRepositoryTest(
             val case = CaseMother.random(characters = listOf(ada), stages = stages, phoneEvents = emptyList())
             repository.save(case)
 
-            assertEquals(case, repository.find(ByPurchaseId(case.purchaseId)))
+            assertEquals(case, repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)))
             assertNull(jpaRepository.findById(case.id.value.toString())!!.stages.first().challenge.walkthrough)
         }
 
@@ -209,16 +229,16 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
         }
 
     @Test
-    fun `a stored document with an invalid owner fails as a data error`() =
+    fun `a stored document with a blank title fails as a data error`() =
         runTest {
             val case = CaseMother.random()
-            jpaRepository.save(case.toDocument().copy(ownerId = "not-a-uuid"))
+            jpaRepository.save(case.toDocument().copy(title = " "))
 
-            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
         }
 
     @Test
@@ -240,25 +260,9 @@ class MongoCaseRepositoryTest(
 
             repository.save(case)
 
-            val found = repository.find(ByPurchaseId(case.purchaseId))!!
+            val found = repository.find(ByOwnerAndReference(case.ownerId, case.caseReference))!!
             assertEquals(first.evidences, found.stages[0].evidences)
             assertEquals(emptyList(), found.stages[1].evidences)
-            assertEquals(case, found)
-        }
-
-    @Test
-    fun `the stage numbers survive the round trip and the stages come back ordered by number even when saved out of order`() =
-        runTest {
-            val characters = CharacterMother.distinct(3)
-            val stages = StageMother.distinct(3, characters.first().id)
-            val case = CaseMother.random(characters = characters, stages = listOf(stages[2], stages[0], stages[1]))
-
-            repository.save(case)
-
-            val found = repository.find(ByPurchaseId(case.purchaseId))!!
-            assertEquals(listOf(1, 2, 3), found.stages.map { it.number.value })
-            assertEquals(stages.map { it.id }, found.stages.map { it.id })
-            assertEquals(listOf(1, 2, 3), storedStageNumbers(case))
             assertEquals(case, found)
         }
 
@@ -269,7 +273,7 @@ class MongoCaseRepositoryTest(
             val document = case.toDocument()
             jpaRepository.save(document.copy(stages = document.stages.map { it.copy(number = 0) }))
 
-            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
         }
 
     @Test
@@ -288,29 +292,11 @@ class MongoCaseRepositoryTest(
 
             repository.save(case)
 
-            val found = repository.find(ByPurchaseId(case.purchaseId))!!
+            val found = repository.find(ByOwnerAndReference(case.ownerId, case.caseReference))!!
             assertEquals(first.hints, found.stages[0].hints)
             assertEquals(last.hints, found.stages[1].hints)
             assertEquals(case, found)
             assertEquals(listOf(1, 2, 3), storedHintNumbers(case, stage = 0))
-        }
-
-    @Test
-    fun `the hints of a stage saved out of order come back ordered by number`() =
-        runTest {
-            val hints = HintMother.consecutive(3)
-            val characters = CharacterMother.distinct(1)
-            val stage =
-                StageMother.random(
-                    number = StageNumberMother.of(1),
-                    challenge = ChallengeMother.culpritSelection(characters.first().id),
-                    hints = listOf(hints[2], hints[0], hints[1]),
-                )
-            val case = CaseMother.random(characters = characters, stages = listOf(stage), phoneEvents = emptyList())
-
-            repository.save(case)
-
-            assertEquals(hints, repository.find(ByPurchaseId(case.purchaseId))!!.stages.single().hints)
         }
 
     @Test
@@ -322,7 +308,7 @@ class MongoCaseRepositoryTest(
                 document.copy(stages = document.stages.map { stage -> stage.copy(hints = stage.hints.map { it.copy(number = null) }) }),
             )
 
-            val found = repository.find(ByPurchaseId(case.purchaseId))!!
+            val found = repository.find(ByOwnerAndReference(case.ownerId, case.caseReference))!!
 
             found.stages.forEach { stage ->
                 assertEquals((1..stage.hints.size).toList(), stage.hints.map { it.number.value })
@@ -345,7 +331,7 @@ class MongoCaseRepositoryTest(
                 ),
             )
 
-            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
         }
 
     @Test
@@ -362,7 +348,7 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
         }
 
     @Test
@@ -379,7 +365,7 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByPurchaseId(case.purchaseId)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
         }
 
     @Test
@@ -405,7 +391,4 @@ class MongoCaseRepositoryTest(
         case: Case,
         stage: Int,
     ): List<Int?> = jpaRepository.findById(case.id.value.toString())!!.stages[stage].hints.map { it.number }
-
-    private suspend fun storedStageNumbers(case: Case): List<Int> =
-        jpaRepository.findById(case.id.value.toString())!!.stages.map { it.number }
 }

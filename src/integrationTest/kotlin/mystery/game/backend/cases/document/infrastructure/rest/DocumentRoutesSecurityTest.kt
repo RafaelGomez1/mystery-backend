@@ -1,6 +1,6 @@
 package mystery.game.backend.cases.document.infrastructure.rest
 
-import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
+import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseExceptionHandler
 import mystery.game.backend.cases.document.application.delete.DeleteDocumentCommandHandler
 import mystery.game.backend.cases.document.application.store.StoreDocumentCommandHandler
 import mystery.game.backend.cases.document.infrastructure.config.DocumentMultipartLimits
@@ -16,7 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.web.reactive.function.BodyInserters
 
 @WebFluxTest(controllers = [StoreDocumentController::class, DeleteDocumentController::class])
-@Import(DocumentExceptionHandler::class, CaseExceptionHandler::class, DocumentMultipartLimits::class)
+@Import(DocumentExceptionHandler::class, CatalogueCaseExceptionHandler::class, DocumentMultipartLimits::class)
 class DocumentRoutesSecurityTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var storeHandler: StoreDocumentCommandHandler
@@ -47,6 +47,6 @@ class DocumentRoutesSecurityTest : AbstractControllerTest() {
     }
 
     private companion object {
-        const val PATH = "/v1/api/cases/6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10/documents"
+        const val PATH = "/v1/api/catalogue/cases/6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10/documents"
     }
 }

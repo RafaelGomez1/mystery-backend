@@ -1,0 +1,5 @@
+# List the live catalogue cases with their price. Needs the scope catalogue:search (accessToken in http-client.private.env.json).
+
+### Search (200)
+GET {{baseUrl}}/v1/api/catalogue/cases
+Authorization: Bearer {{accessToken}}

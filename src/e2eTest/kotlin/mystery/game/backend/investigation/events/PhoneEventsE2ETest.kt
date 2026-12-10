@@ -23,7 +23,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
     fun `revealing a hint delivers its immediate phone message and then its delayed phone call on the display stream`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId, "cases/requests/create-case-with-phone-events.json")
+        val investigation = startInvestigation(owner, ownerId, "catalogue/requests/create-catalogue-case-with-phone-events.json")
         val investigationId = idOf(investigation)
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val displayCookie = registerDisplay(client, investigationId, JsonPath.read(investigation, "$.displayCode"))
@@ -80,7 +80,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
     fun `only the phone events of the current stage arrive and those of the next stage arrive once it is unlocked`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId, "cases/requests/create-case-with-phone-events-on-two-stages.json")
+        val investigation = startInvestigation(owner, ownerId, "catalogue/requests/create-catalogue-case-with-phone-events-on-two-stages.json")
         val investigationId = idOf(investigation)
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
         assertEquals("s1", firstStage)
@@ -162,7 +162,7 @@ class PhoneEventsE2ETest : AbstractE2ETest() {
     fun `the lead stream skips the phone events and carries the events the lead may see`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId, "cases/requests/create-case-with-phone-events.json")
+        val investigation = startInvestigation(owner, ownerId, "catalogue/requests/create-catalogue-case-with-phone-events.json")
         val investigationId = idOf(investigation)
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val leadCookie = registerLead(owner, investigationId)

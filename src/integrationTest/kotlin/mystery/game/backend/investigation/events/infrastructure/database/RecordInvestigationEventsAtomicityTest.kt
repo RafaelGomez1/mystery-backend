@@ -1,38 +1,31 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
-import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
-import mystery.game.backend.investigation.phone.mother.PhoneMother
-import mystery.game.backend.investigation.phone.domain.PhoneRepository
-import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
-import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventCommand
-import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.PhoneContentToRecord
 import mystery.game.backend.investigation.events.application.record.PhoneSenderToRecord
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventCommand
+import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.RecordPhoneCallReceived
 import mystery.game.backend.investigation.events.application.record.RecordPhoneMessageReceived
 import mystery.game.backend.investigation.events.application.record.RecordStageSolutionRevealed
 import mystery.game.backend.investigation.events.application.record.RecordStageUnlocked
-import mystery.game.backend.investigation.events.domain.EventContent
-import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
-import mystery.game.backend.investigation.events.domain.AccusationStarted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
+import mystery.game.backend.investigation.events.domain.AccusationStarted
 import mystery.game.backend.investigation.events.domain.AccusationSucceeded
-import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
-import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
-import mystery.game.backend.investigation.investigation.infrastructure.database.SavesThenFailsDelayedEventRepository
-import mystery.game.backend.shared.id.IdGenerator
+import mystery.game.backend.investigation.events.domain.EventContent
+import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
+import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
+import mystery.game.backend.investigation.events.domain.InvestigationEvent
+import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.MemberJoined
 import mystery.game.backend.investigation.events.domain.MemberRemoved
 import mystery.game.backend.investigation.events.domain.NoteAddedToBoard
@@ -40,8 +33,7 @@ import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
 import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
-import mystery.game.backend.investigation.events.domain.InvestigationEvent
-import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
+import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
@@ -53,18 +45,20 @@ import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
-import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
+import mystery.game.backend.investigation.investigation.infrastructure.database.SavesThenFailsDelayedEventRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.mother.PhoneMother
 import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.config.SharedDependencies
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
+import mystery.game.backend.shared.database.MongoTransactionRunner
+import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.UserIdMother
-import mystery.game.backend.shared.database.MongoTransactionRunner
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.data.mongodb.ReactiveMongoTransactionManager
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -73,17 +67,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@DataMongoTest
-@Import(
-    TestcontainersConfiguration::class,
-    MongoIndexesConfiguration::class,
-    SharedDependencies::class,
-    MongoInvestigationEventRepository::class,
-    MongoSequenceNumberAllocator::class,
-    MongoInvestigationRepository::class,
-    MongoDelayedEventRepository::class,
-    MongoPhoneRepository::class,
-)
 class RecordInvestigationEventsAtomicityTest(
     @Autowired private val repository: InvestigationEventRepository,
     @Autowired private val investigations: InvestigationRepository,
@@ -95,7 +78,7 @@ class RecordInvestigationEventsAtomicityTest(
     @Autowired private val phones: PhoneRepository,
     @Autowired private val manager: ReactiveMongoTransactionManager,
     @Autowired private val transactions: TransactionRunner,
-) {
+) : AbstractMongoAdapterTest() {
     private val owner = UserIdMother.random()
     private val ownerId = owner.value.toString()
     private val handler = RecordInvestigationEventsCommandHandler(repository, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))

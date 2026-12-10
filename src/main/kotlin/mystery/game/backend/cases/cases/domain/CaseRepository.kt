@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.cases.domain
 
 import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.shared.id.CaseReference
 import mystery.game.backend.shared.id.UserId
 
 interface CaseRepository {
@@ -12,11 +13,9 @@ interface CaseRepository {
 }
 
 sealed interface FindCaseCriteria {
-    data class ByPurchaseId(val purchaseId: PurchaseId) : FindCaseCriteria
+    data class ByOwnerAndReference(val ownerId: UserId, val caseReference: CaseReference) : FindCaseCriteria
 
     data class ByIdAndOwner(val id: CaseId, val ownerId: UserId) : FindCaseCriteria
-
-    data class ById(val id: CaseId) : FindCaseCriteria
 }
 
 sealed interface SearchCasesCriteria {

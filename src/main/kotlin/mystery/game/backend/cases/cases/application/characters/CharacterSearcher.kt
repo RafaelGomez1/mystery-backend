@@ -2,7 +2,7 @@ package mystery.game.backend.cases.cases.application.characters
 
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.DocumentClient
-import mystery.game.backend.cases.cases.domain.DocumentReference
+import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
 import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
 import mystery.game.backend.shared.concurrency.mapInParallel

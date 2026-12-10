@@ -5,20 +5,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import kotlin.test.assertEquals
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoSequenceNumberAllocator::class)
 class MongoSequenceNumberAllocatorTest(
     @Autowired private val allocator: SequenceNumberAllocator,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `sequential allocations return 1 then 2 then 3`() = runTest {
         val investigationId = InvestigationIdMother.random()

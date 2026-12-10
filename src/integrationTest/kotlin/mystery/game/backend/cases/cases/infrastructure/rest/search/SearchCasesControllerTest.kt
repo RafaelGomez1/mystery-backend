@@ -6,8 +6,8 @@ import mystery.game.backend.cases.cases.application.search.SearchCasesQuery
 import mystery.game.backend.cases.cases.application.search.SearchCasesQueryHandler
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
-import mystery.game.backend.cases.cases.mother.CaseReferenceMother
-import mystery.game.backend.cases.cases.mother.CaseTitleMother
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.CaseTitleMother
 import mystery.game.backend.cases.cases.mother.DocumentUrlMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
@@ -122,10 +122,10 @@ class SearchCasesControllerTest : AbstractControllerTest() {
         const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         const val FIRST_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         const val SECOND_ID = "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11"
-        const val FIRST_REFERENCE = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
-        const val SECOND_REFERENCE = "8e4a2b6c-9d3f-4c1a-b7e5-1f0d6a3c9b82"
-        const val FIRST_COVER_URL = "https://documents.test/3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57/cover/cover.png?X-Amz-Signature=aaa"
-        const val SECOND_COVER_URL = "https://documents.test/8e4a2b6c-9d3f-4c1a-b7e5-1f0d6a3c9b82/cover/cover.png?X-Amz-Signature=bbb"
+        const val FIRST_REFERENCE = "K7M2Q9XA"
+        const val SECOND_REFERENCE = "B3N8T5ZP"
+        const val FIRST_COVER_URL = "https://documents.test/K7M2Q9XA/cover/cover.png?X-Amz-Signature=aaa"
+        const val SECOND_COVER_URL = "https://documents.test/B3N8T5ZP/cover/cover.png?X-Amz-Signature=bbb"
         val QUERY = SearchCasesQuery(ownerId = USER_ID)
 
         fun errorJson(

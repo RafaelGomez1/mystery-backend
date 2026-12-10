@@ -1,8 +1,6 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.DelayedEventId
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
@@ -19,6 +17,7 @@ import mystery.game.backend.investigation.events.mother.InvestigationEventPayloa
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.PhoneMessageContentMother
 import mystery.game.backend.investigation.events.mother.PhoneSenderMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.HintNumberMother
@@ -27,8 +26,6 @@ import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -38,12 +35,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoDelayedEventRepository::class)
 class MongoDelayedEventRepositoryTest(
     @Autowired private val repository: DelayedEventRepository,
     @Autowired private val jpaRepository: JpaDelayedEventRepository,
-) {
+) : AbstractMongoAdapterTest() {
     private val now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS)
 
     @Test

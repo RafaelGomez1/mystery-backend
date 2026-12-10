@@ -11,10 +11,10 @@ class DeleteDocumentController(
     private val mapper = DeleteDocumentApiMapper()
 
     override suspend fun deleteDocument(
-        caseId: String,
+        catalogueCaseId: String,
         kind: String,
         targetId: String?,
     ) {
-        handler.handle(mapper.toCommand(caseId, kind, targetId))
+        handler.handle(mapper.toCommand(catalogueCaseId, kind, targetId))
     }
 }
