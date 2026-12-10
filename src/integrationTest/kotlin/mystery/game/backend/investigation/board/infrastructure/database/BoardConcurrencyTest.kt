@@ -5,8 +5,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.board.application.add.AddNoteCommand
 import mystery.game.backend.investigation.board.application.add.AddNoteCommandHandler
 import mystery.game.backend.investigation.board.application.edit.EditNoteCommand
@@ -21,55 +19,36 @@ import mystery.game.backend.investigation.board.mother.BoardNoteMother
 import mystery.game.backend.investigation.board.mother.NoteContentMother
 import mystery.game.backend.investigation.board.mother.NoteIdMother
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
-import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
-import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
-import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
-import mystery.game.backend.investigation.events.mother.NoteIdMother as EventNoteIdMother
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
+import mystery.game.backend.investigation.events.domain.NoteEditedOnBoard
+import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
-import mystery.game.backend.investigation.events.infrastructure.database.MongoDelayedEventRepository
-import mystery.game.backend.investigation.events.infrastructure.database.MongoInvestigationEventRepository
-import mystery.game.backend.investigation.events.infrastructure.database.MongoSequenceNumberAllocator
+import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
+import mystery.game.backend.investigation.events.mother.NoteIdMother as EventNoteIdMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
-import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.investigation.phone.domain.PhoneRepository
-import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.config.SharedDependencies
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 
-@DataMongoTest
-@Import(
-    TestcontainersConfiguration::class,
-    MongoIndexesConfiguration::class,
-    SharedDependencies::class,
-    MongoInvestigationRepository::class,
-    MongoBoardRepository::class,
-    MongoInvestigationEventRepository::class,
-    MongoSequenceNumberAllocator::class,
-    MongoDelayedEventRepository::class,
-    MongoPhoneRepository::class,
-)
 class BoardConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val boards: BoardRepository,
@@ -80,7 +59,7 @@ class BoardConcurrencyTest(
     @Autowired private val clock: Clock,
     @Autowired private val phones: PhoneRepository,
     @Autowired transactions: TransactionRunner,
-) {
+) : AbstractMongoAdapterTest() {
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,

@@ -1,68 +1,51 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
-import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
-import mystery.game.backend.investigation.phone.mother.PhoneMother
-import mystery.game.backend.investigation.phone.domain.PhoneRepository
-import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommand
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.DelayedEvent
-import mystery.game.backend.investigation.events.domain.EventContent
-import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
-import mystery.game.backend.investigation.events.mother.EventContentMother
-import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
-import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
+import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
+import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.DelayedEventMother
+import mystery.game.backend.investigation.events.mother.EventContentMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
+import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
 import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommand
 import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommandHandler
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
-import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
+import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
+import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
+import mystery.game.backend.investigation.phone.domain.PhoneRepository
+import mystery.game.backend.investigation.phone.mother.PhoneMother
 import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.config.SharedDependencies
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@DataMongoTest
-@Import(
-    TestcontainersConfiguration::class,
-    MongoIndexesConfiguration::class,
-    SharedDependencies::class,
-    MongoInvestigationRepository::class,
-    MongoInvestigationEventRepository::class,
-    MongoSequenceNumberAllocator::class,
-    MongoDelayedEventRepository::class,
-    MongoPhoneRepository::class,
-)
 class PromoteDelayedEventsConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val events: InvestigationEventRepository,
@@ -72,7 +55,7 @@ class PromoteDelayedEventsConcurrencyTest(
     @Autowired private val clock: Clock,
     @Autowired private val phones: PhoneRepository,
     @Autowired transactions: TransactionRunner,
-) {
+) : AbstractMongoAdapterTest() {
     private val promote = PromoteDueDelayedEventsCommandHandler(delayedEvents, events, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val abandon = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions)

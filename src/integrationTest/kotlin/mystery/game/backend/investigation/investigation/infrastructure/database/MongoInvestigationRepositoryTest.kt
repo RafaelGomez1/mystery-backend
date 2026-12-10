@@ -1,9 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
-import mystery.game.backend.shared.mother.InvestigationIdMother
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.investigation.domain.AccusationPhase
 import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
@@ -12,7 +9,6 @@ import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
-import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.investigation.investigation.mother.AccusationPhaseMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
@@ -22,13 +18,14 @@ import mystery.game.backend.investigation.investigation.mother.InvestigationMoth
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.RevealedHintMother
 import mystery.game.backend.investigation.investigation.mother.StageHintsMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
+import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DuplicateKeyException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -37,12 +34,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoInvestigationRepository::class)
 class MongoInvestigationRepositoryTest(
     @Autowired private val repository: InvestigationRepository,
     @Autowired private val jpaRepository: JpaInvestigationRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `save then find round-trips an ongoing investigation`() = runTest {
         assertActiveRoundTrip(InvestigationMother.ongoing(progress = progressWithHints(2)))

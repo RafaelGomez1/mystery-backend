@@ -1,8 +1,6 @@
 package mystery.game.backend.investigation.phone.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.phone.domain.FindPhoneCriteria
 import mystery.game.backend.investigation.phone.domain.Phone
 import mystery.game.backend.investigation.phone.domain.PhoneEntryContent
@@ -14,12 +12,11 @@ import mystery.game.backend.investigation.phone.mother.PhoneEntryMother
 import mystery.game.backend.investigation.phone.mother.PhoneEntryNumberMother
 import mystery.game.backend.investigation.phone.mother.PhoneMother
 import mystery.game.backend.investigation.phone.mother.PhoneSenderMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -28,12 +25,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoPhoneRepository::class)
 class MongoPhoneRepositoryTest(
     @Autowired private val repository: PhoneRepository,
     @Autowired private val jpaRepository: JpaPhoneRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `an investigation without a phone finds none`() = runTest {
         assertNull(find(InvestigationIdMother.random()))

@@ -5,8 +5,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
 import mystery.game.backend.investigation.events.domain.AccusationFailed
@@ -17,9 +15,6 @@ import mystery.game.backend.investigation.events.domain.InvestigationEventReposi
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
-import mystery.game.backend.investigation.events.infrastructure.database.MongoDelayedEventRepository
-import mystery.game.backend.investigation.events.infrastructure.database.MongoInvestigationEventRepository
-import mystery.game.backend.investigation.events.infrastructure.database.MongoSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.investigation.application.solve.SolveInvestigationCommand
 import mystery.game.backend.investigation.investigation.application.solve.SolveInvestigationCommandHandler
@@ -37,34 +32,20 @@ import mystery.game.backend.investigation.investigation.mother.InvestigationMoth
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.phone.application.receive.ReceivePhoneEntryCommandHandler
 import mystery.game.backend.investigation.phone.domain.PhoneRepository
-import mystery.game.backend.investigation.phone.infrastructure.database.MongoPhoneRepository
 import mystery.game.backend.shared.clock.Clock
-import mystery.game.backend.shared.config.SharedDependencies
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-@DataMongoTest
-@Import(
-    TestcontainersConfiguration::class,
-    MongoIndexesConfiguration::class,
-    SharedDependencies::class,
-    MongoInvestigationRepository::class,
-    MongoInvestigationEventRepository::class,
-    MongoSequenceNumberAllocator::class,
-    MongoDelayedEventRepository::class,
-    MongoPhoneRepository::class,
-)
 class SolveInvestigationConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
     @Autowired private val events: InvestigationEventRepository,
@@ -74,7 +55,7 @@ class SolveInvestigationConcurrencyTest(
     @Autowired private val clock: Clock,
     @Autowired private val phones: PhoneRepository,
     @Autowired transactions: TransactionRunner,
-) {
+) : AbstractMongoAdapterTest() {
     private val caseRules = FakeCaseRules()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(

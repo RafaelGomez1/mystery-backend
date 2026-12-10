@@ -1,8 +1,6 @@
 package mystery.game.backend.cases.catalogue.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
 import mystery.game.backend.cases.catalogue.domain.ExistsCatalogueCaseCriteria
@@ -11,6 +9,7 @@ import mystery.game.backend.cases.catalogue.domain.SearchCatalogueCasesCriteria
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
 import mystery.game.backend.cases.catalogue.mother.PriceMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.CaseTitleMother
 import mystery.game.backend.shared.mother.ChallengeMother
@@ -32,8 +31,6 @@ import mystery.game.backend.shared.mother.StageNumberMother
 import mystery.game.backend.shared.mother.TriggerMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DuplicateKeyException
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
@@ -43,12 +40,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoCatalogueCaseRepository::class)
 class MongoCatalogueCaseRepositoryTest(
     @Autowired private val repository: CatalogueCaseRepository,
     @Autowired private val jpaRepository: JpaCatalogueCaseRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `a draft survives the round trip`() =
         runTest {

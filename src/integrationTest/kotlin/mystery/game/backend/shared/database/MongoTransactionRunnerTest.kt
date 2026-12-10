@@ -3,27 +3,20 @@ package mystery.game.backend.shared.database
 import com.mongodb.MongoException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
-import mystery.game.backend.investigation.events.infrastructure.database.MongoInvestigationEventRepository
-import mystery.game.backend.investigation.events.infrastructure.database.MongoSequenceNumberAllocator
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.events.mother.SequenceNumberMother
-import mystery.game.backend.shared.config.SharedDependencies
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.transaction.ReactiveTransactionManager
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -33,19 +26,11 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@DataMongoTest
-@Import(
-    TestcontainersConfiguration::class,
-    MongoIndexesConfiguration::class,
-    SharedDependencies::class,
-    MongoInvestigationEventRepository::class,
-    MongoSequenceNumberAllocator::class,
-)
 class MongoTransactionRunnerTest(
     @Autowired private val repository: InvestigationEventRepository,
     @Autowired private val allocator: SequenceNumberAllocator,
     @Autowired private val manager: ReactiveTransactionManager,
-) {
+) : AbstractMongoAdapterTest() {
     private val runner = MongoTransactionRunner(manager, 3)
 
     @Test

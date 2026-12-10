@@ -1,8 +1,6 @@
 package mystery.game.backend.investigation.board.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.board.domain.Board
 import mystery.game.backend.investigation.board.domain.BoardRepository
 import mystery.game.backend.investigation.board.domain.FindBoardCriteria
@@ -11,12 +9,11 @@ import mystery.game.backend.investigation.board.mother.BoardNoteMother
 import mystery.game.backend.investigation.board.mother.CharacterIdMother
 import mystery.game.backend.investigation.board.mother.CharacterNameMother
 import mystery.game.backend.investigation.board.mother.NoteContentMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -25,12 +22,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoBoardRepository::class)
 class MongoBoardRepositoryTest(
     @Autowired private val repository: BoardRepository,
     @Autowired private val jpaRepository: JpaBoardRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `an investigation without a board finds none`() = runTest {
         assertNull(find(InvestigationIdMother.random()))

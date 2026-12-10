@@ -1,8 +1,6 @@
 package mystery.game.backend.investigation.members.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.investigation.members.domain.DeleteMemberCriteria
 import mystery.game.backend.investigation.members.domain.ExistsMemberCriteria
 import mystery.game.backend.investigation.members.domain.FindMemberCriteria
@@ -14,12 +12,11 @@ import mystery.game.backend.investigation.members.mother.DetectiveNameMother
 import mystery.game.backend.investigation.members.mother.MemberIdMother
 import mystery.game.backend.investigation.members.mother.MemberMother
 import mystery.game.backend.investigation.members.mother.MemberTokenHashMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DuplicateKeyException
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
@@ -29,12 +26,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoMemberRepository::class)
 class MongoMemberRepositoryTest(
     @Autowired private val repository: MemberRepository,
     @Autowired private val jpaRepository: JpaMemberRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `save then find round-trips a display`() = runTest {
         val display = MemberMother.display()

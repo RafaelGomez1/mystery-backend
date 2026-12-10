@@ -1,50 +1,45 @@
 package mystery.game.backend.cases.cases.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByOwnerAndReference
 import mystery.game.backend.cases.cases.domain.SearchCasesCriteria.ByOwner
 import mystery.game.backend.cases.cases.mother.CaseMother
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
+import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.CaseTitleMother
+import mystery.game.backend.shared.mother.ChallengeMother
+import mystery.game.backend.shared.mother.CharacterIdMother
+import mystery.game.backend.shared.mother.CharacterMother
 import mystery.game.backend.shared.mother.EvidenceIdMother
 import mystery.game.backend.shared.mother.EvidenceMother
-import mystery.game.backend.shared.mother.HintMother
-import mystery.game.backend.shared.mother.StageMother
-import mystery.game.backend.shared.mother.CharacterMother
-import mystery.game.backend.shared.mother.ChallengeMother
 import mystery.game.backend.shared.mother.HintIdMother
+import mystery.game.backend.shared.mother.HintMother
 import mystery.game.backend.shared.mother.MessageContentMother
 import mystery.game.backend.shared.mother.ObjectKeyMother
 import mystery.game.backend.shared.mother.PhoneActionMother
 import mystery.game.backend.shared.mother.PhoneEventIdMother
 import mystery.game.backend.shared.mother.PhoneEventMother
-import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.SenderMother
-import mystery.game.backend.shared.mother.TriggerMother
 import mystery.game.backend.shared.mother.StageIdMother
+import mystery.game.backend.shared.mother.StageMother
 import mystery.game.backend.shared.mother.StageNumberMother
+import mystery.game.backend.shared.mother.TriggerMother
 import mystery.game.backend.shared.mother.UserIdMother
-import mystery.game.backend.shared.mother.CharacterIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DuplicateKeyException
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoCaseRepository::class)
 class MongoCaseRepositoryTest(
     @Autowired private val repository: CaseRepository,
     @Autowired private val jpaRepository: JpaCaseRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `save then find by owner and reference round-trips a case`() =
         runTest {

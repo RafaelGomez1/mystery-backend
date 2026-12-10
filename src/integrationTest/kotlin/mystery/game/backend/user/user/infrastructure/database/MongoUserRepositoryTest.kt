@@ -1,33 +1,28 @@
 package mystery.game.backend.user.user.infrastructure.database
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.MongoIndexesConfiguration
-import mystery.game.backend.TestcontainersConfiguration
+import mystery.game.backend.shared.database.AbstractMongoAdapterTest
+import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.user.user.domain.FindUserCriteria.ByEmail
-import mystery.game.backend.user.user.domain.UserRepository
 import mystery.game.backend.user.user.domain.UserProfile
+import mystery.game.backend.user.user.domain.UserRepository
 import mystery.game.backend.user.user.mother.EmailMother
 import mystery.game.backend.user.user.mother.GivenNameMother
 import mystery.game.backend.user.user.mother.SurnameMother
 import mystery.game.backend.user.user.mother.UserMother
 import mystery.game.backend.user.user.mother.UserProfileMother
-import mystery.game.backend.shared.mother.UserIdMother
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DuplicateKeyException
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-@DataMongoTest
-@Import(TestcontainersConfiguration::class, MongoIndexesConfiguration::class, MongoUserRepository::class)
 class MongoUserRepositoryTest(
     @Autowired private val repository: UserRepository,
     @Autowired private val documents: JpaUserRepository,
-) {
+) : AbstractMongoAdapterTest() {
     @Test
     fun `save then find round-trips a user`() =
         runTest {
