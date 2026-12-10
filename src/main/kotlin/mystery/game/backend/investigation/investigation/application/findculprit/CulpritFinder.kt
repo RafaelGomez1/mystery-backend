@@ -8,19 +8,22 @@ import mystery.game.backend.investigation.investigation.domain.exception.CaseNot
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
+import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
 
 class CulpritFinder(
     private val repository: InvestigationRepository,
     private val caseRules: CaseRules,
+    private val clock: Clock,
 ) {
     suspend operator fun invoke(
         id: InvestigationId,
         ownerId: UserId,
     ): CulpritReveal {
         val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
-        investigation.requireAttemptsExhausted()
+        if (!investigation.isReadableAt(clock.now())) throw InvestigationNotFound(id)
+        investigation.requireFinished()
         val caseId = investigation.caseId
         val stage = investigation.progress.currentStage
         val culpritId = caseRules.culprit(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)

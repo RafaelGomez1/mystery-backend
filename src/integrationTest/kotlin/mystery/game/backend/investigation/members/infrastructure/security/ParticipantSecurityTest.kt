@@ -631,36 +631,22 @@ class ParticipantSecurityTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `the display seat reads the culprit`() =
+    fun `every seat reads the culprit`() =
         runTest {
             Mockito.`when`(findCulpritHandler.handle(FindCulpritQuery(INVESTIGATION_ID, OWNER_ID)))
                 .thenReturn(CulpritReveal(CharacterOutlineMother.random(), WalkthroughTextMother.random()))
-            stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
 
-            culprit(cookie = DISPLAY_COOKIE to TOKEN)
-                .expectStatus().isOk
-                .expectBody().jsonPath("$.culprit.id").isNotEmpty
-        }
-
-    @Test
-    fun `a lead seat and a detective seat are forbidden to read the culprit with the shared error body`() =
-        runTest {
             listOf(
+                MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
                 MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
                 MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
             ).forEach { member ->
                 stubAuthentication(member)
 
                 culprit(cookie = cookieOf(member) to TOKEN)
-                    .expectStatus().isForbidden
-                    .expectHeader().contentType(MediaType.APPLICATION_JSON)
-                    .expectBody().json(
-                        """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
-                        JsonCompareMode.STRICT,
-                    )
+                    .expectStatus().isOk
+                    .expectBody().jsonPath("$.culprit.id").isNotEmpty
             }
-
-            Mockito.verifyNoInteractions(findCulpritHandler)
         }
 
     @Test

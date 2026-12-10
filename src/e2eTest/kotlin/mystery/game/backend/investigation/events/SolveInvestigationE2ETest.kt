@@ -66,6 +66,16 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
             types.filter { it.startsWith("accusation.") || it == "investigation.ended" },
         )
         assertEquals("FINISHED", JsonPath.read<String>(readState(investigationId, leadCookie, Seat.LEAD), "$.status"))
+
+        val culprit =
+            client.get().uri("/v1/api/investigations/$investigationId/culprit?seat=lead")
+                .cookie(Seat.LEAD.cookieName(investigationId), leadCookie)
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+        assertEquals(RIGHT_CHARACTER, JsonPath.read<String>(culprit, "$.culprit.id"))
     }
 
     @Test

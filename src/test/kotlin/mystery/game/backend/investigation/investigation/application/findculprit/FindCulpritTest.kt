@@ -2,7 +2,7 @@ package mystery.game.backend.investigation.investigation.application.findculprit
 
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
@@ -18,6 +18,7 @@ import mystery.game.backend.investigation.investigation.mother.InvestigationMoth
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.StageContentOutlineMother
 import mystery.game.backend.investigation.investigation.mother.WalkthroughTextMother
+import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.StageIdMother
@@ -32,7 +33,8 @@ import kotlin.test.assertFailsWith
 class FindCulpritTest {
     private val repository = FakeInvestigationRepository()
     private val caseRules = FakeCaseRules()
-    private val handler = FindCulpritQueryHandler(repository, caseRules)
+    private val clock = FakeClock()
+    private val handler = FindCulpritQueryHandler(repository, caseRules, clock)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
@@ -47,6 +49,7 @@ class FindCulpritTest {
     fun setUp() {
         repository.resetFake()
         caseRules.resetFake()
+        clock.resetFake()
         ownCase()
     }
 
@@ -92,10 +95,25 @@ class FindCulpritTest {
         return investigation
     }
 
+    private fun canceledWith(failures: Int): Investigation =
+        store(
+            InvestigationMother.canceled(
+                caseId = caseId,
+                userId = owner,
+                startedAt = now.minusDays(1),
+                at = now.minusHours(1),
+                progress = ProgressMother.random(currentStage = lastStage, failedAccusations = FailedAccusationsMother.of(failures)),
+            ),
+        )
+
     private suspend fun find(
         investigation: Investigation,
         userId: String = owner.value.toString(),
-    ) = handler.handle(FindCulpritQuery(investigation.id.value.toString(), userId))
+        at: OffsetDateTime = now,
+    ): CulpritReveal {
+        clock.willReturn(at)
+        return handler.handle(FindCulpritQuery(investigation.id.value.toString(), userId))
+    }
 
     @Test
     fun `once the attempts are exhausted the culprit and the walkthrough are revealed`() =
@@ -124,18 +142,35 @@ class FindCulpritTest {
             listOf(0, 1, 2).forEach { failures ->
                 val investigation = ongoingWith(failures)
 
-                assertFailsWith<AccusationAttemptsNotExhausted> { find(investigation) }
+                assertFailsWith<InvestigationNotFinished> { find(investigation) }
             }
         }
 
     @Test
-    fun `an investigation solved by the right accusation does not reveal the culprit`() =
+    fun `an investigation solved by the right accusation reveals the culprit and the walkthrough`() =
         runTest {
             listOf(0, 1, 2).forEach { failures ->
                 val investigation = solvedWith(failures)
 
-                assertFailsWith<AccusationAttemptsNotExhausted> { find(investigation) }
+                assertEquals(CulpritReveal(ada, walkthrough), find(investigation))
             }
+        }
+
+    @Test
+    fun `a canceled investigation is not found`() =
+        runTest {
+            val investigation = canceledWith(failures = 0)
+
+            assertFailsWith<InvestigationNotFound> { find(investigation) }
+        }
+
+    @Test
+    fun `the culprit is revealed until 15 minutes after the investigation finished`() =
+        runTest {
+            val investigation = solvedWith(failures = 3)
+
+            assertEquals(CulpritReveal(ada, walkthrough), find(investigation, at = now.plusMinutes(14)))
+            assertFailsWith<InvestigationNotFound> { find(investigation, at = now.plusMinutes(15)) }
         }
 
     @Test

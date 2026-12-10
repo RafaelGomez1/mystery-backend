@@ -2,7 +2,7 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest
 
 import mystery.game.backend.infrastructure.contract.InvestigationErrorCode
 import mystery.game.backend.infrastructure.contract.InvestigationErrorResponse
-import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
@@ -69,11 +69,11 @@ class InvestigationExceptionHandler(
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.SOLUTION_NOT_REVEALED, "The solution of the stage is not revealed")
             is StageNotFinal ->
                 respond(HttpStatus.CONFLICT, InvestigationErrorCode.STAGE_NOT_FINAL, "The current stage is not the final stage")
-            is AccusationAttemptsNotExhausted ->
+            is InvestigationNotFinished ->
                 respond(
                     HttpStatus.CONFLICT,
-                    InvestigationErrorCode.ACCUSATION_ATTEMPTS_NOT_EXHAUSTED,
-                    "The accusation attempts are not exhausted",
+                    InvestigationErrorCode.INVESTIGATION_NOT_FINISHED,
+                    "The investigation is not finished",
                 )
             is NoNextStage -> respond(HttpStatus.CONFLICT, InvestigationErrorCode.NO_NEXT_STAGE, "The stage is the last one")
             is InvalidDisplayCode ->

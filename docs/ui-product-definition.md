@@ -120,7 +120,7 @@ The code alone identifies the investigation, so there is no id in the path and t
 | Phone entries | `GET /investigations/{id}/phone?after=<n>&limit=<=100>` | `{entries: [...]}`, oldest first. Calls and voice notes carry a signed `audioUrl` (4 hours, signed on every read). |
 | Evidences | `GET /investigations/{id}/evidences` | `[{id, name, stageId, stageNumber, documentUrl}]`, every stage up to the current one. `documentUrl` is signed, expires after 4 hours. |
 | Characters | `GET /cases/{caseId}/characters?investigationId={id}` | `[{id, name, imageUrl}]`. `imageUrl` is signed, expires after 4 hours. |
-| Culprit | `GET /investigations/{id}/culprit` | **Display seat only.** The character who did it and the walkthrough, readable only after the Lead used the 3 accusation attempts without naming the culprit; otherwise `409 ACCUSATION_ATTEMPTS_NOT_EXHAUSTED`. |
+| Culprit | `GET /investigations/{id}/culprit` | **Every seat.** The character who did it and the walkthrough, readable once the investigation is `FINISHED` (a correct accusation or the 3 attempts used up) and within the 15 minutes after it finished; while ongoing, `409 INVESTIGATION_NOT_FINISHED`. |
 | Board | `GET /investigations/{id}/board` | **Display and Lead seats.** Detective gets `403`. Returns `{generalNotes: [{id, text}], characterNotes: [{characterId, name, notes: [...]}]}`. |
 
 On all of these, `401` means the cookie is missing or invalid, or the investigation is no longer active (abandoned, unknown, or finished more than 15 minutes ago). The UI treats it as a disconnection and shows "this investigation has been abandoned".
@@ -167,7 +167,7 @@ Each SSE message has `id` = sequence, `event` = type, `data` = `{investigationId
 | `member.joined` | display and lead | `memberId`, `role` (`lead`, `display`, `detective`), `detectiveName` (detective only) | Re-read the list of members. |
 | `member.removed` | display and lead | `memberId` | Re-read the list of members. A removed display or lead seat may still receive its own removal until the server closes its stream (about 5 seconds). |
 | `accusation.failed` | everyone | `characterId`, `attemptsLeft` (1 or 2; display and lead only) | "Wrong accusation". The Lead can try again. |
-| `accusation.attemptsExhausted` | everyone | `characterId` | The last wrong accusation. Replaces `accusation.failed` for the 3rd failure and is followed by `investigation.ended`; the Display then reads the culprit. |
+| `accusation.attemptsExhausted` | everyone | `characterId` | The last wrong accusation. Replaces `accusation.failed` for the 3rd failure and is followed by `investigation.ended`; every seat can then read the culprit. |
 | `accusation.succeeded` | everyone | `characterId` | "Case solved". Followed by `investigation.ended`. |
 | `investigation.ended` | everyone | none | Terminal: the server closes the stream. Close the `EventSource` and do not reconnect (within 15 minutes a reconnect receives the missed events and is closed again, after that it gets `401`). Show the end screen. |
 | `investigation.canceled` | everyone | none | The Lead abandoned the investigation. Terminal like `investigation.ended`: close the `EventSource`, do not reconnect, show "this investigation has been abandoned". |
@@ -199,7 +199,7 @@ This section gives the data and journey of each view. Layout, theme, sound and d
 - Phone feed: incoming messages and calls, newest highlighted, with the sender (known character name, or unknown label) and content (text, image or voice note). See the media gap in section 9.
 - Hints and solution when revealed.
 - Detective board: general notes plus notes grouped by character, animated on note events.
-- Accusation outcome and the end screen; after the attempts are exhausted, the culprit and the walkthrough from the culprit read.
+- Accusation outcome and the end screen; once the investigation is finished, the culprit and the walkthrough from the culprit read.
 
 The Display has no controls. It is read-only. Only the Display and the Lead may read the board.
 

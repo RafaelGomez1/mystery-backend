@@ -14,7 +14,7 @@ import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Canceled
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
-import mystery.game.backend.investigation.investigation.domain.exception.AccusationAttemptsNotExhausted
+import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.TransitionDateBeforeCurrentStatus
@@ -602,14 +602,18 @@ class InvestigationTest {
     }
 
     @Test
-    fun `attempts exhausted are required to be finished and exhausted`() {
+    fun `a finished investigation, solved or exhausted, is required to be finished`() {
         val exhausted = assertIs<Accusation.Exhausted>(onLastStage(failures = 2).accuse(bob, ada, outline, transitionDate)).investigation
-        exhausted.requireAttemptsExhausted()
+        val solved = assertIs<Accusation.Succeeded>(onLastStage().accuse(ada, ada, outline, transitionDate)).investigation
 
-        assertFailsWith<AccusationAttemptsNotExhausted> { onLastStage(failures = 3).requireAttemptsExhausted() }
-        assertFailsWith<AccusationAttemptsNotExhausted> {
-            assertIs<Accusation.Succeeded>(onLastStage().accuse(ada, ada, outline, transitionDate)).investigation.requireAttemptsExhausted()
-        }
+        exhausted.requireFinished()
+        solved.requireFinished()
+    }
+
+    @Test
+    fun `an ongoing or canceled investigation is not finished`() {
+        assertFailsWith<InvestigationNotFinished> { onLastStage(failures = 2).requireFinished() }
+        assertFailsWith<InvestigationNotFinished> { onLastStage().abandon(transitionDate).requireFinished() }
     }
 
     @Test
