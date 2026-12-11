@@ -21,6 +21,8 @@ import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReference
 import mystery.game.backend.cases.catalogue.domain.exception.StageNumbersNotConsecutive
 import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Challenge
+import mystery.game.backend.shared.casecontent.EstimatedDuration
+import mystery.game.backend.shared.casecontent.Genre
 import mystery.game.backend.shared.casecontent.Character
 import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.shared.casecontent.PhoneAction
@@ -43,6 +45,11 @@ data class CatalogueCase private constructor(
     val caseReference: CaseReference,
     val price: Price,
     val title: CaseTitle,
+    val genre: Genre,
+    val difficulty: Difficulty,
+    val players: PlayerCount,
+    val duration: EstimatedDuration,
+    val synopsis: Synopsis,
     val stages: List<Stage>,
     val characters: List<Character>,
     val phoneEvents: List<PhoneEvent>,
@@ -86,6 +93,11 @@ data class CatalogueCase private constructor(
             caseReference: CaseReference,
             price: Price,
             title: CaseTitle,
+            genre: Genre,
+            difficulty: Difficulty,
+            players: PlayerCount,
+            duration: EstimatedDuration,
+            synopsis: Synopsis,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
@@ -94,7 +106,10 @@ data class CatalogueCase private constructor(
             val ordered = stages.orderedByNumber()
             requireChallengesConsistent(ordered, characters)
             requirePhoneEventsConsistent(phoneEvents, ordered, characters)
-            return CatalogueCase(id, caseReference, price, title, ordered, characters, phoneEvents, Availability.Draft)
+            return CatalogueCase(
+                id, caseReference, price, title, genre, difficulty, players, duration, synopsis,
+                ordered, characters, phoneEvents, Availability.Draft,
+            )
         }
 
         fun restore(
@@ -102,12 +117,20 @@ data class CatalogueCase private constructor(
             caseReference: CaseReference,
             price: Price,
             title: CaseTitle,
+            genre: Genre,
+            difficulty: Difficulty,
+            players: PlayerCount,
+            duration: EstimatedDuration,
+            synopsis: Synopsis,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
             availability: Availability,
         ): CatalogueCase =
-            CatalogueCase(id, caseReference, price, title, stages.orderedByNumber(), characters, phoneEvents, availability)
+            CatalogueCase(
+                id, caseReference, price, title, genre, difficulty, players, duration, synopsis,
+                stages.orderedByNumber(), characters, phoneEvents, availability,
+            )
 
         private fun List<Stage>.orderedByNumber(): List<Stage> =
             sortedBy { it.number }.map { stage -> stage.copy(hints = stage.hints.sortedBy { it.number }) }

@@ -6,7 +6,11 @@ import mystery.game.backend.cases.catalogue.application.search.SearchCatalogueCa
 import mystery.game.backend.cases.catalogue.application.search.SearchCatalogueCasesQueryHandler
 import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseExceptionHandler
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.cases.catalogue.mother.DifficultyMother
+import mystery.game.backend.cases.catalogue.mother.PlayerCountMother
 import mystery.game.backend.cases.catalogue.mother.PriceMother
+import mystery.game.backend.shared.mother.EstimatedDurationMother
+import mystery.game.backend.shared.mother.GenreMother
 import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.CaseTitleMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
@@ -35,12 +39,20 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                         caseReference = CaseReferenceMother.of(FIRST_REFERENCE),
                         title = CaseTitleMother.of("The Manor"),
                         price = PriceMother.of(1999, "EUR"),
+                        genre = GenreMother.of("MURDER"),
+                        difficulty = DifficultyMother.of("MEDIUM"),
+                        players = PlayerCountMother.of(2, 5),
+                        duration = EstimatedDurationMother.of(90),
                     ),
                     CatalogueCaseSummaryView(
                         id = CatalogueCaseIdMother.of(SECOND_ID),
                         caseReference = CaseReferenceMother.of(SECOND_REFERENCE),
                         title = CaseTitleMother.of("The Lighthouse"),
                         price = PriceMother.of(500, "USD"),
+                        genre = GenreMother.of("THEFT"),
+                        difficulty = DifficultyMother.of("HARD"),
+                        players = PlayerCountMother.of(1, 4),
+                        duration = EstimatedDurationMother.of(45),
                     ),
                 ),
             )
@@ -51,8 +63,8 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                 .expectBody().json(
                     """
                     [
-                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}},
-                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "title": "The Lighthouse", "price": {"amountMinor": 500, "currency": "USD"}}
+                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}, "genre": "MURDER", "difficulty": "MEDIUM", "players": {"min": 2, "max": 5}, "durationMinutes": 90},
+                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "title": "The Lighthouse", "price": {"amountMinor": 500, "currency": "USD"}, "genre": "THEFT", "difficulty": "HARD", "players": {"min": 1, "max": 4}, "durationMinutes": 45}
                     ]
                     """.trimIndent(),
                     JsonCompareMode.STRICT,

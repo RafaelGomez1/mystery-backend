@@ -8,6 +8,11 @@ import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.SearchCatalogueCasesCriteria
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
+import mystery.game.backend.shared.mother.GenreMother
+import mystery.game.backend.shared.mother.EstimatedDurationMother
+import mystery.game.backend.cases.catalogue.mother.SynopsisMother
+import mystery.game.backend.cases.catalogue.mother.PlayerCountMother
+import mystery.game.backend.cases.catalogue.mother.DifficultyMother
 import mystery.game.backend.cases.catalogue.mother.PriceMother
 import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.mother.CaseReferenceMother
@@ -362,6 +367,63 @@ class MongoCatalogueCaseRepositoryTest(
 
             assertFailsWith<IllegalStateException> { repository.find(FindCatalogueCaseCriteria.ById(zero.id)) }
             assertFailsWith<IllegalStateException> { repository.find(FindCatalogueCaseCriteria.ById(unknownCurrency.id)) }
+        }
+
+    @Test
+    fun `find live by id returns only a live case`() =
+        runTest {
+            val live = CatalogueCaseMother.live()
+            val draft = CatalogueCaseMother.draft()
+            val deleted = CatalogueCaseMother.deleted()
+            repository.save(live)
+            repository.save(draft)
+            repository.save(deleted)
+
+            assertEquals(live, repository.find(FindCatalogueCaseCriteria.LiveById(live.id)))
+            assertNull(repository.find(FindCatalogueCaseCriteria.LiveById(draft.id)))
+            assertNull(repository.find(FindCatalogueCaseCriteria.LiveById(deleted.id)))
+            assertNull(repository.find(FindCatalogueCaseCriteria.LiveById(CatalogueCaseIdMother.random())))
+        }
+
+    @Test
+    fun `the stored shape carries the genre, difficulty, players, duration and synopsis`() =
+        runTest {
+            val case =
+                CatalogueCaseMother.draft(
+                    genre = GenreMother.of("MISSING_PERSON"),
+                    difficulty = DifficultyMother.of("HARD"),
+                    players = PlayerCountMother.of(3, 7),
+                    duration = EstimatedDurationMother.of(75),
+                    synopsis = SynopsisMother.of("A guest never came back"),
+                )
+
+            repository.save(case)
+
+            val document = stored(case)
+            assertEquals("MISSING_PERSON", document.genre)
+            assertEquals("HARD", document.difficulty)
+            assertEquals(JpaPlayers(3, 7), document.players)
+            assertEquals(75, document.durationMinutes)
+            assertEquals("A guest never came back", document.synopsis)
+            assertEquals(case, repository.find(FindCatalogueCaseCriteria.ById(case.id)))
+        }
+
+    @Test
+    fun `a stored document with an invalid genre, difficulty, players, duration or synopsis fails as a data error`() =
+        runTest {
+            val base = CatalogueCaseMother.draft().toDocument()
+            val corrupt =
+                listOf(
+                    base.copy(genre = "HEIST"),
+                    base.copy(difficulty = "IMPOSSIBLE"),
+                    base.copy(players = JpaPlayers(5, 2)),
+                    base.copy(durationMinutes = 0),
+                    base.copy(synopsis = " "),
+                )
+            corrupt.forEach { document ->
+                jpaRepository.save(document)
+                assertFailsWith<IllegalStateException> { repository.find(FindCatalogueCaseCriteria.ById(CatalogueCaseIdMother.of(document.id))) }
+            }
         }
 
     @Test

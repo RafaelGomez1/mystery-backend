@@ -23,6 +23,7 @@ val SCOPE_RULES =
         ScopeRule(HttpMethod.GET, CASES_PATH, "cases:search"),
         ScopeRule(HttpMethod.POST, CATALOGUE_CASES_PATH, "catalogue:create"),
         ScopeRule(HttpMethod.GET, CATALOGUE_CASES_PATH, "catalogue:search"),
+        ScopeRule(HttpMethod.GET, "$CATALOGUE_CASES_PATH/*", "catalogue:find"),
         ScopeRule(HttpMethod.POST, "$CATALOGUE_CASES_PATH/*/publish", "catalogue:publish"),
         ScopeRule(HttpMethod.DELETE, "$CATALOGUE_CASES_PATH/*", "catalogue:delete"),
         ScopeRule(HttpMethod.POST, INVESTIGATIONS_PATH, "investigations:create"),

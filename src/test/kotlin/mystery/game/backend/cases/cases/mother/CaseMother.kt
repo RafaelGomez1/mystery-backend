@@ -3,6 +3,8 @@ package mystery.game.backend.cases.cases.mother
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Character
+import mystery.game.backend.shared.casecontent.EstimatedDuration
+import mystery.game.backend.shared.casecontent.Genre
 import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
 import mystery.game.backend.shared.id.CaseId
@@ -12,6 +14,8 @@ import mystery.game.backend.shared.mother.CaseContentMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.CaseTitleMother
+import mystery.game.backend.shared.mother.EstimatedDurationMother
+import mystery.game.backend.shared.mother.GenreMother
 import mystery.game.backend.shared.mother.TestFaker
 import mystery.game.backend.shared.mother.UserIdMother
 import java.time.Instant
@@ -28,6 +32,8 @@ object CaseMother {
         ownerId: UserId = UserIdMother.random(),
         purchasedAt: OffsetDateTime = randomPurchasedAt(),
         title: CaseTitle = CaseTitleMother.random(),
+        genre: Genre = GenreMother.random(),
+        duration: EstimatedDuration = EstimatedDurationMother.random(),
         characters: List<Character> = CaseContentMother.characters(),
         stages: List<Stage> = CaseContentMother.stages(characters),
         phoneEvents: List<PhoneEvent> = CaseContentMother.phoneEvents(stages, characters),
@@ -38,6 +44,8 @@ object CaseMother {
             ownerId = ownerId,
             purchasedAt = purchasedAt,
             title = title,
+            genre = genre,
+            duration = duration,
             stages = stages,
             characters = characters,
             phoneEvents = phoneEvents,

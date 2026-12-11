@@ -11,6 +11,7 @@ import mystery.game.backend.cases.catalogue.application.create.HintDefinition
 import mystery.game.backend.cases.catalogue.application.create.MessageContentDefinition
 import mystery.game.backend.cases.catalogue.application.create.PhoneActionDefinition
 import mystery.game.backend.cases.catalogue.application.create.PhoneEventDefinition
+import mystery.game.backend.cases.catalogue.application.create.PlayersDefinition
 import mystery.game.backend.cases.catalogue.application.create.PriceDefinition
 import mystery.game.backend.cases.catalogue.application.create.SenderDefinition
 import mystery.game.backend.cases.catalogue.application.create.StageDefinition
@@ -160,6 +161,11 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
             {
               "title": "The Manor",
               "price": {"amountMinor": 1999, "currency": "EUR"},
+              "genre": "MURDER",
+              "difficulty": "MEDIUM",
+              "players": {"min": 2, "max": 5},
+              "durationMinutes": 90,
+              "synopsis": "A body in the library",
               "stages": [
                 {
                   "id": "s1", "number": 1, "title": "Stage s1",
@@ -205,6 +211,11 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
             CreateCatalogueCaseCommand(
                 title = "The Manor",
                 price = PriceDefinition(1999, "EUR"),
+                genre = "MURDER",
+                difficulty = "MEDIUM",
+                players = PlayersDefinition(2, 5),
+                durationMinutes = 90,
+                synopsis = "A body in the library",
                 stages =
                     listOf(
                         StageDefinition(
@@ -276,6 +287,14 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
                 "{}",
                 REQUEST.replace("\"title\": \"The Manor\",", ""),
                 REQUEST.replace("\"price\": {\"amountMinor\": 1999, \"currency\": \"EUR\"},", ""),
+                REQUEST.replace("\"genre\": \"MURDER\",", ""),
+                REQUEST.replace("\"difficulty\": \"MEDIUM\",", ""),
+                REQUEST.replace("\"players\": {\"min\": 2, \"max\": 5},", ""),
+                REQUEST.replace("\"min\": 2, ", ""),
+                REQUEST.replace("\"max\": 5", "\"max\": \"many\""),
+                REQUEST.replace("\"durationMinutes\": 90,", ""),
+                REQUEST.replace("\"durationMinutes\": 90", "\"durationMinutes\": \"long\""),
+                REQUEST.replace("\"synopsis\": \"A body in the library\",", ""),
                 REQUEST.replace("\"amountMinor\": 1999, ", ""),
                 REQUEST.replace("\"amountMinor\": 1999", "\"amountMinor\": \"cheap\""),
                 REQUEST.replace(", \"currency\": \"EUR\"", ""),
