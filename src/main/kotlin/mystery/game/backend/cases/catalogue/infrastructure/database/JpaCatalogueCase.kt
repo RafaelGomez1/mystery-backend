@@ -4,7 +4,10 @@ import mystery.game.backend.cases.catalogue.domain.Availability
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.CurrencyCode
+import mystery.game.backend.cases.catalogue.domain.Difficulty
+import mystery.game.backend.cases.catalogue.domain.PlayerCount
 import mystery.game.backend.cases.catalogue.domain.Price
+import mystery.game.backend.cases.catalogue.domain.Synopsis
 import mystery.game.backend.shared.id.CaseReference
 import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Challenge
@@ -12,6 +15,8 @@ import mystery.game.backend.shared.casecontent.Character
 import mystery.game.backend.shared.id.CharacterId
 import mystery.game.backend.shared.casecontent.CharacterName
 import mystery.game.backend.shared.casecontent.Delay
+import mystery.game.backend.shared.casecontent.EstimatedDuration
+import mystery.game.backend.shared.casecontent.Genre
 import mystery.game.backend.shared.casecontent.Evidence
 import mystery.game.backend.shared.id.EvidenceId
 import mystery.game.backend.shared.casecontent.EvidenceName
@@ -47,6 +52,11 @@ data class JpaCatalogueCase(
     @Indexed(unique = true) val caseReference: String,
     val price: JpaPrice,
     val title: String,
+    val genre: String,
+    val difficulty: String,
+    val players: JpaPlayers,
+    val durationMinutes: Int,
+    val synopsis: String,
     val stages: List<JpaCatalogueStage>,
     val characters: List<JpaCatalogueCharacter>,
     val phoneEvents: List<JpaCataloguePhoneEvent>,
@@ -58,6 +68,11 @@ data class JpaCatalogueCase(
 data class JpaPrice(
     val amountMinor: Long,
     val currency: String,
+)
+
+data class JpaPlayers(
+    val min: Int,
+    val max: Int,
 )
 
 data class JpaCatalogueStage(
@@ -147,6 +162,11 @@ fun CatalogueCase.toDocument(): JpaCatalogueCase =
         caseReference = caseReference.value,
         price = JpaPrice(price.amountMinor, price.currency.value),
         title = title.value,
+        genre = genre.name,
+        difficulty = difficulty.name,
+        players = JpaPlayers(players.min, players.max),
+        durationMinutes = duration.minutes,
+        synopsis = synopsis.value,
         stages = stages.map { it.toDocument() },
         characters = characters.map { JpaCatalogueCharacter(it.id.value, it.name.value) },
         phoneEvents = phoneEvents.map { it.toDocument() },
@@ -298,6 +318,11 @@ fun JpaCatalogueCase.toDomain(): CatalogueCase {
                 invalid("price.amountMinor"),
             ),
         title = CaseTitle.createOrElse(title, invalid("title")),
+        genre = Genre.createOrElse(genre, invalid("genre")),
+        difficulty = Difficulty.createOrElse(difficulty, invalid("difficulty")),
+        players = PlayerCount.createOrElse(players.min, players.max, invalid("players")),
+        duration = EstimatedDuration.createOrElse(durationMinutes, invalid("durationMinutes")),
+        synopsis = Synopsis.createOrElse(synopsis, invalid("synopsis")),
         stages =
             stages.mapIndexed { index, stage ->
                 val path = "stages[$index]"

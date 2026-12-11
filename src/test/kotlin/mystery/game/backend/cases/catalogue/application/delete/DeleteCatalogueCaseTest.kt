@@ -37,7 +37,21 @@ class DeleteCatalogueCaseTest {
     private fun command(case: CatalogueCase) = DeleteCatalogueCaseCommand(case.id.value.toString())
 
     private fun CatalogueCase.deletedAt(at: OffsetDateTime): CatalogueCase =
-        CatalogueCaseMother.deleted(id, caseReference, price, title, characters, stages, phoneEvents, at)
+        CatalogueCaseMother.deleted(
+            id = id,
+            caseReference = caseReference,
+            price = price,
+            title = title,
+            genre = genre,
+            difficulty = difficulty,
+            players = players,
+            duration = duration,
+            synopsis = synopsis,
+            characters = characters,
+            stages = stages,
+            phoneEvents = phoneEvents,
+            at = at,
+        )
 
     private suspend fun availabilityOf(case: CatalogueCase): Availability? =
         repository.find(FindCatalogueCaseCriteria.ByIdIncludingDeleted(case.id))?.availability

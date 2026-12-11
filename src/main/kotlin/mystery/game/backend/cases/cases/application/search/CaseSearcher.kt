@@ -12,6 +12,6 @@ class CaseSearcher(
 ) {
     suspend operator fun invoke(ownerId: UserId): List<CaseSummaryView> =
         repository.search(ByOwner(ownerId)).mapInParallel {
-            CaseSummaryView(it.id, it.caseReference, it.title, it.purchasedAt, documentClient.urlOf(it.coverDocument()))
+            CaseSummaryView(it.id, it.caseReference, it.title, it.genre, it.duration, it.purchasedAt, documentClient.urlOf(it.coverDocument()))
         }
 }

@@ -26,6 +26,7 @@ import mystery.game.backend.cases.catalogue.application.create.CharacterDefiniti
 import mystery.game.backend.cases.catalogue.application.create.ChallengeDefinition
 import mystery.game.backend.cases.catalogue.application.create.CreateCatalogueCaseCommand
 import mystery.game.backend.cases.catalogue.application.create.CreateCatalogueCaseResult
+import mystery.game.backend.cases.catalogue.application.create.PlayersDefinition
 import mystery.game.backend.cases.catalogue.application.create.PriceDefinition
 import mystery.game.backend.cases.catalogue.application.create.EvidenceDefinition
 import mystery.game.backend.cases.catalogue.application.create.HintDefinition
@@ -41,6 +42,11 @@ class CreateCatalogueCaseApiMapper {
         CreateCatalogueCaseCommand(
             title = request.title,
             price = PriceDefinition(request.price.amountMinor, request.price.currency),
+            genre = request.genre,
+            difficulty = request.difficulty,
+            players = PlayersDefinition(request.players.min, request.players.max),
+            durationMinutes = request.durationMinutes,
+            synopsis = request.synopsis,
             stages = request.stages.map { it.toDefinition() },
             characters = request.characters.map { it.toDefinition() },
             phoneEvents = request.phoneEvents.map { it.toDefinition() },

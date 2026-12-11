@@ -8,6 +8,8 @@ import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
 import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.CaseTitleMother
+import mystery.game.backend.shared.mother.EstimatedDurationMother
+import mystery.game.backend.shared.mother.GenreMother
 import mystery.game.backend.cases.cases.mother.DocumentUrlMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest
@@ -36,6 +38,8 @@ class SearchCasesControllerTest : AbstractControllerTest() {
                         id = CaseIdMother.of(FIRST_ID),
                         caseReference = CaseReferenceMother.of(FIRST_REFERENCE),
                         title = CaseTitleMother.of("The Manor"),
+                        genre = GenreMother.of("MURDER"),
+                        duration = EstimatedDurationMother.of(90),
                         purchasedAt = OffsetDateTime.parse("2026-02-01T09:00:00Z"),
                         coverUrl = DocumentUrlMother.of(FIRST_COVER_URL),
                     ),
@@ -43,6 +47,8 @@ class SearchCasesControllerTest : AbstractControllerTest() {
                         id = CaseIdMother.of(SECOND_ID),
                         caseReference = CaseReferenceMother.of(SECOND_REFERENCE),
                         title = CaseTitleMother.of("The Lighthouse"),
+                        genre = GenreMother.of("MISSING_PERSON"),
+                        duration = EstimatedDurationMother.of(45),
                         purchasedAt = OffsetDateTime.parse("2026-01-01T09:00:00Z"),
                         coverUrl = DocumentUrlMother.of(SECOND_COVER_URL),
                     ),
@@ -55,8 +61,8 @@ class SearchCasesControllerTest : AbstractControllerTest() {
                 .expectBody().json(
                     """
                     [
-                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "purchasedAt": "2026-02-01T09:00:00Z", "coverUrl": "$FIRST_COVER_URL"},
-                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "title": "The Lighthouse", "purchasedAt": "2026-01-01T09:00:00Z", "coverUrl": "$SECOND_COVER_URL"}
+                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "genre": "MURDER", "durationMinutes": 90, "purchasedAt": "2026-02-01T09:00:00Z", "coverUrl": "$FIRST_COVER_URL"},
+                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "title": "The Lighthouse", "genre": "MISSING_PERSON", "durationMinutes": 45, "purchasedAt": "2026-01-01T09:00:00Z", "coverUrl": "$SECOND_COVER_URL"}
                     ]
                     """.trimIndent(),
                     JsonCompareMode.STRICT,

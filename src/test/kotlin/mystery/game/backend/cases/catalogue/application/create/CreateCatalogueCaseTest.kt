@@ -2,6 +2,11 @@ package mystery.game.backend.cases.catalogue.application.create
 
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.catalogue.domain.Availability
+import mystery.game.backend.cases.catalogue.mother.DifficultyMother
+import mystery.game.backend.cases.catalogue.mother.PlayerCountMother
+import mystery.game.backend.cases.catalogue.mother.SynopsisMother
+import mystery.game.backend.shared.mother.EstimatedDurationMother
+import mystery.game.backend.shared.mother.GenreMother
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
 import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.exception.CaseReferenceAlreadyTaken
@@ -134,10 +139,15 @@ class CreateCatalogueCaseTest {
     private fun command(
         title: String = "The Manor",
         price: PriceDefinition = PriceDefinition(1999, "EUR"),
+        genre: String = "MURDER",
+        difficulty: String = "MEDIUM",
+        players: PlayersDefinition = PlayersDefinition(2, 5),
+        durationMinutes: Int = 90,
+        synopsis: String = "A body in the library",
         stages: List<StageDefinition> = listOf(stage("s1"), culpritStage("s2")),
         characters: List<CharacterDefinition> = listOf(character("c1"), character("c2")),
         phoneEvents: List<PhoneEventDefinition> = emptyList(),
-    ) = CreateCatalogueCaseCommand(title, price, stages, characters, phoneEvents)
+    ) = CreateCatalogueCaseCommand(title, price, genre, difficulty, players, durationMinutes, synopsis, stages, characters, phoneEvents)
 
     private suspend fun created(command: CreateCatalogueCaseCommand = command()): CatalogueCase {
         declareNewCase()
@@ -207,6 +217,11 @@ class CreateCatalogueCaseTest {
                     caseReference = CaseReferenceMother.of(newReference),
                     price = PriceMother.of(1999, "EUR"),
                     title = CaseTitleMother.of("The Manor"),
+                    genre = GenreMother.of("MURDER"),
+                    difficulty = DifficultyMother.of("MEDIUM"),
+                    players = PlayerCountMother.of(2, 5),
+                    duration = EstimatedDurationMother.of(90),
+                    synopsis = SynopsisMother.of("A body in the library"),
                     characters =
                         listOf(
                             CharacterMother.random(CharacterIdMother.of("c1"), CharacterNameMother.of("Name c1")),
@@ -273,6 +288,59 @@ class CreateCatalogueCaseTest {
                 ),
             )
             repository.assertCount(1)
+        }
+
+    @Test
+    fun `the genre, difficulty, players, duration and synopsis are saved with the case`() =
+        runTest {
+            val case =
+                created(
+                    command(
+                        genre = "KIDNAPPING",
+                        difficulty = "HARD",
+                        players = PlayersDefinition(3, 6),
+                        durationMinutes = 120,
+                        synopsis = "  A child vanishes  ",
+                    ),
+                )
+
+            assertEquals(GenreMother.of("KIDNAPPING"), case.genre)
+            assertEquals(DifficultyMother.of("HARD"), case.difficulty)
+            assertEquals(PlayerCountMother.of(3, 6), case.players)
+            assertEquals(EstimatedDurationMother.of(120), case.duration)
+            assertEquals(SynopsisMother.of("A child vanishes"), case.synopsis)
+        }
+
+    @Test
+    fun `an invalid genre, difficulty, players, duration or synopsis is rejected with its path`() =
+        runTest {
+            val cases =
+                mapOf(
+                    "genre" to listOf(command(genre = ""), command(genre = "murder"), command(genre = "HEIST")),
+                    "difficulty" to listOf(command(difficulty = ""), command(difficulty = "easy"), command(difficulty = "IMPOSSIBLE")),
+                    "players" to
+                        listOf(
+                            command(players = PlayersDefinition(0, 3)),
+                            command(players = PlayersDefinition(4, 3)),
+                            command(players = PlayersDefinition(1, 13)),
+                        ),
+                    "durationMinutes" to listOf(command(durationMinutes = 0), command(durationMinutes = -5), command(durationMinutes = 1441)),
+                    "synopsis" to listOf(command(synopsis = ""), command(synopsis = "   "), command(synopsis = "x".repeat(2001))),
+                )
+            cases.forEach { (path, commands) ->
+                commands.forEach { invalid ->
+                    val error = assertRejected<InvalidCaseContent>(invalid)
+                    assertTrue(error.message!!.endsWith(path), "path=$path message=${error.message}")
+                }
+            }
+        }
+
+    @Test
+    fun `the boundary values of players, duration and synopsis are accepted`() =
+        runTest {
+            created(command(players = PlayersDefinition(1, 1), durationMinutes = 1, synopsis = "x"))
+            repository.resetFake()
+            created(command(players = PlayersDefinition(12, 12), durationMinutes = 1440, synopsis = "x".repeat(2000)))
         }
 
     @Test

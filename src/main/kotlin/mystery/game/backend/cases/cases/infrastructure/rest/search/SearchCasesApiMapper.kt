@@ -13,6 +13,8 @@ class SearchCasesApiMapper {
                 id = it.id.value,
                 caseReference = it.caseReference.value,
                 title = it.title.value,
+                genre = it.genre.name,
+                durationMinutes = it.duration.minutes,
                 purchasedAt = it.purchasedAt,
                 coverUrl = it.coverUrl.value,
             )

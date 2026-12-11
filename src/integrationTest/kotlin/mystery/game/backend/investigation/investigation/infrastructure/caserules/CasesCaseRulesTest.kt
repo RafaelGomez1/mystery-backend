@@ -355,7 +355,7 @@ class CasesCaseRulesTest {
         runTest {
             val valid = CaseMother.random(ownerId = owner, phoneEvents = emptyList())
             val corrupt =
-                Case.restore(valid.id, valid.caseReference, owner, valid.purchasedAt, valid.title, emptyList(), valid.characters, emptyList())
+                Case.restore(valid.id, valid.caseReference, owner, valid.purchasedAt, valid.title, valid.genre, valid.duration, emptyList(), valid.characters, emptyList())
             repository.save(corrupt)
 
             assertFailsWith<CaseWithoutStages> { rules.outline(corrupt.id, owner) }
@@ -518,6 +518,8 @@ class CasesCaseRulesTest {
                     owner,
                     valid.purchasedAt,
                     valid.title,
+                    valid.genre,
+                    valid.duration,
                     valid.stages,
                     valid.characters,
                     listOf(

@@ -4,11 +4,16 @@ import mystery.game.backend.cases.catalogue.domain.CaseReferenceGenerator
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
+import mystery.game.backend.cases.catalogue.domain.Difficulty
 import mystery.game.backend.cases.catalogue.domain.ExistsCatalogueCaseCriteria
+import mystery.game.backend.cases.catalogue.domain.PlayerCount
 import mystery.game.backend.cases.catalogue.domain.Price
+import mystery.game.backend.cases.catalogue.domain.Synopsis
 import mystery.game.backend.cases.catalogue.domain.exception.CaseReferenceAlreadyTaken
 import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Character
+import mystery.game.backend.shared.casecontent.EstimatedDuration
+import mystery.game.backend.shared.casecontent.Genre
 import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
 import mystery.game.backend.shared.id.CaseReference
@@ -24,6 +29,11 @@ class CatalogueCaseCreator(
     suspend operator fun invoke(
         price: Price,
         title: CaseTitle,
+        genre: Genre,
+        difficulty: Difficulty,
+        players: PlayerCount,
+        duration: EstimatedDuration,
+        synopsis: Synopsis,
         stages: List<Stage>,
         characters: List<Character>,
         phoneEvents: List<PhoneEvent>,
@@ -34,6 +44,11 @@ class CatalogueCaseCreator(
                 caseReference = freeReference(),
                 price = price,
                 title = title,
+                genre = genre,
+                difficulty = difficulty,
+                players = players,
+                duration = duration,
+                synopsis = synopsis,
                 stages = stages,
                 characters = characters,
                 phoneEvents = phoneEvents,

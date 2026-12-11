@@ -38,6 +38,8 @@ class SearchCasesTest {
             case.id,
             case.caseReference,
             case.title,
+            case.genre,
+            case.duration,
             case.purchasedAt,
             FakeDocumentClient.urlFor(DocumentReference.Cover(case.caseReference)),
         )

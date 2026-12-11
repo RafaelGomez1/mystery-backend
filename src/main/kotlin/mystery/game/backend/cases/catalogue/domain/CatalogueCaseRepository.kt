@@ -17,6 +17,8 @@ sealed interface FindCatalogueCaseCriteria {
 
     data class ByIdIncludingDeleted(val id: CatalogueCaseId) : FindCatalogueCaseCriteria
 
+    data class LiveById(val id: CatalogueCaseId) : FindCatalogueCaseCriteria
+
     data class LiveByReference(val caseReference: CaseReference) : FindCatalogueCaseCriteria
 }
 

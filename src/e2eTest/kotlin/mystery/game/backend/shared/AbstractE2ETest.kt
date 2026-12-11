@@ -116,6 +116,7 @@ abstract class AbstractE2ETest {
                 "cases:search",
                 "catalogue:create",
                 "catalogue:delete",
+                "catalogue:find",
                 "catalogue:publish",
                 "catalogue:search",
                 "investigations:abandon",

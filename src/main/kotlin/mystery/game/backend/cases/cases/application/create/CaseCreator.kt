@@ -35,6 +35,8 @@ class CaseCreator(
                 ownerId = ownerId,
                 purchasedAt = clock.now(),
                 title = offered.title,
+                genre = offered.genre,
+                duration = offered.duration,
                 stages = offered.stages,
                 characters = offered.characters,
                 phoneEvents = offered.phoneEvents,

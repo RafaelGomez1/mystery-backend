@@ -3,6 +3,10 @@
     "id": "{{id}}",
     "caseReference": "{{caseReference}}",
     "title": "The Manor",
-    "price": {"amountMinor": 1999, "currency": "EUR"}
+    "price": {"amountMinor": 1999, "currency": "EUR"},
+    "genre": "MURDER",
+    "difficulty": "MEDIUM",
+    "players": {"min": 2, "max": 5},
+    "durationMinutes": 90
   }
 ]
