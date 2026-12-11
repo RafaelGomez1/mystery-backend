@@ -1,0 +1,6 @@
+# Read the public sheet (price, genre, difficulty, players, duration, synopsis) of a live catalogue case. Drafts and deleted cases answer 404.
+# Needs the scope catalogue:find (accessToken in http-client.private.env.json).
+
+### Find (200)
+GET {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}
+Authorization: Bearer {{accessToken}}
