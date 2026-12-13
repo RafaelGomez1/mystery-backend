@@ -20,12 +20,21 @@ class SearchCatalogueCasesTest {
 
     private fun given(vararg cases: CatalogueCase) = cases.forEach { repository.elements[it.id] = it }
 
-    private fun viewOf(case: CatalogueCase) = CatalogueCaseSummaryView(case.id, case.caseReference, case.title, case.price)
+    private fun viewOf(case: CatalogueCase) = CatalogueCaseSummaryView(
+            case.id,
+            case.caseReference,
+            case.title,
+            case.price,
+            case.genre,
+            case.difficulty,
+            case.players,
+            case.duration,
+        )
 
     private suspend fun search() = handler.handle(SearchCatalogueCasesQuery).sortedBy { it.id.value.toString() }
 
     @Test
-    fun `only live cases are listed with their id, reference, title and price`() =
+    fun `only live cases are listed with their id, reference, title, price, genre, difficulty, players and duration`() =
         runTest {
             val first = CatalogueCaseMother.live()
             val second = CatalogueCaseMother.live()

@@ -2,6 +2,8 @@
   {
     "id": "{{id}}",
     "caseReference": "{{caseReference}}",
-    "title": "The Manor"
+    "title": "The Manor",
+    "genre": "MURDER",
+    "durationMinutes": 90
   }
 ]

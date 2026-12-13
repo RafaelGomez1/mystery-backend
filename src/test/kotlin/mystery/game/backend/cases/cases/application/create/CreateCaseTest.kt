@@ -68,6 +68,8 @@ class CreateCaseTest {
         ownerId = ownerId,
         purchasedAt = purchasedAt,
         title = offered.title,
+        genre = offered.genre,
+        duration = offered.duration,
         characters = offered.characters,
         stages = offered.stages,
         phoneEvents = offered.phoneEvents,

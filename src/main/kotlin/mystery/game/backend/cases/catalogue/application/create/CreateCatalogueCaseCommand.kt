@@ -3,6 +3,11 @@ package mystery.game.backend.cases.catalogue.application.create
 data class CreateCatalogueCaseCommand(
     val title: String,
     val price: PriceDefinition,
+    val genre: String,
+    val difficulty: String,
+    val players: PlayersDefinition,
+    val durationMinutes: Int,
+    val synopsis: String,
     val stages: List<StageDefinition>,
     val characters: List<CharacterDefinition>,
     val phoneEvents: List<PhoneEventDefinition>,
@@ -11,6 +16,11 @@ data class CreateCatalogueCaseCommand(
 data class PriceDefinition(
     val amountMinor: Long,
     val currency: String,
+)
+
+data class PlayersDefinition(
+    val min: Int,
+    val max: Int,
 )
 
 data class StageDefinition(

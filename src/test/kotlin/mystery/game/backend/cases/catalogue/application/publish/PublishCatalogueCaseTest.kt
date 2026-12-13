@@ -34,7 +34,21 @@ class PublishCatalogueCaseTest {
     private fun command(case: CatalogueCase) = PublishCatalogueCaseCommand(case.id.value.toString())
 
     private fun CatalogueCase.liveSince(since: OffsetDateTime): CatalogueCase =
-        CatalogueCaseMother.live(id, caseReference, price, title, characters, stages, phoneEvents, since)
+        CatalogueCaseMother.live(
+            id = id,
+            caseReference = caseReference,
+            price = price,
+            title = title,
+            genre = genre,
+            difficulty = difficulty,
+            players = players,
+            duration = duration,
+            synopsis = synopsis,
+            characters = characters,
+            stages = stages,
+            phoneEvents = phoneEvents,
+            since = since,
+        )
 
     private suspend fun availabilityOf(case: CatalogueCase): Availability? =
         repository.find(FindCatalogueCaseCriteria.ByIdIncludingDeleted(case.id))?.availability

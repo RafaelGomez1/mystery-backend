@@ -1,6 +1,11 @@
 {
   "title": "The Manor",
   "price": {"amountMinor": 1999, "currency": "EUR"},
+  "genre": "MURDER",
+  "difficulty": "MEDIUM",
+  "players": {"min": 2, "max": 5},
+  "durationMinutes": 90,
+  "synopsis": "A body in the library",
   "stages": [
     {
       "id": "s1",

@@ -8,6 +8,8 @@ import mystery.game.backend.shared.casecontent.Character
 import mystery.game.backend.shared.id.CharacterId
 import mystery.game.backend.shared.casecontent.CharacterName
 import mystery.game.backend.shared.casecontent.Delay
+import mystery.game.backend.shared.casecontent.EstimatedDuration
+import mystery.game.backend.shared.casecontent.Genre
 import mystery.game.backend.shared.casecontent.Evidence
 import mystery.game.backend.shared.id.EvidenceId
 import mystery.game.backend.shared.casecontent.EvidenceName
@@ -47,6 +49,8 @@ data class JpaCase(
     val ownerId: String,
     val purchasedAt: Instant,
     val title: String,
+    val genre: String,
+    val durationMinutes: Int,
     val stages: List<JpaStage>,
     val characters: List<JpaCharacter>,
     val phoneEvents: List<JpaPhoneEvent>,
@@ -137,6 +141,8 @@ fun Case.toDocument(): JpaCase =
         ownerId = ownerId.value.toString(),
         purchasedAt = purchasedAt.toInstant(),
         title = title.value,
+        genre = genre.name,
+        durationMinutes = duration.minutes,
         stages = stages.map { it.toDocument() },
         characters = characters.map { JpaCharacter(it.id.value, it.name.value) },
         phoneEvents = phoneEvents.map { it.toDocument() },
@@ -257,6 +263,8 @@ fun JpaCase.toDomain(): Case {
         ownerId = UserId.createOrElse(ownerId, invalid("ownerId")),
         purchasedAt = purchasedAt.atOffset(ZoneOffset.UTC),
         title = CaseTitle.createOrElse(title, invalid("title")),
+        genre = Genre.createOrElse(genre, invalid("genre")),
+        duration = EstimatedDuration.createOrElse(durationMinutes, invalid("durationMinutes")),
         stages =
             stages.mapIndexed { index, stage ->
                 val path = "stages[$index]"

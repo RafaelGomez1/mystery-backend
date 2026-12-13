@@ -3,6 +3,8 @@ package mystery.game.backend.cases.cases.domain
 import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Challenge
 import mystery.game.backend.shared.casecontent.Character
+import mystery.game.backend.shared.casecontent.EstimatedDuration
+import mystery.game.backend.shared.casecontent.Genre
 import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
@@ -24,6 +26,8 @@ data class Case private constructor(
     val ownerId: UserId,
     val purchasedAt: OffsetDateTime,
     val title: CaseTitle,
+    val genre: Genre,
+    val duration: EstimatedDuration,
     val stages: List<Stage>,
     val characters: List<Character>,
     val phoneEvents: List<PhoneEvent>,
@@ -50,10 +54,12 @@ data class Case private constructor(
             ownerId: UserId,
             purchasedAt: OffsetDateTime,
             title: CaseTitle,
+            genre: Genre,
+            duration: EstimatedDuration,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
-        ): Case = Case(id, caseReference, ownerId, purchasedAt.utc(), title, stages, characters, phoneEvents)
+        ): Case = Case(id, caseReference, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
 
         fun restore(
             id: CaseId,
@@ -61,10 +67,12 @@ data class Case private constructor(
             ownerId: UserId,
             purchasedAt: OffsetDateTime,
             title: CaseTitle,
+            genre: Genre,
+            duration: EstimatedDuration,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
-        ): Case = Case(id, caseReference, ownerId, purchasedAt.utc(), title, stages, characters, phoneEvents)
+        ): Case = Case(id, caseReference, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
 
         private fun OffsetDateTime.utc(): OffsetDateTime = withOffsetSameInstant(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS)
     }

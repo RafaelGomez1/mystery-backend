@@ -38,6 +38,7 @@ class FakeCatalogueCaseRepository :
         willFailWith {
             when (criteria) {
                 is FindCatalogueCaseCriteria.ById -> elements[criteria.id]?.takeUnless { it.availability is Availability.Deleted }
+                is FindCatalogueCaseCriteria.LiveById -> elements[criteria.id]?.takeIf { it.availability is Availability.Live }
                 is FindCatalogueCaseCriteria.ByIdIncludingDeleted -> elements[criteria.id]
                 is FindCatalogueCaseCriteria.LiveByReference ->
                     elements.values.firstOrNull { it.caseReference == criteria.caseReference && it.availability is Availability.Live }

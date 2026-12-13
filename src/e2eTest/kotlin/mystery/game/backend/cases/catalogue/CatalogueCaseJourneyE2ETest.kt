@@ -81,6 +81,19 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
         JSONAssert.assertEquals(expectedListing, listedCatalogue(admin, catalogueCaseId).toJSONString(), JSONCompareMode.STRICT)
         JSONAssert.assertEquals(expectedListing, listedCatalogue(user, catalogueCaseId).toJSONString(), JSONCompareMode.STRICT)
 
+        val found =
+            user.get().uri("/v1/api/catalogue/cases/$catalogueCaseId")
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody!!
+        JSONAssert.assertEquals(
+            FileLoaderForTest.load("catalogue/responses/catalogue-case-found.json", "id" to catalogueCaseId, "caseReference" to caseReference),
+            found,
+            JSONCompareMode.STRICT,
+        )
+
         val copy = createCaseFromReference(user, caseReference)
         UUID.fromString(copy)
 
