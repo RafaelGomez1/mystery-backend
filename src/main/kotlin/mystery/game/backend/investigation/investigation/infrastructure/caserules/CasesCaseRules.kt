@@ -44,6 +44,7 @@ import mystery.game.backend.investigation.investigation.domain.WalkthroughText
 import mystery.game.backend.investigation.investigation.domain.exception.CaseWithoutStages
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.shared.id.CaseReference
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.id.StageId
@@ -62,6 +63,14 @@ class CasesCaseRules(
                 CharacterId.createOrElse(it.id) { corrupt("characterId") },
                 CharacterName.createOrElse(it.name) { corrupt("characterName") },
             )
+        }
+
+    override suspend fun caseReference(
+        caseId: CaseId,
+        userId: UserId,
+    ): CaseReference? =
+        findOutline.handle(FindCaseOutlineQuery.Reference(caseId.value.toString(), userId.value.toString()))?.let {
+            CaseReference.createOrElse(it.caseReference) { corrupt("caseReference") }
         }
 
     override suspend fun culprit(

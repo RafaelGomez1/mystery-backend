@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.members.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -38,6 +39,9 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class ReplaceMemberConcurrencyTest(
     @Autowired private val members: MemberRepository,
@@ -51,6 +55,7 @@ class ReplaceMemberConcurrencyTest(
     @Autowired private val phones: PhoneRepository,
 ) : AbstractMongoAdapterTest() {
     private val tokenGenerator = SecureRandomMemberTokenGenerator()
+    private val caseRules = FakeCaseRules()
 
     private val recorder =
         RecordInvestigationEventsCommandHandler(
@@ -64,7 +69,7 @@ class ReplaceMemberConcurrencyTest(
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
     private val leadHandler = RegisterLeadCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactions, recorder)
-    private val displayHandler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactions, recorder)
+    private val displayHandler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactions, recorder, caseRules, InvestigationObservability(SimpleMeterRegistry()))
 
     @Test
     fun `parallel lead registrations leave exactly one lead and none fails`() = runBlocking(Dispatchers.Default) {
@@ -85,6 +90,7 @@ class ReplaceMemberConcurrencyTest(
     fun `parallel display registrations leave exactly one display and none fails`() = runBlocking(Dispatchers.Default) {
         val investigation = InvestigationMother.ongoing(displayCode = DisplayCodeMother.random())
         investigations.save(investigation)
+        caseRules.withCaseReference(investigation.userId, investigation.caseId, CaseReferenceMother.random())
         val command = RegisterDisplayCommand(investigation.displayCode.value)
 
         val registrations = coroutineScope { List(PARALLEL_REQUESTS) { async { displayHandler.handle(command) } }.awaitAll() }

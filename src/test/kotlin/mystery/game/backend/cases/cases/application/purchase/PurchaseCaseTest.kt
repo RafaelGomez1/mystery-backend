@@ -3,7 +3,6 @@ package mystery.game.backend.cases.cases.application.purchase
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.AlreadyPurchased
 import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.Purchased
-import mystery.game.backend.cases.cases.domain.CasePurchasedMetric
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria
 import mystery.game.backend.cases.cases.domain.exception.CatalogueCaseNotAvailable
 import mystery.game.backend.cases.cases.domain.exception.InvalidCatalogueCaseId
@@ -15,7 +14,6 @@ import mystery.game.backend.cases.catalogue.fakes.FakeCatalogueCaseRepository
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
-import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.UserId
 import mystery.game.backend.shared.mother.CaseTitleMother
@@ -27,14 +25,15 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class PurchaseCaseTest {
     private val repository = FakeCaseRepository()
     private val catalogue = FakeCatalogueCaseRepository()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
-    private val metrics = FakeMetricRecorder()
-    private val handler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock, metrics)
+    private val metrics = RecordedMetrics()
+    private val handler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock, metrics.cases)
 
     private val owner = UserIdMother.random()
     private val newId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
@@ -46,7 +45,7 @@ class PurchaseCaseTest {
         catalogue.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
-        metrics.resetFake()
+        metrics.reset()
     }
 
     private fun given(case: CatalogueCase): CatalogueCase = case.also { catalogue.elements[it.id] = it }
@@ -94,14 +93,19 @@ class PurchaseCaseTest {
         }
 
     @Test
-    fun `a purchase records a purchased case of the catalogue case's genre`() =
+    fun `a purchase counts the case with its genre, buyer and case reference`() =
         runTest {
             val offered = given(CatalogueCaseMother.live())
             declareNewCase()
 
             handler.handle(command(offered))
 
-            metrics.assertRecorded(CasePurchasedMetric(offered.genre))
+            metrics.assertRecorded(
+                "mystery.cases.purchased",
+                "genre" to offered.genre.name.lowercase(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to offered.caseReference.value,
+            )
         }
 
     @Test

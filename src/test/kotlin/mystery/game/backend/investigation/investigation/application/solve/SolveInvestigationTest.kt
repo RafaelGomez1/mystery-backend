@@ -12,8 +12,6 @@ import mystery.game.backend.investigation.events.mother.InvestigationEventPayloa
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric
-import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric.Outcome
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
@@ -40,7 +38,6 @@ import mystery.game.backend.investigation.phone.application.receive.ReceivePhone
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
-import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
@@ -56,6 +53,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import mystery.game.backend.investigation.events.mother.AttemptsLeftMother as EventAttemptsLeftMother
 import mystery.game.backend.investigation.events.mother.CharacterIdMother as EventCharacterIdMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class SolveInvestigationTest {
     private val repository = FakeInvestigationRepository()
@@ -67,7 +65,7 @@ class SolveInvestigationTest {
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
     private val phones = FakePhoneRepository()
-    private val metrics = FakeMetricRecorder()
+    private val metrics = RecordedMetrics()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -79,7 +77,7 @@ class SolveInvestigationTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics)
+    private val handler = SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics.investigations)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
@@ -103,7 +101,7 @@ class SolveInvestigationTest {
         clock.resetFake()
         phones.resetFake()
         transactions.resetFake()
-        metrics.resetFake()
+        metrics.reset()
         ownCase()
     }
 
@@ -171,14 +169,38 @@ class SolveInvestigationTest {
         }
 
     @Test
-    fun `a correct accusation counts the investigation as finished solved`() =
+    fun `a correct accusation counts the investigation as solved with every attempt remaining`() =
         runTest {
             val investigation = onLastStage()
             clock.willReturn(now, now)
 
             handler.handle(command(investigation, ada.value))
 
-            metrics.assertRecorded(InvestigationFinishedMetric(Outcome.SOLVED))
+            metrics.assertRecorded(
+                "mystery.investigations.solved",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "solved-at" to now.toString(),
+                "attempts-remaining" to "3",
+            )
+        }
+
+    @Test
+    fun `a correct accusation after a wrong one counts the attempts that remain`() =
+        runTest {
+            val investigation = onLastStage()
+            clock.willReturn(now, now, now, now)
+
+            handler.handle(command(investigation, bob.value))
+            handler.handle(command(investigation, ada.value))
+
+            metrics.assertRecorded(
+                "mystery.investigations.solved",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "solved-at" to now.toString(),
+                "attempts-remaining" to "2",
+            )
         }
 
     @Test
@@ -277,7 +299,12 @@ class SolveInvestigationTest {
             events.assertCount(4)
             events.assertContains(event(investigation, exhausted(dave), SequenceNumber.first().next().next()))
             events.assertContains(event(investigation, ended(), SequenceNumber.first().next().next().next()))
-            metrics.assertRecorded(InvestigationFinishedMetric(Outcome.EXHAUSTED))
+            metrics.assertRecorded(
+                "mystery.investigations.not-solved",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "solved-at" to now.toString(),
+            )
         }
 
     @Test

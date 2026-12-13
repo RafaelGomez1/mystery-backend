@@ -84,6 +84,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class UnlockNextStageTest {
     private val repository = FakeInvestigationRepository()
@@ -95,6 +97,7 @@ class UnlockNextStageTest {
     private val delayedEvents = FakeDelayedEventRepository()
     private val ids = FakeIdGenerator()
     private val phones = FakePhoneRepository()
+    private val metrics = RecordedMetrics()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -106,11 +109,12 @@ class UnlockNextStageTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val revealHandler = RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions)
-    private val handler = UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+    private val revealHandler = RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics.investigations)
+    private val handler = UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics.investigations)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
+    private val caseReference = CaseReferenceMother.random()
     private val firstStage = StageIdMother.of("stage-1")
     private val secondStage = StageIdMother.of("stage-2")
     private val thirdStage = StageIdMother.of("stage-3")
@@ -131,6 +135,8 @@ class UnlockNextStageTest {
         delayedEvents.resetFake()
         ids.resetFake()
         caseRules.ownedBy(owner, caseId, outline)
+        metrics.reset()
+        caseRules.withCaseReference(owner, caseId, caseReference)
     }
 
     private fun hintsOf(stage: StageId) = outline.stage(stage)?.hints ?: missingStageHints
@@ -237,6 +243,56 @@ class UnlockNextStageTest {
             repository.assertContains(investigation)
             events.assertEmpty()
             allocator.assertNothingAllocated()
+        }
+
+    @Test
+    fun `unlocking counts the newly unlocked stage`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            metrics.assertRecorded(
+                "mystery.investigations.stage-unlocked",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to caseReference.value,
+                "stage-id" to secondStage.value,
+            )
+        }
+
+    @Test
+    fun `an unlock whose transaction fails to commit is not counted`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now, now, now)
+            revealHandler.handle(revealCommand(investigation))
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(unlockCommand(investigation)) }
+
+            metrics.assertNotRecorded("mystery.investigations.stage-unlocked")
+        }
+
+    @Test
+    fun `a second unlock for the same old stage counts the stage only once`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now, now, now, now)
+
+            revealHandler.handle(revealCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+            handler.handle(unlockCommand(investigation))
+
+            metrics.assertRecorded(
+                "mystery.investigations.stage-unlocked",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to caseReference.value,
+                "stage-id" to secondStage.value,
+            )
         }
 
     @Test

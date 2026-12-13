@@ -39,8 +39,7 @@ Base package: `mystery.game.backend`.
 ```
 mystery.game.backend.<context>.<module>/      e.g. investigation.investigation, investigation.board, cases.catalogue, cases.document
   domain/          pure Kotlin: aggregates, value objects, events, exceptions, domain services, and the driven (outbound)
-                   ports (repositories, gateways, publishers, Clock, IdGenerator) directly in this package, plus
-                   the module's custom metrics (`<Name>Metric : CounterMetric`)
+                   ports (repositories, gateways, publishers, Clock, IdGenerator) directly in this package
   application/     one package per use case (command/query, handler, use case); pure Kotlin
     <use-case>/    e.g. create/: CreateUserCommand, CreateUserCommandHandler, UserCreator
   infrastructure/  technical names only (`rest`, `database`, `client`, `config`, `generator`...), never `web` or `persistence`
@@ -51,8 +50,8 @@ mystery.game.backend.<context>.<module>/      e.g. investigation.investigation, 
     client/        outbound HTTP adapters (WebClient)
     config/        <Module>Dependencies: the one @Configuration declaring the module's beans (adapters and handlers)
 mystery.game.backend.shared/   cross-cutting: shared kernel types and the shared `rest/` (GlobalExceptionHandler), `database/`
-                   (TransactionRunner adapter), `metric/` (the `MetricRecorder` port, `Metric`/`CounterMetric`), `micrometer/`
-                   (its Micrometer adapter), `security/` and `config/`
+                   (TransactionRunner adapter), `observability/` (the abstract `MetricRecorder` and the concrete
+                   `<Area>Observability` metric classes, no port), `security/` and `config/`
 ```
 
 Test packages mirror the main ones (`.../infrastructure/rest/<operation>/`, `.../infrastructure/database/`). Code shared by
@@ -75,7 +74,8 @@ Details are in `.claude/rules/architecture.md` (layers, ports), `.claude/rules/e
 `integrationTest` and `e2eTest` see `main` and the compiled `src/test` output, so they reuse the Fakes
 and mothers. Adapter integration tests and E2E tests need Docker; controller tests do not. MongoDB must be a replica set
 everywhere (transactions fail on a standalone `mongod`). Existing baseline: `FakeClock`,
-`FakeIdGenerator`, `FakeTransactionRunner`, `FakeMetricRecorder` (`shared/fakes`) and `ClockMother` (`shared/mother`).
+`FakeIdGenerator`, `FakeTransactionRunner` (`shared/fakes`), `RecordedMetrics` (`shared/observability`: the real observability classes over a
+`SimpleMeterRegistry`) and `ClockMother` (`shared/mother`).
 
 ## Workflow
 
@@ -128,7 +128,7 @@ saying anything is done. A person reviews and merges.
 - Beans: only port adapters and command/query handlers, declared with `@Bean` in `<Module>Dependencies` (the exception is the framework
   security and web wiring: `shared/security/SecurityConfiguration` (filter chain, token decoder, `AdminAccessTokenDecoder`, `IdTokenProfileExtractor`, authentication converter, CORS source),
   `investigation/members/infrastructure/security/MembersSecurityConfiguration` (the participant filter chain), `cases/catalogue/infrastructure/security/CatalogueAdminSecurityConfiguration` (the admin filter chain) and
-  `shared/config/WebExchangeDependencies` (the exchange and cookie web filters), `shared/config/MetricDependencies` (the `MetricRecorder` adapter, apart from `SharedDependencies` because the `@DataMongoTest` slice imports that one and has no `MeterRegistry`) and `cases/document/infrastructure/config/DocumentMultipartLimits` (the multipart part and disk limits of the document upload)). No
+  `shared/config/WebExchangeDependencies` (the exchange and cookie web filters), `shared/config/ObservabilityDependencies` (the `<Area>Observability` metric classes, apart from `SharedDependencies` because the `@DataMongoTest` slice imports that one and has no `MeterRegistry`) and `cases/document/infrastructure/config/DocumentMultipartLimits` (the multipart part and disk limits of the document upload)). No
   `@Component`/`@Service` on use cases, mappers, domain services or adapters; controllers depend on handlers, not use cases; the one extra a controller may inject besides its handler is `IdTokenProfileExtractor`. The ID token (`X-Id-Token`) is read only by `POST /v1/api/users`, never stored, logged, returned or put in an exception message.
 - Use `suspend` functions and `Flow` for async code. Never block (`runBlocking`, `.block()`) in main code.
   Never use stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code: it swallows cancellation.

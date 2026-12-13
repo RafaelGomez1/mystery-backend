@@ -9,6 +9,8 @@ sealed interface CaseOutlineView {
 
     data class Culprit(val characterId: String) : CaseOutlineView
 
+    data class Reference(val caseReference: String) : CaseOutlineView
+
     data class Characters(val characters: List<CharacterOutlineView>) : CaseOutlineView
 
     data class PhoneDocuments(val documents: List<PhoneDocumentView>) : CaseOutlineView

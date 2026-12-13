@@ -26,7 +26,7 @@ import mystery.game.backend.investigation.investigation.infrastructure.database.
 import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
-import mystery.game.backend.shared.metric.MetricRecorder
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -54,9 +54,9 @@ class InvestigationDependencies {
         transactions: TransactionRunner,
         openPhone: OpenPhoneCommandHandler,
         openBoard: OpenBoardCommandHandler,
-        metrics: MetricRecorder,
+        observability: InvestigationObservability,
     ): CreateInvestigationCommandHandler =
-        CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock, transactions, openPhone, openBoard, metrics)
+        CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock, transactions, openPhone, openBoard, observability)
 
     @Bean
     fun inviteCodeSigner(
@@ -76,8 +76,8 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
-        metrics: MetricRecorder,
-    ): AbandonInvestigationCommandHandler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions, metrics)
+        observability: InvestigationObservability,
+    ): AbandonInvestigationCommandHandler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions, observability)
 
     @Bean
     fun revealHintCommandHandler(
@@ -86,8 +86,9 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
+        observability: InvestigationObservability,
     ): RevealHintCommandHandler =
-        RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+        RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions, observability)
 
     @Bean
     fun revealSolutionCommandHandler(
@@ -96,8 +97,9 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
+        observability: InvestigationObservability,
     ): RevealSolutionCommandHandler =
-        RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+        RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions, observability)
 
     @Bean
     fun solveInvestigationCommandHandler(
@@ -106,9 +108,9 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
-        metrics: MetricRecorder,
+        observability: InvestigationObservability,
     ): SolveInvestigationCommandHandler =
-        SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics)
+        SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions, observability)
 
     @Bean
     fun startAccusationCommandHandler(
@@ -127,8 +129,9 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
+        observability: InvestigationObservability,
     ): UnlockNextStageCommandHandler =
-        UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+        UnlockNextStageCommandHandler(repository, caseRules, recordEvents, clock, transactions, observability)
 
     @Bean
     fun searchEvidencesQueryHandler(

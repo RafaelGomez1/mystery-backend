@@ -8,16 +8,16 @@ import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
-import mystery.game.backend.shared.metric.MetricRecorder
+import mystery.game.backend.shared.observability.CaseObservability
 
 class PurchaseCaseCommandHandler(
     repository: CaseRepository,
     catalogue: CatalogueCaseRepository,
     idGenerator: IdGenerator,
     clock: Clock,
-    metrics: MetricRecorder,
+    observability: CaseObservability,
 ) {
-    private val purchaser = CasePurchaser(repository, catalogue, idGenerator, clock, metrics)
+    private val purchaser = CasePurchaser(repository, catalogue, idGenerator, clock, observability)
 
     suspend fun handle(command: PurchaseCaseCommand): PurchaseCaseResult {
         val ownerId = UserId.createOrElse(command.ownerId) { InvalidUserId(command.ownerId) }

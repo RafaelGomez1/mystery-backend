@@ -14,6 +14,7 @@ import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class HintRevealer(
@@ -22,6 +23,7 @@ class HintRevealer(
     private val recordEvents: RecordInvestigationEventsCommandHandler,
     private val clock: Clock,
     private val transactions: TransactionRunner,
+    private val observability: InvestigationObservability,
 ) {
     private val phoneCommands = PhoneEventCommandMapper()
 
@@ -31,11 +33,11 @@ class HintRevealer(
         hint: HintId,
         ownerId: UserId,
     ) {
-        transactions.inTransaction {
-            val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
-            val revealed = investigation.revealHint(stage, hint, clock.now())
-
-            if (revealed != investigation) {
+        val caseReference =
+            transactions.inTransaction {
+                val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
+                val revealed = investigation.revealHint(stage, hint, clock.now())
+                if (revealed == investigation) return@inTransaction null
                 repository.save(revealed)
                 val phoneEvents =
                     caseRules.phoneEvents(investigation.caseId, ownerId, PhoneTrigger.HintRevealed(stage, hint))
@@ -45,7 +47,8 @@ class HintRevealer(
                         phoneCommands.toCommands(id, phoneEvents),
                     ownerId.value.toString(),
                 )
+                caseRules.caseReference(investigation.caseId, ownerId) ?: throw CaseNotOwned(investigation.caseId, ownerId)
             }
-        }
+        if (caseReference != null) observability.recordHintUsed(id, ownerId, caseReference, stage)
     }
 }

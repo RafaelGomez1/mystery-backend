@@ -347,6 +347,24 @@ class FindCaseOutlineTest {
         }
 
     @Test
+    fun `the reference is the catalogue case reference of the purchased case`() =
+        runTest {
+            val case = storedCase(phoneEvents = emptyList())
+
+            val view = handler.handle(FindCaseOutlineQuery.Reference(case.id.value.toString(), owner.value.toString()))
+
+            assertEquals(CaseOutlineView.Reference(case.caseReference.value), view)
+        }
+
+    @Test
+    fun `a case of another user has no reference`() =
+        runTest {
+            val case = storedCase(phoneEvents = emptyList())
+
+            assertNull(handler.handle(FindCaseOutlineQuery.Reference(case.id.value.toString(), UserIdMother.random().value.toString())))
+        }
+
+    @Test
     fun `the culprit is the character of the culprit selection of the last stage`() =
         runTest {
             val case = storedCase(phoneEvents = emptyList())

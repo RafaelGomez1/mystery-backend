@@ -71,6 +71,8 @@ import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class RevealSolutionTest {
     private val repository = FakeInvestigationRepository()
@@ -82,6 +84,7 @@ class RevealSolutionTest {
     private val delayedEvents = FakeDelayedEventRepository()
     private val ids = FakeIdGenerator()
     private val phones = FakePhoneRepository()
+    private val metrics = RecordedMetrics()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -93,10 +96,11 @@ class RevealSolutionTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+    private val handler = RevealSolutionCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics.investigations)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
+    private val caseReference = CaseReferenceMother.random()
     private val firstStage = StageIdMother.of("stage-1")
     private val secondStage = StageIdMother.of("stage-2")
     private val outline = CaseOutlineMother.ofStageIds(listOf(firstStage, secondStage))
@@ -116,6 +120,8 @@ class RevealSolutionTest {
         ids.resetFake()
         caseRules.resetFake()
         caseRules.ownedBy(owner, caseId, outline)
+        metrics.reset()
+        caseRules.withCaseReference(owner, caseId, caseReference)
     }
 
     private fun hintsOf(stage: StageId) = outline.stage(stage)!!.hints
@@ -184,6 +190,53 @@ class RevealSolutionTest {
             events.assertContains(expected)
             assertEquals(Audience.DisplayAndLead, expected.payload.audience())
             allocator.assertLastAllocated(investigation.id, SequenceNumber.first().next())
+        }
+
+    @Test
+    fun `revealing the solution counts it as revealed for the current stage`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation))
+
+            metrics.assertRecorded(
+                "mystery.investigations.solution-revealed",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to caseReference.value,
+                "stage-id" to firstStage.value,
+            )
+        }
+
+    @Test
+    fun `revealing the solution again counts it only once`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now, now)
+
+            handler.handle(command(investigation))
+            handler.handle(command(investigation))
+
+            metrics.assertRecorded(
+                "mystery.investigations.solution-revealed",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to caseReference.value,
+                "stage-id" to firstStage.value,
+            )
+        }
+
+    @Test
+    fun `a solution whose transaction fails to commit is not counted as revealed`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now)
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
+
+            metrics.assertNothingRecorded()
         }
 
     @Test

@@ -33,6 +33,9 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class RegisterDisplayTest {
     private val members = FakeMemberRepository()
@@ -45,6 +48,8 @@ class RegisterDisplayTest {
     private val delayedEvents = FakeDelayedEventRepository()
     private val allocator = FakeSequenceNumberAllocator()
     private val phones = FakePhoneRepository()
+    private val caseRules = FakeCaseRules()
+    private val metrics = RecordedMetrics()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -56,9 +61,10 @@ class RegisterDisplayTest {
             transactionRunner,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents)
+    private val handler = RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents, caseRules, metrics.investigations)
 
     private val displayCode = DisplayCodeMother.random()
+    private val caseReference = CaseReferenceMother.random()
     private val firstId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
     private val secondId = UUID.fromString("0c9d1b34-8a52-4f6e-b7d3-5e2a9c1f4b68")
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
@@ -76,10 +82,13 @@ class RegisterDisplayTest {
         tokenGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
+        caseRules.resetFake()
+        metrics.reset()
     }
 
     private fun stored(investigation: Investigation): Investigation {
         investigations.elements[investigation.id] = investigation
+        caseRules.withCaseReference(investigation.userId, investigation.caseId, caseReference)
         return investigation
     }
 
@@ -157,6 +166,47 @@ class RegisterDisplayTest {
             members.assertContains(otherDisplay)
             members.assertContains(display)
             members.assertCount(2)
+        }
+
+    @Test
+    fun `registering a display counts a display joined to the investigation`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(displayCode = displayCode))
+            idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
+            clock.willReturn(now, now)
+
+            handler.handle(RegisterDisplayCommand(displayCode.value))
+
+            metrics.assertRecorded(
+                "mystery.investigations.display-joined",
+                "investigation-id" to investigation.id.value.toString(),
+                "case-reference" to caseReference.value,
+            )
+        }
+
+    @Test
+    fun `an investigation whose case is gone is not joinable by display and nothing is counted`() =
+        runTest {
+            val investigation = InvestigationMother.ongoing(displayCode = displayCode)
+            investigations.elements[investigation.id] = investigation
+
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDisplayCommand(displayCode.value)) }
+            members.assertEmpty()
+            metrics.assertNothingRecorded()
+        }
+
+    @Test
+    fun `a display whose transaction fails to commit is not counted`() =
+        runTest {
+            stored(InvestigationMother.ongoing(displayCode = displayCode))
+            idGenerator.generateIds(firstId)
+            tokenGenerator.willReturn(MemberTokenMother.random())
+            clock.willReturn(now, now)
+            transactionRunner.failOnCommitWith(IllegalStateException("commit failed"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(RegisterDisplayCommand(displayCode.value)) }
+            metrics.assertNothingRecorded()
         }
 
     @Test

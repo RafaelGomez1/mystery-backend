@@ -10,8 +10,6 @@ import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric
-import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric.Outcome
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterNotFound
@@ -19,8 +17,9 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
-import mystery.game.backend.shared.metric.MetricRecorder
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
+import java.time.OffsetDateTime
 
 class InvestigationSolver(
     private val repository: InvestigationRepository,
@@ -28,7 +27,7 @@ class InvestigationSolver(
     private val recordEvents: RecordInvestigationEventsCommandHandler,
     private val clock: Clock,
     private val transactions: TransactionRunner,
-    private val metrics: MetricRecorder,
+    private val observability: InvestigationObservability,
 ) {
     private fun failed(
         investigation: Investigation,
@@ -45,9 +44,16 @@ class InvestigationSolver(
         character: CharacterId,
         ownerId: UserId,
     ) {
-        when (accuse(id, character, ownerId)) {
-            is Accusation.Succeeded -> metrics.record(InvestigationFinishedMetric(Outcome.SOLVED))
-            is Accusation.Exhausted -> metrics.record(InvestigationFinishedMetric(Outcome.EXHAUSTED))
+        val at = clock.now()
+        when (val accusation = accuse(id, character, ownerId, at)) {
+            is Accusation.Succeeded ->
+                observability.recordInvestigationSolved(
+                    id,
+                    ownerId,
+                    at,
+                    accusation.investigation.progress.failedAccusations.attemptsLeft().value,
+                )
+            is Accusation.Exhausted -> observability.recordInvestigationNotSolved(id, ownerId, at)
             is Accusation.Failed -> Unit
         }
     }
@@ -56,6 +62,7 @@ class InvestigationSolver(
         id: InvestigationId,
         character: CharacterId,
         ownerId: UserId,
+        at: OffsetDateTime,
     ): Accusation =
         transactions.inTransaction {
             val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
@@ -64,7 +71,7 @@ class InvestigationSolver(
             val characters = caseRules.characters(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)
             val culprit = caseRules.culprit(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)
             if (characters.none { it.id == character }) throw CharacterNotFound(character)
-            val accusation = investigation.accuse(character, culprit, outline, clock.now())
+            val accusation = investigation.accuse(character, culprit, outline, at)
             val events =
                 when (accusation) {
                     is Accusation.Succeeded -> {

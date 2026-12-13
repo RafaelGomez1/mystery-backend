@@ -11,7 +11,6 @@ import mystery.game.backend.investigation.investigation.domain.ExistsInvestigati
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ActiveByUserAndCase
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
-import mystery.game.backend.investigation.investigation.domain.InvestigationStartedMetric
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.board.application.open.OpenBoardCommand
@@ -21,7 +20,7 @@ import mystery.game.backend.investigation.phone.application.open.OpenPhoneComman
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
-import mystery.game.backend.shared.metric.MetricRecorder
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class InvestigationCreator(
@@ -33,7 +32,7 @@ class InvestigationCreator(
     private val transactions: TransactionRunner,
     private val openPhone: OpenPhoneCommandHandler,
     private val openBoard: OpenBoardCommandHandler,
-    private val metrics: MetricRecorder,
+    private val observability: InvestigationObservability,
 ) {
     suspend operator fun invoke(
         caseId: CaseId,
@@ -43,6 +42,7 @@ class InvestigationCreator(
         if (active != null) return Existing(active)
 
         val outline = caseRules.outline(caseId, userId) ?: throw CaseNotOwned(caseId, userId)
+        val caseReference = caseRules.caseReference(caseId, userId) ?: throw CaseNotOwned(caseId, userId)
 
         val investigation =
             Investigation.start(
@@ -58,7 +58,7 @@ class InvestigationCreator(
             openPhone.handle(OpenPhoneCommand(investigation.id.value.toString()))
             openBoard.handle(OpenBoardCommand(investigation.id.value.toString()))
         }
-        metrics.record(InvestigationStartedMetric())
+        observability.recordInvestigationStarted(investigation.id, userId, caseReference)
         return CreateInvestigationResult.Created(investigation)
     }
 

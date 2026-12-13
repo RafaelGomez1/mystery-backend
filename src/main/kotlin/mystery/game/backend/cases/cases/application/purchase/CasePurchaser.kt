@@ -3,7 +3,6 @@ package mystery.game.backend.cases.cases.application.purchase
 import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.AlreadyPurchased
 import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.Purchased
 import mystery.game.backend.cases.cases.domain.Case
-import mystery.game.backend.cases.cases.domain.CasePurchasedMetric
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByOwnerAndCatalogueCase
 import mystery.game.backend.cases.cases.domain.exception.CatalogueCaseNotAvailable
@@ -14,14 +13,14 @@ import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
-import mystery.game.backend.shared.metric.MetricRecorder
+import mystery.game.backend.shared.observability.CaseObservability
 
 class CasePurchaser(
     private val repository: CaseRepository,
     private val catalogue: CatalogueCaseRepository,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
-    private val metrics: MetricRecorder,
+    private val observability: CaseObservability,
 ) {
     suspend operator fun invoke(
         ownerId: UserId,
@@ -46,7 +45,7 @@ class CasePurchaser(
                 phoneEvents = offered.phoneEvents,
             )
         repository.save(case)
-        metrics.record(CasePurchasedMetric(case.genre))
+        observability.recordCasePurchased(case.genre, ownerId, case.caseReference)
         return Purchased(case.id)
     }
 }

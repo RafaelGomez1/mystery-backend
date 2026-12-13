@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.investigation.domain
 
 import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.shared.id.CaseReference
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
@@ -33,6 +34,11 @@ interface CaseRules {
         caseId: CaseId,
         userId: UserId,
     ): List<CharacterOutline>?
+
+    suspend fun caseReference(
+        caseId: CaseId,
+        userId: UserId,
+    ): CaseReference?
 
     suspend fun culprit(
         caseId: CaseId,

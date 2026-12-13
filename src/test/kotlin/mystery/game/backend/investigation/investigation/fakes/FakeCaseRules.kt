@@ -10,8 +10,10 @@ import mystery.game.backend.investigation.investigation.domain.PhoneTrigger
 import mystery.game.backend.investigation.investigation.domain.StageContentOutline
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.CaseId
+import mystery.game.backend.shared.id.CaseReference
 import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.mother.CaseReferenceMother
 
 class FakeCaseRules : CaseRules {
     private val outlines = mutableMapOf<Pair<CaseId, UserId>, CaseOutline>()
@@ -20,6 +22,7 @@ class FakeCaseRules : CaseRules {
     private val evidences = mutableMapOf<Pair<CaseId, UserId>, List<EvidenceOutline>>()
     private val characters = mutableMapOf<Pair<CaseId, UserId>, List<CharacterOutline>>()
     private val culprits = mutableMapOf<Pair<CaseId, UserId>, CharacterId>()
+    private val references = mutableMapOf<Pair<CaseId, UserId>, CaseReference>()
     private val stageContents = mutableMapOf<Triple<CaseId, UserId, StageId>, StageContentOutline>()
 
     fun ownedBy(
@@ -76,6 +79,15 @@ class FakeCaseRules : CaseRules {
         culprits[caseId to userId] = culprit
     }
 
+    fun withCaseReference(
+        userId: UserId,
+        caseId: CaseId,
+        reference: CaseReference,
+    ) {
+        owned += caseId to userId
+        references[caseId to userId] = reference
+    }
+
     fun withStageContent(
         userId: UserId,
         caseId: CaseId,
@@ -92,6 +104,7 @@ class FakeCaseRules : CaseRules {
         evidences.clear()
         characters.clear()
         culprits.clear()
+        references.clear()
         stageContents.clear()
     }
 
@@ -129,8 +142,17 @@ class FakeCaseRules : CaseRules {
         userId: UserId,
     ): List<CharacterOutline>? = if (caseId to userId in owned) characters[caseId to userId].orEmpty() else null
 
+    override suspend fun caseReference(
+        caseId: CaseId,
+        userId: UserId,
+    ): CaseReference? = if (caseId to userId in owned) references[caseId to userId] ?: DEFAULT_REFERENCE else null
+
     override suspend fun culprit(
         caseId: CaseId,
         userId: UserId,
     ): CharacterId? = if (caseId to userId in owned) culprits[caseId to userId] else null
+
+    private companion object {
+        val DEFAULT_REFERENCE = CaseReferenceMother.of("DEFAULT1")
+    }
 }

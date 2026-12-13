@@ -10,9 +10,8 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import io.micrometer.registry.otlp.AggregationTemporality
 import io.micrometer.registry.otlp.OtlpConfig
 import io.micrometer.registry.otlp.OtlpMeterRegistry
-import mystery.game.backend.cases.cases.domain.CasePurchasedMetric
-import mystery.game.backend.shared.metric.MetricRecorder
 import mystery.game.backend.shared.mother.GenreMother
+import mystery.game.backend.shared.observability.CaseObservability
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -24,13 +23,15 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.UserIdMother
 
 class OtlpMetricsExportTest {
     private val contextRunner =
         ApplicationContextRunner()
             .withInitializer(ConfigDataApplicationContextInitializer())
             .withConfiguration(AutoConfigurations.of(MetricsAutoConfiguration::class.java, OtlpMetricsExportAutoConfiguration::class.java))
-            .withUserConfiguration(MetricDependencies::class.java)
+            .withUserConfiguration(ObservabilityDependencies::class.java)
             .withPropertyValues(
                 "management.otlp.metrics.export.enabled=true",
                 "management.otlp.metrics.export.url=${server.baseUrl()}/v1/metrics",
@@ -45,7 +46,7 @@ class OtlpMetricsExportTest {
     @Test
     fun `a recorded metric is exported over OTLP with the headers of OTEL_EXPORTER_OTLP_HEADERS, set by the integrationTest task`() {
         contextRunner.run { context ->
-            context.getBean(MetricRecorder::class.java).record(CasePurchasedMetric(GenreMother.of("MURDER")))
+            context.getBean(CaseObservability::class.java).recordCasePurchased(GenreMother.of("MURDER"), UserIdMother.random(), CaseReferenceMother.random())
             context.getBean(OtlpMeterRegistry::class.java).close()
 
             server.verify(

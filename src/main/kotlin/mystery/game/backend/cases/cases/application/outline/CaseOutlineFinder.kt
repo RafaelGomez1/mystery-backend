@@ -28,6 +28,7 @@ class CaseOutlineFinder(
             when (toFind) {
                 is OutlineToFind.Stages -> stages(case)
                 is OutlineToFind.Culprit -> CaseOutlineView.Culprit(case.culprit().value)
+                is OutlineToFind.Reference -> CaseOutlineView.Reference(case.caseReference.value)
                 is OutlineToFind.Characters ->
                     CaseOutlineView.Characters(case.characters.map { CharacterOutlineView(it.id.value, it.name.value) })
                 is OutlineToFind.PhoneDocuments -> phoneDocuments(case, toFind)

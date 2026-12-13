@@ -33,7 +33,9 @@ paths:
 - Live in `src/test/kotlin/.../<context>/<module>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
   aggregate repositories are `Fake<Aggregate>Repository` and implement the port **and**
   `FakeRepository<ID, T>` (`shared/fakes/FakeRepository.kt`); others are standalone (`FakeClock`,
-  `FakeIdGenerator`, `FakeMetricRecorder`, `FakeDomainEventPublisher`, `FakeNotificationSender`). Test mothers live in
+  `FakeIdGenerator`, `FakeDomainEventPublisher`, `FakeNotificationSender`). The `<Area>Observability` metric classes are the one
+  dependency without a port or a Fake (`.claude/rules/architecture.md`): tests build them over a `SimpleMeterRegistry` through
+  `RecordedMetrics` (`shared/observability`). Test mothers live in
   `<context>/<module>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
 - Deterministic: no real clock, no random ids, no sleeping. `FakeClock` and `FakeIdGenerator` are
   queue-style: the test declares the values first (`clock.willReturn(...)`, `ids.generateIds(...)` or

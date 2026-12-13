@@ -1,5 +1,19 @@
 # OpenTelemetry (agent + OTLP metrics) and custom metrics
 
+> **Revision (2026-12-13, after implementation):** at the user's request the custom-metric API now follows their other
+> project: concrete shared-kernel classes, no port. `CaseObservability` and `InvestigationObservability`
+> (`shared/observability`) extend an abstract `MetricRecorder` that holds the `MeterRegistry`; each metric is one public
+> `record<Event>(...)` function whose parameters become its attributes, its name a `const val` in the class. Beans in
+> `shared/config/ObservabilityDependencies`; tests use `RecordedMetrics` (real classes over a `SimpleMeterRegistry`).
+> Metrics: `mystery.cases.purchased` {genre, user-id, case-reference}; `mystery.investigations.` `started` {investigation-id, user-id,
+> case-reference}, `member-joined` and `display-joined` {investigation-id, case-reference}, `hint-used`,
+> `solution-revealed` and `stage-unlocked` {investigation-id, user-id, case-reference, stage-id}, `solved`
+> {investigation-id, user-id, solved-at, attempts-remaining}, `not-solved` {investigation-id, user-id, solved-at},
+> `abandoned` {investigation-id, user-id, abandoned-at}. The case reference comes from the new `CaseRules.caseReference`
+> (backed by `FindCaseOutlineQuery.Reference`). The low-cardinality tag rule was dropped by the user's choice. Sections
+> below that mention `Metric`, `CounterMetric`, the `MetricRecorder` port, `FakeMetricRecorder` or the `finished` counter
+> describe the first version, and so do the acceptance criteria that name them: they are superseded, not open.
+
 ## Goal
 
 Send telemetry to New Relic through vendor-neutral OpenTelemetry. Changing the provider must take env vars only, no code:

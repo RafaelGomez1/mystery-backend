@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
 import mystery.game.backend.investigation.board.domain.Board
@@ -24,13 +25,13 @@ import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.shared.transaction.TransactionRunner
-import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class CreateInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -105,7 +106,7 @@ class CreateInvestigationAtomicityTest(
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
             OpenBoardCommandHandler(boardRepository),
-            FakeMetricRecorder(),
+            InvestigationObservability(SimpleMeterRegistry()),
         )
 
     private fun command() = CreateInvestigationCommand(caseId.value.toString(), userId.value.toString())

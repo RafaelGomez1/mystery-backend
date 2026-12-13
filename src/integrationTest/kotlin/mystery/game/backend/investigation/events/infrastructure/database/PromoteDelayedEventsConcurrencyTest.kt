@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.events.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -38,7 +39,6 @@ import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.transaction.TransactionRunner
-import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.OffsetDateTime
@@ -46,6 +46,7 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class PromoteDelayedEventsConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -59,7 +60,7 @@ class PromoteDelayedEventsConcurrencyTest(
 ) : AbstractMongoAdapterTest() {
     private val promote = PromoteDueDelayedEventsCommandHandler(delayedEvents, events, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val abandon = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions, FakeMetricRecorder())
+    private val abandon = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
 
     @Test
     fun `promoting a due event records it and removes it`() = runBlocking(Dispatchers.Default) {

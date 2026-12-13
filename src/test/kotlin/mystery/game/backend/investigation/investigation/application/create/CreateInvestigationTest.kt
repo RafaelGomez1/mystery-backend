@@ -6,7 +6,6 @@ import mystery.game.backend.investigation.investigation.application.create.Creat
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Existing
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation
-import mystery.game.backend.investigation.investigation.domain.InvestigationStartedMetric
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
@@ -26,7 +25,6 @@ import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
-import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
 import mystery.game.backend.investigation.board.fakes.FakeBoardRepository
@@ -42,6 +40,8 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class CreateInvestigationTest {
     private val repository = FakeInvestigationRepository()
@@ -52,7 +52,7 @@ class CreateInvestigationTest {
     private val phoneRepository = FakePhoneRepository()
     private val boardRepository = FakeBoardRepository()
     private val transactions = FakeTransactionRunner()
-    private val metrics = FakeMetricRecorder()
+    private val metrics = RecordedMetrics()
     private val handler =
         CreateInvestigationCommandHandler(
             repository,
@@ -63,12 +63,13 @@ class CreateInvestigationTest {
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
             OpenBoardCommandHandler(boardRepository),
-            metrics,
+            metrics.investigations,
         )
 
     private val caseId = CaseIdMother.random()
     private val userId = UserIdMother.random()
     private val outline = CaseOutlineMother.random()
+    private val caseReference = CaseReferenceMother.random()
     private val command = CreateInvestigationCommand(caseId.value.toString(), userId.value.toString())
     private val newId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
@@ -83,8 +84,9 @@ class CreateInvestigationTest {
         phoneRepository.resetFake()
         boardRepository.resetFake()
         transactions.resetFake()
-        metrics.resetFake()
+        metrics.reset()
         caseRules.ownedBy(userId, caseId, outline)
+        caseRules.withCaseReference(userId, caseId, caseReference)
     }
 
     private fun declareNewInvestigation(vararg codes: String) {
@@ -122,7 +124,12 @@ class CreateInvestigationTest {
 
             handler.handle(command)
 
-            metrics.assertRecorded(InvestigationStartedMetric())
+            metrics.assertRecorded(
+                "mystery.investigations.started",
+                "investigation-id" to newId.toString(),
+                "user-id" to userId.value.toString(),
+                "case-reference" to caseReference.value,
+            )
         }
 
     @Test
