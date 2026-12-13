@@ -79,7 +79,8 @@ async function waitFor<T>(
 }
 ```
 
-See `condition-based-waiting-example.ts` in this directory for complete implementation with domain-specific helpers (`waitForEvent`, `waitForEventCount`, `waitForEventMatch`) from actual debugging session.
+In this project, prefer `runTest` virtual time for coroutine code and await the observable outcome (a fake's assertion,
+a port `find`, an HTTP response) rather than a fixed delay.
 
 ## Common Mistakes
 

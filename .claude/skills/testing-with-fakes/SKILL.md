@@ -172,3 +172,5 @@ Notes:
 - Deterministic time and ids (`FakeClock.willReturn(...)`, `FakeIdGenerator.generateIds(...)`); an undeclared call fails loudly.
 - Every business rejection asserts the exact subclass of the model's sealed exception.
 - Test mothers from `<context>/<module>/mother`, `runTest` for suspend code, no Spring context.
+- Reuse existing Fakes and mothers (`shared/fakes`, `shared/mother`, the module's own) before writing new ones.
+- Cases per use case: happy path, every business-rule rejection, idempotency, emitted events, failure paths through fake hooks.

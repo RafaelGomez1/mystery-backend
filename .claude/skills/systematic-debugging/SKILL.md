@@ -281,3 +281,17 @@ These techniques are part of systematic debugging and available in this director
 - **`root-cause-tracing.md`** - Trace bugs backward through call stack to find original trigger
 - **`defense-in-depth.md`** - Add validation at multiple layers after finding root cause
 - **`condition-based-waiting.md`** - Replace arbitrary timeouts with condition polling
+
+## In this project
+
+- Reproduce with the narrowest Gradle run: `./gradlew test --tests '<Class>'`, `./gradlew integrationTest --tests '<Class>'`,
+  `./gradlew e2eTest --tests '<Class>'`. Read the report under `build/reports/tests/<task>/` for the full stack trace.
+- To find a polluting test, bisect with `--tests` patterns instead of `find-polluter.sh` (written for npm).
+- `integrationTest` (adapters) and `e2eTest` need Docker: check `docker info` first. "Transaction numbers are only allowed
+  on a replica set member" means a standalone Mongo: containers must use `withReplicaSet()`.
+- A unique index that "does not exist" in a repository test usually means `MongoIndexesConfiguration` is not imported, or a
+  test saved conflicting data before the asynchronous index build (`.claude/rules/testing.md`).
+- Coroutines: a swallowed `CancellationException` (`runCatching`, `catch (e: Exception)`) shows up as hangs or work that
+  keeps running; virtual time needs `runTest`, never `Thread.sleep`.
+- After Gradle runs inside the sandbox, stop the daemons (`./gradlew --stop`): they break the user's terminal builds.
+- The fix starts with a failing test at the right seam (`.claude/rules/testing.md`), like any other change.

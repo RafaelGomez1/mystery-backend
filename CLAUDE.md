@@ -76,11 +76,12 @@ everywhere (transactions fail on a standalone `mongod`). Existing baseline: `Fak
 
 ## Workflow
 
-- `/grill-me <request>`: read-only plan, after an interview that settles the open design decisions.
-- `/model-domain <feature>`: read-only DDD model.
-- `/implement-feature <request>`: domain, application, fakes, tests, adapters, review, verify.
-- `/review [base ref]`: read-only adversarial review.
+- `/grill-me <request>`: interview that settles the open design decisions, then writes the plan to `docs/plans/`.
+- `/implement-feature <plan file|request>`: test-first in vertical slices (handler, controller, adapter, E2E), then
+  loops through `verify full` and the `architecture-reviewer` agent until clean; refactor candidates are reported, not applied.
+- `/review [base ref]`: read-only adversarial review by the `architecture-reviewer` agent.
 - `/verify [scope|full]`: run the checks and report honestly.
+- `/systematic-debugging`: root cause before any fix; also loads by itself on any failure.
 
 Plan, then implement the smallest change, then run the checks and read the output before
 saying anything is done. A person reviews and merges.

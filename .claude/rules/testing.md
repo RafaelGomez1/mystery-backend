@@ -144,6 +144,18 @@ The real application on a random port, called over HTTP like a client. See the `
   loaded with `FileLoaderForTest` (placeholders `{{name}}` replaced from pairs), never inline strings. Generated
   values are not in the file. Each test asserts payloads itself with JSONAssert.
 
+## What a good test is
+
+- **Behavior through a fixed seam.** Tests sit only at the four seams above: the command/query handler, the WebFlux
+  slice, an adapter through its port, the public API in E2E. A test reads like a specification of what the system does
+  (`an accusation after the investigation ended is rejected`), not of how.
+- **No tautologies.** The expected value comes from an independent source (a literal, a worked example, the spec),
+  never recomputed with the logic under test.
+- **No side channels.** Assert what the seam exposes: the handler's result, the fake's assertion functions, the HTTP
+  response, the port. Never reach past it (private functions, internal collaborators, the database behind a port).
+- **Written first.** New behavior starts with a failing test at its seam, one test and one minimal change at a time
+  (`/implement-feature`).
+
 ## Quality bar
 
 - Tests fail for the right reason: break the behavior and see red before trusting a green.
