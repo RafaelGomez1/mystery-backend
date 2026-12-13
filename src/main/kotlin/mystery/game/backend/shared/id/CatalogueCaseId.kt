@@ -1,4 +1,4 @@
-package mystery.game.backend.cases.catalogue.domain
+package mystery.game.backend.shared.id
 
 import java.util.UUID
 

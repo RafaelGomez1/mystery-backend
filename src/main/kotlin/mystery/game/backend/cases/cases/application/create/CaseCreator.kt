@@ -32,6 +32,7 @@ class CaseCreator(
             Case.create(
                 id = CaseId.from(idGenerator.generateId()),
                 caseReference = offered.caseReference,
+                catalogueCaseId = offered.id,
                 ownerId = ownerId,
                 purchasedAt = clock.now(),
                 title = offered.title,

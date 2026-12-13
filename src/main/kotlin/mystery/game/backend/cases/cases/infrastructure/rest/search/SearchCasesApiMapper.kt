@@ -12,6 +12,7 @@ class SearchCasesApiMapper {
             CaseSummaryResponse(
                 id = it.id.value,
                 caseReference = it.caseReference.value,
+                catalogueCaseId = it.catalogueCaseId.value,
                 title = it.title.value,
                 genre = it.genre.name,
                 durationMinutes = it.duration.minutes,

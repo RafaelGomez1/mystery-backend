@@ -20,6 +20,7 @@ class SearchCatalogueCasesApiMapper {
                 difficulty = it.difficulty.name,
                 players = PlayersResponse(min = it.players.min, max = it.players.max),
                 durationMinutes = it.duration.minutes,
+                coverUrl = it.coverUrl.value,
             )
         }
 }

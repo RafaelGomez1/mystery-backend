@@ -2,7 +2,6 @@ package mystery.game.backend.cases.catalogue.mother
 
 import mystery.game.backend.cases.catalogue.domain.Availability
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.Difficulty
 import mystery.game.backend.cases.catalogue.domain.PlayerCount
 import mystery.game.backend.cases.catalogue.domain.Price
@@ -14,8 +13,10 @@ import mystery.game.backend.shared.casecontent.Genre
 import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
 import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.mother.CaseContentMother
 import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.shared.mother.CaseTitleMother
 import mystery.game.backend.shared.mother.EstimatedDurationMother
 import mystery.game.backend.shared.mother.GenreMother

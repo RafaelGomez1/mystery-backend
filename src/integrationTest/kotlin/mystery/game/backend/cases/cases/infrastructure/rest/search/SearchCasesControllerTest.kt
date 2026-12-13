@@ -7,6 +7,7 @@ import mystery.game.backend.cases.cases.application.search.SearchCasesQueryHandl
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.infrastructure.rest.CaseExceptionHandler
 import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.shared.mother.CaseTitleMother
 import mystery.game.backend.shared.mother.EstimatedDurationMother
 import mystery.game.backend.shared.mother.GenreMother
@@ -37,6 +38,7 @@ class SearchCasesControllerTest : AbstractControllerTest() {
                     CaseSummaryView(
                         id = CaseIdMother.of(FIRST_ID),
                         caseReference = CaseReferenceMother.of(FIRST_REFERENCE),
+                        catalogueCaseId = CatalogueCaseIdMother.of(FIRST_CATALOGUE_CASE_ID),
                         title = CaseTitleMother.of("The Manor"),
                         genre = GenreMother.of("MURDER"),
                         duration = EstimatedDurationMother.of(90),
@@ -46,6 +48,7 @@ class SearchCasesControllerTest : AbstractControllerTest() {
                     CaseSummaryView(
                         id = CaseIdMother.of(SECOND_ID),
                         caseReference = CaseReferenceMother.of(SECOND_REFERENCE),
+                        catalogueCaseId = CatalogueCaseIdMother.of(SECOND_CATALOGUE_CASE_ID),
                         title = CaseTitleMother.of("The Lighthouse"),
                         genre = GenreMother.of("MISSING_PERSON"),
                         duration = EstimatedDurationMother.of(45),
@@ -61,8 +64,8 @@ class SearchCasesControllerTest : AbstractControllerTest() {
                 .expectBody().json(
                     """
                     [
-                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "genre": "MURDER", "durationMinutes": 90, "purchasedAt": "2026-02-01T09:00:00Z", "coverUrl": "$FIRST_COVER_URL"},
-                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "title": "The Lighthouse", "genre": "MISSING_PERSON", "durationMinutes": 45, "purchasedAt": "2026-01-01T09:00:00Z", "coverUrl": "$SECOND_COVER_URL"}
+                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "catalogueCaseId": "$FIRST_CATALOGUE_CASE_ID", "title": "The Manor", "genre": "MURDER", "durationMinutes": 90, "purchasedAt": "2026-02-01T09:00:00Z", "coverUrl": "$FIRST_COVER_URL"},
+                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "catalogueCaseId": "$SECOND_CATALOGUE_CASE_ID", "title": "The Lighthouse", "genre": "MISSING_PERSON", "durationMinutes": 45, "purchasedAt": "2026-01-01T09:00:00Z", "coverUrl": "$SECOND_COVER_URL"}
                     ]
                     """.trimIndent(),
                     JsonCompareMode.STRICT,
@@ -130,6 +133,8 @@ class SearchCasesControllerTest : AbstractControllerTest() {
         const val SECOND_ID = "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11"
         const val FIRST_REFERENCE = "K7M2Q9XA"
         const val SECOND_REFERENCE = "B3N8T5ZP"
+        const val FIRST_CATALOGUE_CASE_ID = "3c8e1f2a-5b6d-4e7f-8a9b-0c1d2e3f4a51"
+        const val SECOND_CATALOGUE_CASE_ID = "7d2a4b6c-8e0f-4a1b-9c3d-5e7f9a1b3c62"
         const val FIRST_COVER_URL = "https://documents.test/K7M2Q9XA/cover/cover.png?X-Amz-Signature=aaa"
         const val SECOND_COVER_URL = "https://documents.test/B3N8T5ZP/cover/cover.png?X-Amz-Signature=bbb"
         val QUERY = SearchCasesQuery(ownerId = USER_ID)

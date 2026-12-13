@@ -33,7 +33,7 @@ import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReference
 import mystery.game.backend.cases.catalogue.domain.exception.StageNumbersNotConsecutive
 import mystery.game.backend.cases.catalogue.fakes.FakeCaseReferenceGenerator
 import mystery.game.backend.cases.catalogue.fakes.FakeCatalogueCaseRepository
-import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
 import mystery.game.backend.cases.catalogue.mother.PriceMother
 import mystery.game.backend.shared.casecontent.Challenge

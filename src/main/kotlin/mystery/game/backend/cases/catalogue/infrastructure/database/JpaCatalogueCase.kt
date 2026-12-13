@@ -2,7 +2,7 @@ package mystery.game.backend.cases.catalogue.infrastructure.database
 
 import mystery.game.backend.cases.catalogue.domain.Availability
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.CurrencyCode
 import mystery.game.backend.cases.catalogue.domain.Difficulty
 import mystery.game.backend.cases.catalogue.domain.PlayerCount

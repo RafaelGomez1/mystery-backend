@@ -1,5 +1,6 @@
 package mystery.game.backend.cases.catalogue.infrastructure.config
 
+import mystery.game.backend.cases.cases.domain.DocumentClient
 import mystery.game.backend.cases.catalogue.application.create.CreateCatalogueCaseCommandHandler
 import mystery.game.backend.cases.catalogue.application.delete.DeleteCatalogueCaseCommandHandler
 import mystery.game.backend.cases.catalogue.application.find.FindCatalogueCaseQueryHandler
@@ -44,10 +45,14 @@ class CatalogueDependencies {
     ): DeleteCatalogueCaseCommandHandler = DeleteCatalogueCaseCommandHandler(repository, clock)
 
     @Bean
-    fun findCatalogueCaseQueryHandler(repository: CatalogueCaseRepository): FindCatalogueCaseQueryHandler =
-        FindCatalogueCaseQueryHandler(repository)
+    fun findCatalogueCaseQueryHandler(
+        repository: CatalogueCaseRepository,
+        documentClient: DocumentClient,
+    ): FindCatalogueCaseQueryHandler = FindCatalogueCaseQueryHandler(repository, documentClient)
 
     @Bean
-    fun searchCatalogueCasesQueryHandler(repository: CatalogueCaseRepository): SearchCatalogueCasesQueryHandler =
-        SearchCatalogueCasesQueryHandler(repository)
+    fun searchCatalogueCasesQueryHandler(
+        repository: CatalogueCaseRepository,
+        documentClient: DocumentClient,
+    ): SearchCatalogueCasesQueryHandler = SearchCatalogueCasesQueryHandler(repository, documentClient)
 }

@@ -2,6 +2,7 @@ package mystery.game.backend.cases.cases.infrastructure.database
 
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Challenge
 import mystery.game.backend.shared.casecontent.Character
@@ -46,6 +47,7 @@ import java.time.ZoneOffset
 data class JpaCase(
     @Id val id: String,
     val caseReference: String,
+    val catalogueCaseId: String,
     val ownerId: String,
     val purchasedAt: Instant,
     val title: String,
@@ -138,6 +140,7 @@ fun Case.toDocument(): JpaCase =
     JpaCase(
         id = id.value.toString(),
         caseReference = caseReference.value,
+        catalogueCaseId = catalogueCaseId.value.toString(),
         ownerId = ownerId.value.toString(),
         purchasedAt = purchasedAt.toInstant(),
         title = title.value,
@@ -260,6 +263,7 @@ fun JpaCase.toDomain(): Case {
     return Case.restore(
         id = CaseId.createOrElse(id, invalid("id")),
         caseReference = CaseReference.createOrElse(caseReference, invalid("caseReference")),
+        catalogueCaseId = CatalogueCaseId.createOrElse(catalogueCaseId, invalid("catalogueCaseId")),
         ownerId = UserId.createOrElse(ownerId, invalid("ownerId")),
         purchasedAt = purchasedAt.atOffset(ZoneOffset.UTC),
         title = CaseTitle.createOrElse(title, invalid("title")),

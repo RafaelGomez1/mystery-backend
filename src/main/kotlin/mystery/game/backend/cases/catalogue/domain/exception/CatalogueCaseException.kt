@@ -1,6 +1,6 @@
 package mystery.game.backend.cases.catalogue.domain.exception
 
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.CharacterId
 import mystery.game.backend.shared.id.EvidenceId
 import mystery.game.backend.shared.id.HintId

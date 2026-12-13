@@ -20,5 +20,6 @@ class FindCatalogueCaseApiMapper {
             players = PlayersResponse(min = view.players.min, max = view.players.max),
             durationMinutes = view.duration.minutes,
             synopsis = view.synopsis.value,
+            coverUrl = view.coverUrl.value,
         )
 }

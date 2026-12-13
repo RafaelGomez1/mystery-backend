@@ -37,6 +37,7 @@ class SearchCasesTest {
         CaseSummaryView(
             case.id,
             case.caseReference,
+            case.catalogueCaseId,
             case.title,
             case.genre,
             case.duration,

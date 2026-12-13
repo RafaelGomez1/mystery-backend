@@ -9,10 +9,12 @@ import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.UserId
 import mystery.game.backend.shared.mother.CaseContentMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.shared.mother.CaseTitleMother
 import mystery.game.backend.shared.mother.EstimatedDurationMother
 import mystery.game.backend.shared.mother.GenreMother
@@ -29,6 +31,7 @@ object CaseMother {
     fun random(
         id: CaseId = CaseIdMother.random(),
         caseReference: CaseReference = CaseReferenceMother.random(),
+        catalogueCaseId: CatalogueCaseId = CatalogueCaseIdMother.random(),
         ownerId: UserId = UserIdMother.random(),
         purchasedAt: OffsetDateTime = randomPurchasedAt(),
         title: CaseTitle = CaseTitleMother.random(),
@@ -41,6 +44,7 @@ object CaseMother {
         Case.create(
             id = id,
             caseReference = caseReference,
+            catalogueCaseId = catalogueCaseId,
             ownerId = ownerId,
             purchasedAt = purchasedAt,
             title = title,

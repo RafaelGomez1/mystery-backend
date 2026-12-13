@@ -10,7 +10,7 @@ import mystery.game.backend.cases.document.application.delete.DeleteDocumentComm
 import mystery.game.backend.cases.document.infrastructure.rest.DocumentErrorScenario
 import mystery.game.backend.cases.document.infrastructure.rest.DocumentErrorScenarios
 import mystery.game.backend.cases.document.infrastructure.rest.DocumentExceptionHandler
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.rest.AbstractControllerTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest

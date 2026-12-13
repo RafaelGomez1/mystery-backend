@@ -2,6 +2,7 @@
   {
     "id": "{{id}}",
     "caseReference": "{{caseReference}}",
+    "catalogueCaseId": "{{catalogueCaseId}}",
     "title": "The Manor",
     "genre": "MURDER",
     "durationMinutes": 90

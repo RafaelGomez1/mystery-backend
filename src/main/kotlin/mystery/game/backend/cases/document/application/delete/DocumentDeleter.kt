@@ -1,6 +1,6 @@
 package mystery.game.backend.cases.document.application.delete
 
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
 import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseNotFound

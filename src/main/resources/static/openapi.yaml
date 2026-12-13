@@ -307,7 +307,8 @@ paths:
       summary: List the live catalogue cases.
       description: >
         Returns the catalogue cases that are live, with their price. Drafts and deleted cases are not listed. A
-        catalogue without live cases gives an empty list.
+        catalogue without live cases gives an empty list. Each summary carries `coverUrl`, a signed URL the cover can
+        be downloaded from; it expires after 4 hours.
       x-callers: [user, admin]
       x-required-scopes:
         - catalogue:search
@@ -348,8 +349,8 @@ paths:
       summary: Get a live catalogue case.
       description: >
         Returns the public sheet of a live catalogue case: price, genre, difficulty, players, estimated duration and
-        synopsis. It never carries stages, solutions, the culprit or characters. A draft, a deleted or an unknown
-        catalogue case is `404`.
+        synopsis, plus `coverUrl`, a signed URL the cover can be downloaded from; it expires after 4 hours. It never
+        carries stages, solutions, the culprit or characters. A draft, a deleted or an unknown catalogue case is `404`.
       x-required-scopes:
         - catalogue:find
       security:
@@ -2698,6 +2699,7 @@ components:
         - difficulty
         - players
         - durationMinutes
+        - coverUrl
       properties:
         id:
           type: string
@@ -2721,6 +2723,9 @@ components:
           type: integer
           format: int32
           description: Estimated duration in minutes.
+        coverUrl:
+          type: string
+          description: Signed URL of the cover image (image/png). It expires after 4 hours and is signed again on every read.
     CatalogueCaseDetailResponse:
       type: object
       required:
@@ -2733,6 +2738,7 @@ components:
         - players
         - durationMinutes
         - synopsis
+        - coverUrl
       properties:
         id:
           type: string
@@ -2758,6 +2764,9 @@ components:
           description: Estimated duration in minutes.
         synopsis:
           type: string
+        coverUrl:
+          type: string
+          description: Signed URL of the cover image (image/png). It expires after 4 hours and is signed again on every read.
     PlayersResponse:
       type: object
       required:
@@ -2802,6 +2811,7 @@ components:
       required:
         - id
         - caseReference
+        - catalogueCaseId
         - title
         - genre
         - durationMinutes
@@ -2814,6 +2824,10 @@ components:
         caseReference:
           type: string
           description: Public id of the catalogue case this one is a copy of (8 characters, `A-Z` and `0-9`).
+        catalogueCaseId:
+          type: string
+          format: uuid
+          description: Id of the catalogue case this one is a copy of.
         title:
           type: string
         genre:

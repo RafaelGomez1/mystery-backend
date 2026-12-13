@@ -6,7 +6,7 @@ import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
 import mystery.game.backend.cases.catalogue.domain.ExistsCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.SearchCatalogueCasesCriteria
-import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
 import mystery.game.backend.shared.mother.GenreMother
 import mystery.game.backend.shared.mother.EstimatedDurationMother

@@ -25,7 +25,7 @@ import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReference
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownHint
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownStage
 import mystery.game.backend.cases.catalogue.domain.exception.StageNumbersNotConsecutive
-import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.shared.mother.CharacterIdMother
 import mystery.game.backend.shared.mother.EvidenceIdMother
 import mystery.game.backend.shared.mother.HintIdMother

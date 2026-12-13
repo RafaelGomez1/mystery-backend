@@ -242,6 +242,15 @@ class MongoCaseRepositoryTest(
         }
 
     @Test
+    fun `a stored document with an invalid catalogue case id fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            jpaRepository.save(case.toDocument().copy(catalogueCaseId = "not-a-uuid"))
+
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+        }
+
+    @Test
     fun `the evidences of each stage survive the round trip in order`() =
         runTest {
             val characters = CharacterMother.distinct(2)

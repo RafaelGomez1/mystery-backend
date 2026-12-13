@@ -3,7 +3,7 @@ package mystery.game.backend.cases.catalogue.fakes
 import io.kotest.matchers.shouldBe
 import mystery.game.backend.cases.catalogue.domain.Availability
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
 import mystery.game.backend.cases.catalogue.domain.ExistsCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria

@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.catalogue.application.find
 
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.cases.cases.domain.DocumentUrl
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.Difficulty
 import mystery.game.backend.cases.catalogue.domain.PlayerCount
 import mystery.game.backend.cases.catalogue.domain.Price
@@ -20,4 +21,5 @@ data class CatalogueCaseDetailView(
     val players: PlayerCount,
     val duration: EstimatedDuration,
     val synopsis: Synopsis,
+    val coverUrl: DocumentUrl,
 )

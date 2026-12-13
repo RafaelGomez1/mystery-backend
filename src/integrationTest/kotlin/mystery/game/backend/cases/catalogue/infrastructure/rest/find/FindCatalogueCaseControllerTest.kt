@@ -1,13 +1,14 @@
 package mystery.game.backend.cases.catalogue.infrastructure.rest.find
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.cases.cases.mother.DocumentUrlMother
 import mystery.game.backend.cases.catalogue.application.find.CatalogueCaseDetailView
 import mystery.game.backend.cases.catalogue.application.find.FindCatalogueCaseQuery
 import mystery.game.backend.cases.catalogue.application.find.FindCatalogueCaseQueryHandler
 import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseErrorScenario
 import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseErrorScenarios
 import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseExceptionHandler
-import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.cases.catalogue.mother.DifficultyMother
 import mystery.game.backend.cases.catalogue.mother.PlayerCountMother
 import mystery.game.backend.cases.catalogue.mother.PriceMother
@@ -55,7 +56,8 @@ class FindCatalogueCaseControllerTest : AbstractControllerTest() {
                       "difficulty": "MEDIUM",
                       "players": {"min": 2, "max": 5},
                       "durationMinutes": 90,
-                      "synopsis": "A body in the library"
+                      "synopsis": "A body in the library",
+                      "coverUrl": "$COVER_URL"
                     }
                     """.trimIndent(),
                     JsonCompareMode.STRICT,
@@ -114,6 +116,7 @@ class FindCatalogueCaseControllerTest : AbstractControllerTest() {
         private const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         private const val CATALOGUE_CASE_ID = "5a0e8c34-91b7-4d62-a3f8-6c2d7b1e9f40"
         private const val REFERENCE = "K7M2Q9XA"
+        private const val COVER_URL = "https://documents.test/K7M2Q9XA/cover/cover.png?X-Amz-Signature=aaa"
         private const val PATH = "/v1/api/catalogue/cases/$CATALOGUE_CASE_ID"
         private val QUERY = FindCatalogueCaseQuery(CATALOGUE_CASE_ID)
         private val VIEW =
@@ -127,6 +130,7 @@ class FindCatalogueCaseControllerTest : AbstractControllerTest() {
                 players = PlayerCountMother.of(2, 5),
                 duration = EstimatedDurationMother.of(90),
                 synopsis = SynopsisMother.of("A body in the library"),
+                coverUrl = DocumentUrlMother.of(COVER_URL),
             )
 
         @JvmStatic

@@ -12,6 +12,7 @@ import mystery.game.backend.shared.casecontent.StageEvidence
 import mystery.game.backend.shared.casecontent.Trigger
 import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.CharacterId
 import mystery.game.backend.shared.id.StageNumber
 import mystery.game.backend.shared.id.UserId
@@ -23,6 +24,7 @@ import java.time.temporal.ChronoUnit
 data class Case private constructor(
     val id: CaseId,
     val caseReference: CaseReference,
+    val catalogueCaseId: CatalogueCaseId,
     val ownerId: UserId,
     val purchasedAt: OffsetDateTime,
     val title: CaseTitle,
@@ -51,6 +53,7 @@ data class Case private constructor(
         fun create(
             id: CaseId,
             caseReference: CaseReference,
+            catalogueCaseId: CatalogueCaseId,
             ownerId: UserId,
             purchasedAt: OffsetDateTime,
             title: CaseTitle,
@@ -59,11 +62,12 @@ data class Case private constructor(
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
-        ): Case = Case(id, caseReference, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
+        ): Case = Case(id, caseReference, catalogueCaseId, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
 
         fun restore(
             id: CaseId,
             caseReference: CaseReference,
+            catalogueCaseId: CatalogueCaseId,
             ownerId: UserId,
             purchasedAt: OffsetDateTime,
             title: CaseTitle,
@@ -72,7 +76,7 @@ data class Case private constructor(
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
-        ): Case = Case(id, caseReference, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
+        ): Case = Case(id, caseReference, catalogueCaseId, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
 
         private fun OffsetDateTime.utc(): OffsetDateTime = withOffsetSameInstant(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS)
     }

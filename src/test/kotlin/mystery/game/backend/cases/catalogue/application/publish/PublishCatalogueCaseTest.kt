@@ -7,7 +7,7 @@ import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseNotFound
 import mystery.game.backend.cases.catalogue.domain.exception.InvalidCatalogueCaseId
 import mystery.game.backend.cases.catalogue.fakes.FakeCatalogueCaseRepository
-import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.cases.catalogue.mother.CatalogueCaseMother
 import mystery.game.backend.shared.fakes.FakeClock
 import org.junit.jupiter.api.BeforeEach

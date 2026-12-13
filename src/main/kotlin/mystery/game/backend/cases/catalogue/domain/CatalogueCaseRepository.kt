@@ -1,6 +1,7 @@
 package mystery.game.backend.cases.catalogue.domain
 
 import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CatalogueCaseId
 
 interface CatalogueCaseRepository {
     suspend fun save(case: CatalogueCase)

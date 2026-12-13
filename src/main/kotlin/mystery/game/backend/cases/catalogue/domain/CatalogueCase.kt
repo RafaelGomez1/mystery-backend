@@ -31,6 +31,7 @@ import mystery.game.backend.shared.casecontent.Sender
 import mystery.game.backend.shared.casecontent.Stage
 import mystery.game.backend.shared.casecontent.Trigger
 import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.CharacterId
 import mystery.game.backend.shared.id.EvidenceId
 import mystery.game.backend.shared.id.PhoneEventId

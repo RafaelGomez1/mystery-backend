@@ -78,8 +78,11 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
 
         val expectedListing =
             FileLoaderForTest.load("catalogue/responses/catalogue-cases-listed.json", "id" to catalogueCaseId, "caseReference" to caseReference)
-        JSONAssert.assertEquals(expectedListing, listedCatalogue(admin, catalogueCaseId).toJSONString(), JSONCompareMode.STRICT)
-        JSONAssert.assertEquals(expectedListing, listedCatalogue(user, catalogueCaseId).toJSONString(), JSONCompareMode.STRICT)
+        listOf(admin, user).forEach { caller ->
+            val listing = listedCatalogue(caller, catalogueCaseId).toJSONString()
+            JSONAssert.assertEquals(expectedListing, JsonPath.parse(listing).delete("$[*].coverUrl").jsonString(), JSONCompareMode.STRICT)
+            assertSignedCover(JsonPath.read(listing, "$[0].coverUrl"), caseReference)
+        }
 
         val found =
             user.get().uri("/v1/api/catalogue/cases/$catalogueCaseId")
@@ -90,9 +93,10 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
                 .responseBody!!
         JSONAssert.assertEquals(
             FileLoaderForTest.load("catalogue/responses/catalogue-case-found.json", "id" to catalogueCaseId, "caseReference" to caseReference),
-            found,
+            JsonPath.parse(found).delete("$.coverUrl").jsonString(),
             JSONCompareMode.STRICT,
         )
+        assertSignedCover(JsonPath.read(found, "$.coverUrl"), caseReference)
 
         val copy = createCaseFromReference(user, caseReference)
         UUID.fromString(copy)
@@ -116,12 +120,23 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
                 .returnResult()
                 .responseBody!!
         JSONAssert.assertEquals(
-            FileLoaderForTest.load("cases/responses/cases-listed.json", "id" to copy, "caseReference" to caseReference),
+            FileLoaderForTest.load(
+                "cases/responses/cases-listed.json",
+                "id" to copy,
+                "caseReference" to caseReference,
+                "catalogueCaseId" to catalogueCaseId,
+            ),
             JsonPath.parse(listed).delete("$[*].coverUrl").delete("$[*].purchasedAt").jsonString(),
             JSONCompareMode.STRICT,
         )
         OffsetDateTime.parse(JsonPath.read<String>(listed, "$[0].purchasedAt"))
-        val coverUrl = JsonPath.read<String>(listed, "$[0].coverUrl")
+        assertSignedCover(JsonPath.read(listed, "$[0].coverUrl"), caseReference)
+    }
+
+    private fun assertSignedCover(
+        coverUrl: String,
+        caseReference: String,
+    ) {
         assertTrue(coverUrl.contains("/$caseReference/cover/cover.png"), "Unexpected cover url $coverUrl")
         assertTrue(coverUrl.contains("X-Amz-Signature="), "Cover url carries no signature")
     }

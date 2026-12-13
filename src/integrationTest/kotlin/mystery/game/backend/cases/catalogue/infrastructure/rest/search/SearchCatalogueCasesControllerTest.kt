@@ -1,11 +1,12 @@
 package mystery.game.backend.cases.catalogue.infrastructure.rest.search
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.cases.cases.mother.DocumentUrlMother
 import mystery.game.backend.cases.catalogue.application.search.CatalogueCaseSummaryView
 import mystery.game.backend.cases.catalogue.application.search.SearchCatalogueCasesQuery
 import mystery.game.backend.cases.catalogue.application.search.SearchCatalogueCasesQueryHandler
 import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseExceptionHandler
-import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.cases.catalogue.mother.DifficultyMother
 import mystery.game.backend.cases.catalogue.mother.PlayerCountMother
 import mystery.game.backend.cases.catalogue.mother.PriceMother
@@ -43,6 +44,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                         difficulty = DifficultyMother.of("MEDIUM"),
                         players = PlayerCountMother.of(2, 5),
                         duration = EstimatedDurationMother.of(90),
+                        coverUrl = DocumentUrlMother.of(FIRST_COVER_URL),
                     ),
                     CatalogueCaseSummaryView(
                         id = CatalogueCaseIdMother.of(SECOND_ID),
@@ -53,6 +55,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                         difficulty = DifficultyMother.of("HARD"),
                         players = PlayerCountMother.of(1, 4),
                         duration = EstimatedDurationMother.of(45),
+                        coverUrl = DocumentUrlMother.of(SECOND_COVER_URL),
                     ),
                 ),
             )
@@ -63,8 +66,8 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                 .expectBody().json(
                     """
                     [
-                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}, "genre": "MURDER", "difficulty": "MEDIUM", "players": {"min": 2, "max": 5}, "durationMinutes": 90},
-                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "title": "The Lighthouse", "price": {"amountMinor": 500, "currency": "USD"}, "genre": "THEFT", "difficulty": "HARD", "players": {"min": 1, "max": 4}, "durationMinutes": 45}
+                      {"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}, "genre": "MURDER", "difficulty": "MEDIUM", "players": {"min": 2, "max": 5}, "durationMinutes": 90, "coverUrl": "$FIRST_COVER_URL"},
+                      {"id": "$SECOND_ID", "caseReference": "$SECOND_REFERENCE", "title": "The Lighthouse", "price": {"amountMinor": 500, "currency": "USD"}, "genre": "THEFT", "difficulty": "HARD", "players": {"min": 1, "max": 4}, "durationMinutes": 45, "coverUrl": "$SECOND_COVER_URL"}
                     ]
                     """.trimIndent(),
                     JsonCompareMode.STRICT,
@@ -93,6 +96,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                         difficulty = DifficultyMother.of("MEDIUM"),
                         players = PlayerCountMother.of(2, 5),
                         duration = EstimatedDurationMother.of(90),
+                        coverUrl = DocumentUrlMother.of(FIRST_COVER_URL),
                     ),
                 ),
             )
@@ -101,7 +105,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                 .expectStatus().isOk
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
                 .expectBody().json(
-                    """[{"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}, "genre": "MURDER", "difficulty": "MEDIUM", "players": {"min": 2, "max": 5}, "durationMinutes": 90}]""",
+                    """[{"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}, "genre": "MURDER", "difficulty": "MEDIUM", "players": {"min": 2, "max": 5}, "durationMinutes": 90, "coverUrl": "$FIRST_COVER_URL"}]""",
                     JsonCompareMode.STRICT,
                 )
         }
@@ -159,5 +163,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
         const val SECOND_ID = "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11"
         const val FIRST_REFERENCE = "K7M2Q9XA"
         const val SECOND_REFERENCE = "B3N8T5ZP"
+        const val FIRST_COVER_URL = "https://documents.test/K7M2Q9XA/cover/cover.png?X-Amz-Signature=aaa"
+        const val SECOND_COVER_URL = "https://documents.test/B3N8T5ZP/cover/cover.png?X-Amz-Signature=bbb"
     }
 }

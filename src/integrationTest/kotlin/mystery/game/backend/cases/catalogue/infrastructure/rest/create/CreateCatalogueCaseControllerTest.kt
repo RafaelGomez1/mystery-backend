@@ -20,7 +20,7 @@ import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseErr
 import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseErrorScenarios
 import mystery.game.backend.cases.catalogue.infrastructure.rest.CatalogueCaseExceptionHandler
 import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseException
-import mystery.game.backend.cases.catalogue.mother.CatalogueCaseIdMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.rest.AbstractControllerTest

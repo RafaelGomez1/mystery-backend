@@ -65,6 +65,7 @@ class CreateCaseTest {
     ) = CaseMother.random(
         id = id,
         caseReference = offered.caseReference,
+        catalogueCaseId = offered.id,
         ownerId = ownerId,
         purchasedAt = purchasedAt,
         title = offered.title,
@@ -76,7 +77,7 @@ class CreateCaseTest {
     )
 
     @Test
-    fun `buying a live catalogue case copies its reference, title and content into a case owned by the buyer`() =
+    fun `buying a live catalogue case copies its reference, catalogue case id, title and content into a case owned by the buyer`() =
         runTest {
             val offered = given(CatalogueCaseMother.live())
             declareNewCase()

@@ -2,7 +2,7 @@ package mystery.game.backend.cases.catalogue.application.create
 
 import mystery.game.backend.cases.catalogue.domain.CaseReferenceGenerator
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
-import mystery.game.backend.cases.catalogue.domain.CatalogueCaseId
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
 import mystery.game.backend.cases.catalogue.domain.Difficulty
 import mystery.game.backend.cases.catalogue.domain.ExistsCatalogueCaseCriteria
