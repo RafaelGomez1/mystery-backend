@@ -80,6 +80,38 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `an admin token with the scope lists the live catalogue cases too`() =
+        runTest {
+            Mockito.`when`(handler.handle(SearchCatalogueCasesQuery)).thenReturn(
+                listOf(
+                    CatalogueCaseSummaryView(
+                        id = CatalogueCaseIdMother.of(FIRST_ID),
+                        caseReference = CaseReferenceMother.of(FIRST_REFERENCE),
+                        title = CaseTitleMother.of("The Manor"),
+                        price = PriceMother.of(1999, "EUR"),
+                    ),
+                ),
+            )
+
+            client.mutateWith(adminTokenWithScopes(SCOPE)).get().uri(PATH).exchange()
+                .expectStatus().isOk
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectBody().json(
+                    """[{"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}}]""",
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `listing with an admin token without the scope is answered with 403 and the handler is not called`() {
+        client.mutateWith(adminTokenWithScopes()).get().uri(PATH).exchange()
+            .expectStatus().isForbidden
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
     fun `an unexpected failure is answered with 500 without leaking its message`() =
         runTest {
             Mockito.`when`(handler.handle(SearchCatalogueCasesQuery)).thenThrow(IllegalStateException("database down"))
@@ -108,7 +140,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
         Mockito.verifyNoInteractions(handler)
     }
 
-    private fun get() = client.mutateWith(jwtWithScopes(USER_ID, "catalogue:search")).get().uri(PATH).exchange()
+    private fun get() = client.mutateWith(jwtWithScopes(USER_ID, SCOPE)).get().uri(PATH).exchange()
 
     private fun errorJson(
         code: String,
@@ -117,6 +149,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
 
     private companion object {
         const val PATH = "/v1/api/catalogue/cases"
+        const val SCOPE = "catalogue:search"
         const val USER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
         const val FIRST_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
         const val SECOND_ID = "0b7d5e0e-1c1a-4a53-8f55-7b0b6a4f2c11"

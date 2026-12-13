@@ -43,6 +43,9 @@ abstract class AbstractE2ETest {
     @Value("\${mystery.security.jwt.id-token-audience}")
     private lateinit var idTokenAudience: String
 
+    @Value("\${mystery.security.jwt.admin-client-id}")
+    private lateinit var adminClientId: String
+
     protected val client: WebTestClient by lazy {
         WebTestClient.bindToServer().baseUrl("http://localhost:$port").build()
     }
@@ -54,6 +57,11 @@ abstract class AbstractE2ETest {
         client.mutate()
             .defaultHeader("Authorization", "Bearer ${signedToken(userId)}")
             .defaultHeader("X-Id-Token", signedIdToken(userId, profile))
+            .build()
+
+    protected fun clientAuthenticatedAsAdmin(): WebTestClient =
+        client.mutate()
+            .defaultHeader("Authorization", "Bearer ${signedAdminToken()}")
             .build()
 
     protected data class IdTokenProfile(
@@ -77,6 +85,20 @@ abstract class AbstractE2ETest {
                 .expirationTime(Date.from(Instant.now().plusSeconds(1800)))
                 .claim(userIdClaim, userId)
                 .claim("permissions", PLAYER_PERMISSIONS)
+                .build(),
+        )
+
+    private fun signedAdminToken(): String =
+        sign(
+            JWTClaimsSet.Builder()
+                .issuer(issuer)
+                .subject("$adminClientId@clients")
+                .audience(audience)
+                .issueTime(Date.from(Instant.now().minusSeconds(10)))
+                .expirationTime(Date.from(Instant.now().plusSeconds(1800)))
+                .claim("azp", adminClientId)
+                .claim("gty", "client-credentials")
+                .claim("scope", ADMIN_SCOPES.joinToString(" "))
                 .build(),
         )
 
@@ -130,6 +152,7 @@ abstract class AbstractE2ETest {
                 "members:register-lead",
                 "members:remove",
             )
+        private val ADMIN_SCOPES = listOf("catalogue:create", "catalogue:publish", "catalogue:delete", "catalogue:search")
         private val signingKey: RSAKey = RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyID("e2e-key").generate()
         private val jwks: WireMockServer =
             WireMockServer(wireMockConfig().dynamicPort()).apply {

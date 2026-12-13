@@ -18,6 +18,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.reactive.server.WebTestClient
+import org.springframework.test.web.reactive.server.WebTestClientConfigurer
 
 @WebFluxTest(controllers = [PublishCatalogueCaseController::class])
 @Import(CatalogueCaseExceptionHandler::class)
@@ -28,7 +29,7 @@ class PublishCatalogueCaseControllerTest : AbstractControllerTest() {
     @Test
     fun `a published catalogue case is answered with 204 and an empty body`() =
         runTest {
-            call(jwtWithScopes(USER_ID, SCOPE), CATALOGUE_CASE_ID)
+            call(adminTokenWithScopes(SCOPE), CATALOGUE_CASE_ID)
                 .expectStatus().isNoContent
                 .expectBody().isEmpty
 
@@ -41,7 +42,7 @@ class PublishCatalogueCaseControllerTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(handler.handle(COMMAND)).thenThrow(scenario.exception)
 
-            call(jwtWithScopes(USER_ID, SCOPE), CATALOGUE_CASE_ID)
+            call(adminTokenWithScopes(SCOPE), CATALOGUE_CASE_ID)
                 .expectStatus().isEqualTo(scenario.status)
                 .expectBody().json(errorJson(scenario.code, scenario.error), JsonCompareMode.STRICT)
         }
@@ -51,7 +52,7 @@ class PublishCatalogueCaseControllerTest : AbstractControllerTest() {
         runTest {
             Mockito.`when`(handler.handle(COMMAND)).thenThrow(IllegalStateException("database down"))
 
-            call(jwtWithScopes(USER_ID, SCOPE), CATALOGUE_CASE_ID)
+            call(adminTokenWithScopes(SCOPE), CATALOGUE_CASE_ID)
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
@@ -66,8 +67,27 @@ class PublishCatalogueCaseControllerTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `a request without the scope is answered with 403 and the handler is not called`() {
-        call(jwtWithScopes(USER_ID), CATALOGUE_CASE_ID)
+    fun `a request with an admin token the decoder does not accept is answered with 401 and the handler is not called`() {
+        call(bearer(adminTokenDecoder.unacceptedToken(adminClientId)), CATALOGUE_CASE_ID)
+            .expectStatus().isUnauthorized
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `a request with a user token is answered with 403 even with the scope and the handler is not called`() {
+        call(jwtWithScopes(USER_ID, SCOPE), CATALOGUE_CASE_ID)
+            .expectStatus().isForbidden
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `a request with an admin token without the scope is answered with 403 and the handler is not called`() {
+        call(adminTokenWithScopes(), CATALOGUE_CASE_ID)
             .expectStatus().isForbidden
             .expectHeader().contentType(MediaType.APPLICATION_JSON)
             .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
@@ -76,7 +96,7 @@ class PublishCatalogueCaseControllerTest : AbstractControllerTest() {
     }
 
     private fun call(
-        token: org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.JwtMutator,
+        token: WebTestClientConfigurer,
         id: String,
     ): WebTestClient.ResponseSpec = client.mutateWith(token).post().uri(PATH_TEMPLATE, id).exchange()
 

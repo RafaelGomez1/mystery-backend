@@ -21,7 +21,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     fun `the lead replays what it missed and then receives new events as they are recorded`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigationId = idOf(startInvestigation(owner, ownerId))
+        val investigationId = idOf(startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId))
         val leadCookie = registerLead(owner, investigationId)
         val missedStage = "stage-${UUID.randomUUID()}"
         val liveStage = "stage-${UUID.randomUUID()}"
@@ -42,7 +42,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     fun `a client can record an event of an investigation and then replay it through the stream`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigationId = idOf(startInvestigation(owner, ownerId))
+        val investigationId = idOf(startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId))
         val leadCookie = registerLead(owner, investigationId)
         val stage = "stage-${UUID.randomUUID()}"
         recordStageUnlocked(owner, investigationId, stage)
@@ -61,7 +61,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     fun `the display registered with the display code receives the events meant for it`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
         val revealedStage = "stage-${UUID.randomUUID()}"
@@ -102,7 +102,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     fun `the display with its stream open is told which note the lead added to the board`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val displayCookie = registerDisplay(investigationId, JsonPath.read(investigation, "$.displayCode"))
         val noteId = UUID.randomUUID().toString()
@@ -138,7 +138,7 @@ class StreamInvestigationEventsE2ETest : AbstractE2ETest() {
     fun `the stream of a detective removed by the lead completes while the lead stays connected`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigationId = idOf(startInvestigation(owner, ownerId))
+        val investigationId = idOf(startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId))
         recordStageUnlocked(owner, investigationId, "stage-${UUID.randomUUID()}")
         val inviteCode =
             JsonPath.read<String>(

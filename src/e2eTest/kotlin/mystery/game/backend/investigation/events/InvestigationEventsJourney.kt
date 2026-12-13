@@ -13,6 +13,7 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 fun startInvestigation(
+    admin: WebTestClient,
     owner: WebTestClient,
     ownerId: String,
     caseRequestFile: String = "catalogue/requests/create-catalogue-case.json",
@@ -22,7 +23,7 @@ fun startInvestigation(
         .bodyValue(
             FileLoaderForTest.load(
                 "investigation/requests/create-investigation.json",
-                "caseId" to createCase(owner, caseRequestFile),
+                "caseId" to createCase(admin, owner, caseRequestFile),
             ),
         )
         .exchange()

@@ -101,7 +101,7 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a body that is not json is answered with 415 INVALID_REQUEST`() {
-        client.mutateWith(jwtWithScopes(USER_ID, SCOPE)).post().uri(PATH)
+        client.mutateWith(adminTokenWithScopes(SCOPE)).post().uri(PATH)
             .contentType(MediaType.TEXT_PLAIN)
             .bodyValue(REQUEST)
             .exchange()
@@ -131,8 +131,28 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
     }
 
     @Test
-    fun `creating without the scope is answered with 403 and the handler is not called`() {
-        client.mutateWith(jwtWithScopes(USER_ID)).post().uri(PATH).contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+    fun `creating with an admin token the decoder does not accept is answered with 401 and the handler is not called`() {
+        client.mutateWith(bearer(adminTokenDecoder.unacceptedToken(adminClientId))).post().uri(PATH)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+            .expectStatus().isUnauthorized
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "UNAUTHORIZED", "error": "Unauthorized"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `creating with an admin token without the scope is answered with 403 and the handler is not called`() {
+        client.mutateWith(adminTokenWithScopes()).post().uri(PATH).contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
+            .expectStatus().isForbidden
+            .expectHeader().contentType(MediaType.APPLICATION_JSON)
+            .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(handler)
+    }
+
+    @Test
+    fun `creating with a user token is answered with 403 even with the scope and the handler is not called`() {
+        client.mutateWith(jwtWithScopes(USER_ID, SCOPE)).post().uri(PATH).contentType(MediaType.APPLICATION_JSON).bodyValue(REQUEST).exchange()
             .expectStatus().isForbidden
             .expectHeader().contentType(MediaType.APPLICATION_JSON)
             .expectBody().json("""{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""", JsonCompareMode.STRICT)
@@ -141,7 +161,7 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
     }
 
     private fun post(body: String): WebTestClient.ResponseSpec =
-        client.mutateWith(jwtWithScopes(USER_ID, SCOPE)).post().uri(PATH)
+        client.mutateWith(adminTokenWithScopes(SCOPE)).post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body)
             .exchange()

@@ -20,9 +20,10 @@ import kotlin.test.assertEquals
 class CreateCaseE2ETest : AbstractE2ETest() {
     @Test
     fun `a client sees only its own cases`() {
-        val catalogueCase = createCatalogueCase(clientAuthenticatedAs(UUID.randomUUID().toString()))
+        val admin = clientAuthenticatedAsAdmin()
+        val catalogueCase = createCatalogueCase(admin)
         val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
-        publishCatalogueCase(owner, catalogueCase.id)
+        publishCatalogueCase(admin, catalogueCase.id)
         createCaseFromReference(owner, catalogueCase.caseReference)
 
         val listed =
@@ -40,7 +41,7 @@ class CreateCaseE2ETest : AbstractE2ETest() {
     fun `a seat of an investigation can list the characters of its case with its cookie only`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
         val leadCookie = registerLead(owner, investigationId)

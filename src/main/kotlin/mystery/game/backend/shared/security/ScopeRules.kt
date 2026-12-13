@@ -3,10 +3,13 @@ package mystery.game.backend.shared.security
 import mystery.game.backend.shared.rest.API_PREFIX
 import org.springframework.http.HttpMethod
 
+enum class Caller { USER, ADMIN }
+
 data class ScopeRule(
     val method: HttpMethod,
     val pattern: String,
     val scope: String,
+    val callers: Set<Caller> = setOf(Caller.USER),
 ) {
     val methods: List<HttpMethod> = if (method == HttpMethod.GET) listOf(HttpMethod.GET, HttpMethod.HEAD) else listOf(method)
 }
@@ -21,11 +24,11 @@ val SCOPE_RULES =
     listOf(
         ScopeRule(HttpMethod.POST, CASES_PATH, "cases:create"),
         ScopeRule(HttpMethod.GET, CASES_PATH, "cases:search"),
-        ScopeRule(HttpMethod.POST, CATALOGUE_CASES_PATH, "catalogue:create"),
-        ScopeRule(HttpMethod.GET, CATALOGUE_CASES_PATH, "catalogue:search"),
-        ScopeRule(HttpMethod.GET, "$CATALOGUE_CASES_PATH/*", "catalogue:find"),
-        ScopeRule(HttpMethod.POST, "$CATALOGUE_CASES_PATH/*/publish", "catalogue:publish"),
-        ScopeRule(HttpMethod.DELETE, "$CATALOGUE_CASES_PATH/*", "catalogue:delete"),
+        ScopeRule(HttpMethod.POST, CATALOGUE_CASES_PATH, "catalogue:create", setOf(Caller.ADMIN)),
+        ScopeRule(HttpMethod.GET, CATALOGUE_CASES_PATH, "catalogue:search", setOf(Caller.USER, Caller.ADMIN)),
+        ScopeRule(HttpMethod.POST, "$CATALOGUE_CASES_PATH/*/publish", "catalogue:publish", setOf(Caller.ADMIN)),
+        ScopeRule(HttpMethod.GET, "$CATALOGUE_CASES_PATH/*", "catalogue:find", setOf(Caller.ADMIN)),
+        ScopeRule(HttpMethod.DELETE, "$CATALOGUE_CASES_PATH/*", "catalogue:delete", setOf(Caller.ADMIN)),
         ScopeRule(HttpMethod.POST, INVESTIGATIONS_PATH, "investigations:create"),
         ScopeRule(HttpMethod.POST, "$INVESTIGATIONS_PATH/*/abandon", "investigations:abandon"),
         ScopeRule(HttpMethod.POST, "$INVESTIGATIONS_PATH/*/solve", "investigations:solve"),
@@ -40,3 +43,5 @@ val SCOPE_RULES =
         ScopeRule(HttpMethod.PATCH, "$BOARD_NOTES_PATH/*", "board:edit-note"),
         ScopeRule(HttpMethod.DELETE, "$BOARD_NOTES_PATH/*", "board:remove-note"),
     )
+
+val ADMIN_SCOPE_RULES = SCOPE_RULES.filter { Caller.ADMIN in it.callers }

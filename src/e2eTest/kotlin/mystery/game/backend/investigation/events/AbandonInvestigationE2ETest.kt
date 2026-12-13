@@ -20,7 +20,7 @@ class AbandonInvestigationE2ETest : AbstractE2ETest() {
     fun `abandoning the investigation ends the event stream of the lead and of the display`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val leadCookie = registerLead(owner, investigationId)
         val displayCookie = registerDisplay(investigationId, JsonPath.read(investigation, "$.displayCode"))

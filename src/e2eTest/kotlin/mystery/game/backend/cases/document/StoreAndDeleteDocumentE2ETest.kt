@@ -20,7 +20,6 @@ import org.springframework.http.client.MultipartBodyBuilder
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.web.reactive.function.BodyInserters
-import java.util.UUID
 
 class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
     @Value("\${mystery.storage.bucket}")
@@ -33,7 +32,7 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
 
     @Test
     fun `a client can store the cover, a character, an evidence and a phone document of a catalogue case then delete them, without a token`() {
-        val created = createCatalogueCase(clientAuthenticatedAs(UUID.randomUUID().toString()), "catalogue/requests/create-catalogue-case-with-document-targets.json")
+        val created = createCatalogueCase(clientAuthenticatedAsAdmin(), "catalogue/requests/create-catalogue-case-with-document-targets.json")
         val catalogueCaseId = created.id
         val caseReference = created.caseReference
         storage.stubFor(put(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(200)))

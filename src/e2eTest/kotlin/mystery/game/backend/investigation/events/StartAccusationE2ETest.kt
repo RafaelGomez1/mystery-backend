@@ -25,7 +25,7 @@ class StartAccusationE2ETest : AbstractE2ETest() {
     fun `the lead starts the accusation on the last stage, only the display is told, the state shows it and a wrong accusation is listed`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
-        val investigation = startInvestigation(owner, userId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, userId)
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")

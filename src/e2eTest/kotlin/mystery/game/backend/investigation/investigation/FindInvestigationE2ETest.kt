@@ -22,7 +22,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
     fun `each seat reads the investigation as its role may see it, the display and the lead seeing every hint and the detective only the revealed ones`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
@@ -72,7 +72,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
     fun `a browser holding the three seat cookies of one investigation is served as the seat each request names`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")

@@ -3,18 +3,20 @@
 <title>Case playground</title>
 <link rel="stylesheet" href="playground.css">
 <h1>Case playground</h1>
-<p class="sub">Page origin <code id="origin"></code>, API <code id="api"></code>. The create case and document endpoints are public for now: no sign in.</p>
+<p class="sub">Page origin <code id="origin"></code>, API <code id="api"></code>. Creating and publishing a catalogue case needs the admin access token; the document endpoints need none for now.</p>
 <section>
-  <h2>Case</h2>
-  <label>Request body of POST /v1/api/cases</label>
+  <h2>Catalogue case</h2>
+  <label>Admin access token: Auth0 client credentials token of the admin application, obtained outside this page (kept in this page only; scopes catalogue:create and catalogue:publish)</label>
+  <input id="token" type="password" spellcheck="false" autocomplete="off">
+  <label>Request body of POST /v1/api/catalogue/cases</label>
   <textarea id="caseJson" rows="14" spellcheck="false"></textarea>
-  <div class="row"><button id="newCase">New ids</button><button id="create">Create case</button></div>
-  <label>Case id (filled after creating, or paste an existing one)</label>
+  <div class="row"><button id="newCase">Reset body</button><button id="create">Create draft</button><button id="publish">Publish</button></div>
+  <label>Catalogue case id (filled after creating, or paste an existing one)</label>
   <input id="caseId" spellcheck="false" autocomplete="off">
 </section>
 <section>
   <h2>Document</h2>
-  <p class="hint">Cover, character and evidence are images (up to 10 MB), phone is an audio recording (up to 25 MB). Documents belong to the catalog case, so every copy of it shares them. The targets come from the request body above.</p>
+  <p class="hint">Cover, character and evidence are images (up to 10 MB), phone is an audio recording (up to 25 MB). Documents belong to the catalogue case, so every copy of it shares them. The targets come from the request body above.</p>
   <div class="row">
     <select id="kind"><option>cover</option><option>character</option><option>evidence</option><option>phone</option></select>
     <select id="target"></select>
