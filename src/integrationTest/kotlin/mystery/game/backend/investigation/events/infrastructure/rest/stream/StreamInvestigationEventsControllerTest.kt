@@ -67,6 +67,16 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @MockitoBean
     private lateinit var searchSeatsHandler: SearchSeatsQueryHandler
 
+    // The controller's feed shares one hub per investigation: a stream on an investigation whose previous stream is
+    // still leaving would join that hub midway, so every stream of a test that opens several gets its own investigation.
+    private var investigationId = InvestigationIdMother.random().value.toString()
+
+    private val path get() = "/v1/api/investigations/$investigationId/events?seat=lead"
+
+    private fun useANewInvestigation() {
+        investigationId = InvestigationIdMother.random().value.toString()
+    }
+
     @Test
     fun `subscribing answers 200 with a server-sent event per new event carrying its sequence and type`() =
         runTest {
@@ -74,7 +84,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, unlocked(1))
             stubSearch(after = 1, limit = 100)
 
-            val response = stream(PATH, ParticipantRole.DISPLAY)
+            val response = stream(path, ParticipantRole.DISPLAY)
             val event = firstEvent(response)
 
             assertEquals("1", event.id())
@@ -82,7 +92,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             JSONAssert.assertEquals(
                 """
                 {
-                  "investigationId": "$INVESTIGATION_ID",
+                  "investigationId": "$investigationId",
                   "sequence": 1,
                   "type": "stage.unlocked",
                   "audience": "EVERYONE",
@@ -103,14 +113,14 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, ended(1))
             stubSearch(after = 1, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+            val event = firstEvent(stream(path, ParticipantRole.DETECTIVE))
 
             assertEquals("1", event.id())
             assertEquals("investigation.ended", event.event())
             JSONAssert.assertEquals(
                 """
                 {
-                  "investigationId": "$INVESTIGATION_ID",
+                  "investigationId": "$investigationId",
                   "sequence": 1,
                   "type": "investigation.ended",
                   "audience": "EVERYONE",
@@ -131,14 +141,14 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, canceled(1))
             stubSearch(after = 1, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+            val event = firstEvent(stream(path, ParticipantRole.DETECTIVE))
 
             assertEquals("1", event.id())
             assertEquals("investigation.canceled", event.event())
             JSONAssert.assertEquals(
                 """
                 {
-                  "investigationId": "$INVESTIGATION_ID",
+                  "investigationId": "$investigationId",
                   "sequence": 1,
                   "type": "investigation.canceled",
                   "audience": "EVERYONE",
@@ -159,7 +169,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, revealed(1), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+            val event = firstEvent(stream(path, ParticipantRole.DISPLAY))
 
             assertEquals("1", event.id())
             assertEquals("stage.solutionRevealed", event.event())
@@ -172,7 +182,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, revealed(1), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+            val event = firstEvent(stream(path, ParticipantRole.DETECTIVE))
 
             assertEquals("2", event.id())
             assertEquals("stage.unlocked", event.event())
@@ -185,7 +195,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, revealed(1), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.LEAD))
+            val event = firstEvent(stream(path, ParticipantRole.LEAD))
 
             assertEquals("1", event.id())
             assertEquals("stage.solutionRevealed", event.event())
@@ -199,13 +209,13 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 7, limit = 100, revealed(8))
             stubSearch(after = 8, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.LEAD, lastEventIdHeader = "7"))
+            val event = firstEvent(stream(path, ParticipantRole.LEAD, lastEventIdHeader = "7"))
 
             assertEquals("8", event.id())
             JSONAssert.assertEquals(
                 """
                 {
-                  "investigationId": "$INVESTIGATION_ID",
+                  "investigationId": "$investigationId",
                   "sequence": 8,
                   "type": "stage.solutionRevealed",
                   "audience": "DISPLAY_AND_LEAD",
@@ -227,7 +237,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 7, limit = 100, revealed(8))
             stubSearch(after = 8, limit = 100)
 
-            val event = firstEvent(stream("$PATH&lastEventId=3", ParticipantRole.LEAD, lastEventIdHeader = "7"))
+            val event = firstEvent(stream("$path&lastEventId=3", ParticipantRole.LEAD, lastEventIdHeader = "7"))
 
             assertEquals("8", event.id())
         }
@@ -238,12 +248,12 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         runTest {
             stubLatest(0)
             if (scenario.lastEventId == null) {
-                Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(INVESTIGATION_ID))).thenThrow(scenario.exception)
+                Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(investigationId))).thenThrow(scenario.exception)
             } else {
-                Mockito.`when`(searchHandler.handle(SearchInvestigationEventsQuery(INVESTIGATION_ID, scenario.lastEventId, 1)))
+                Mockito.`when`(searchHandler.handle(SearchInvestigationEventsQuery(investigationId, scenario.lastEventId, 1)))
                     .thenThrow(scenario.exception)
             }
-            val uri = scenario.lastEventId?.let { "$PATH&lastEventId=$it" } ?: PATH
+            val uri = scenario.lastEventId?.let { "$path&lastEventId=$it" } ?: path
 
             participant(ParticipantRole.DISPLAY).get().uri(uri).accept(MediaType.TEXT_EVENT_STREAM).exchange()
                 .expectStatus().isEqualTo(scenario.status)
@@ -252,7 +262,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     @Test
     fun `subscribing without the seat cookie is answered with 401 UNAUTHORIZED`() {
-        client.get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+        client.get().uri(path).accept(MediaType.TEXT_EVENT_STREAM).exchange()
             .expectStatus().isUnauthorized
             .expectBody().json(errorJson("UNAUTHORIZED", "Unauthorized"), JsonCompareMode.STRICT)
 
@@ -262,7 +272,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @Test
     fun `a seat of another investigation is answered with 500 without leaking its message`() {
         participant(ParticipantRole.LEAD, investigationId = "0b8d3e57-2c14-4a6f-9d70-5e1a8c3b7f92")
-            .get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+            .get().uri(path).accept(MediaType.TEXT_EVENT_STREAM).exchange()
             .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
             .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
 
@@ -278,7 +288,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
             val response =
                 participant(ParticipantRole.DISPLAY)
-                    .get().uri(PATH.replace(INVESTIGATION_ID, INVESTIGATION_ID.uppercase())).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+                    .get().uri(path.replace(investigationId, investigationId.uppercase())).accept(MediaType.TEXT_EVENT_STREAM).exchange()
                     .expectStatus().isOk
             val event = firstEvent(response)
 
@@ -287,7 +297,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a non numeric lastEventId is answered with 400 INVALID_REQUEST`() {
-        participant(ParticipantRole.DISPLAY).get().uri("$PATH&lastEventId=abc").accept(MediaType.TEXT_EVENT_STREAM).exchange()
+        participant(ParticipantRole.DISPLAY).get().uri("$path&lastEventId=abc").accept(MediaType.TEXT_EVENT_STREAM).exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -296,7 +306,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a non numeric Last-Event-ID header is answered with 400 INVALID_REQUEST`() {
-        participant(ParticipantRole.DISPLAY).get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM)
+        participant(ParticipantRole.DISPLAY).get().uri(path).accept(MediaType.TEXT_EVENT_STREAM)
             .header("Last-Event-ID", "abc").exchange()
             .expectStatus().isBadRequest
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
@@ -307,10 +317,10 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @Test
     fun `an unexpected failure is answered with 500 without leaking its message`() =
         runTest {
-            Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(INVESTIGATION_ID)))
+            Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(investigationId)))
                 .thenThrow(IllegalStateException("database down"))
 
-            participant(ParticipantRole.DISPLAY).get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+            participant(ParticipantRole.DISPLAY).get().uri(path).accept(MediaType.TEXT_EVENT_STREAM).exchange()
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
@@ -322,18 +332,18 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, unlocked(1))
             stubSearch(after = 1, limit = 100)
 
-            firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+            firstEvent(stream(path, ParticipantRole.DISPLAY))
 
-            Mockito.verify(promoteHandler, Mockito.atLeastOnce()).handle(PromoteDueDelayedEventsCommand(INVESTIGATION_ID))
+            Mockito.verify(promoteHandler, Mockito.atLeastOnce()).handle(PromoteDueDelayedEventsCommand(investigationId))
         }
 
     @Test
     fun `a failing promotion while subscribing is answered with 500 without leaking its message`() =
         runTest {
-            Mockito.`when`(promoteHandler.handle(PromoteDueDelayedEventsCommand(INVESTIGATION_ID)))
+            Mockito.`when`(promoteHandler.handle(PromoteDueDelayedEventsCommand(investigationId)))
                 .thenThrow(IllegalStateException("database down"))
 
-            participant(ParticipantRole.DISPLAY).get().uri(PATH).accept(MediaType.TEXT_EVENT_STREAM).exchange()
+            participant(ParticipantRole.DISPLAY).get().uri(path).accept(MediaType.TEXT_EVENT_STREAM).exchange()
                 .expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
 
@@ -353,7 +363,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                 "phone.messageReceived",
                 """
                 {
-                  "investigationId": "$INVESTIGATION_ID",
+                  "investigationId": "$investigationId",
                   "sequence": 1,
                   "type": "phone.messageReceived",
                   "audience": "DISPLAY_ONLY",
@@ -378,7 +388,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                 "phone.callReceived",
                 """
                 {
-                  "investigationId": "$INVESTIGATION_ID",
+                  "investigationId": "$investigationId",
                   "sequence": 1,
                   "type": "phone.callReceived",
                   "audience": "DISPLAY_ONLY",
@@ -393,18 +403,19 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @Test
     fun `the lead and a detective are not sent phone events because their audience is the display only`() =
         runTest {
-            stubLatest(0)
-            stubSearch(
-                after = 0,
-                limit = 100,
-                event(InvestigationEventPayloadMother.phoneCallReceived()),
-                event(InvestigationEventPayloadMother.phoneMessageReceived()),
-                ended(2),
-            )
-            stubSearch(after = 2, limit = 100)
-
             listOf(ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
-                val streamed = firstEvent(stream(PATH, role))
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(
+                    after = 0,
+                    limit = 100,
+                    event(InvestigationEventPayloadMother.phoneCallReceived()),
+                    event(InvestigationEventPayloadMother.phoneMessageReceived()),
+                    ended(2),
+                )
+                stubSearch(after = 2, limit = 100)
+
+                val streamed = firstEvent(stream(path, role))
 
                 assertEquals("2", streamed.id())
                 assertEquals("investigation.ended", streamed.event())
@@ -418,7 +429,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationStarted()), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+            val streamed = firstEvent(stream(path, ParticipantRole.DISPLAY))
 
             assertEquals("1", streamed.id())
             assertEquals("accusation.started", streamed.event())
@@ -432,12 +443,13 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @Test
     fun `the lead and a detective are not sent the accusation started event because its audience is the display only`() =
         runTest {
-            stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationStarted()), ended(2))
-            stubSearch(after = 2, limit = 100)
-
             listOf(ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
-                val streamed = firstEvent(stream(PATH, role))
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationStarted()), ended(2))
+                stubSearch(after = 2, limit = 100)
+
+                val streamed = firstEvent(stream(path, role))
 
                 assertEquals("2", streamed.id())
                 assertEquals("investigation.ended", streamed.event())
@@ -461,7 +473,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
                 "stage.hintRevealed",
                 """
                 {
-                  "investigationId": "$INVESTIGATION_ID",
+                  "investigationId": "$investigationId",
                   "sequence": 1,
                   "type": "stage.hintRevealed",
                   "audience": "EVERYONE",
@@ -480,7 +492,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, revealed(1), event(InvestigationEventPayloadMother.hintRevealed(hintNumber = HintNumberMother.of(2))))
             stubSearch(after = 1, limit = 100)
 
-            val event = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+            val event = firstEvent(stream(path, ParticipantRole.DETECTIVE))
 
             assertEquals("stage.hintRevealed", event.event())
             JSONAssert.assertEquals("""{"payload": {"hintNumber": 2}}""", event.data(), JSONCompareMode.LENIENT)
@@ -506,7 +518,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, event(case.payload))
             stubSearch(after = 1, limit = 100)
 
-            val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY, lastEventIdHeader = "0"))
+            val streamed = firstEvent(stream(path, ParticipantRole.DISPLAY, lastEventIdHeader = "0"))
 
             assertEquals("1", streamed.id())
             assertEquals(case.type, streamed.event())
@@ -517,12 +529,14 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @MethodSource("boardEvents")
     fun `a lead and a detective are not sent board events`(case: BoardEventCase) =
         runTest {
-            stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(case.payload), unlocked(2))
-            stubSearch(after = 2, limit = 100)
+            listOf(ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, event(case.payload), unlocked(2))
+                stubSearch(after = 2, limit = 100)
 
-            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.LEAD)).id())
-            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.DETECTIVE)).id())
+                assertEquals("2", firstEvent(stream(path, role)).id())
+            }
         }
 
     @ParameterizedTest
@@ -530,11 +544,12 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     fun `a member event is streamed to the display and the lead with its member facts`(case: MemberEventCase) =
         runTest {
             listOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD).forEach { role ->
+                useANewInvestigation()
                 stubLatest(0)
                 stubSearch(after = 0, limit = 100, event(case.payload))
                 stubSearch(after = 1, limit = 100)
 
-                val streamed = firstEvent(stream(PATH, role))
+                val streamed = firstEvent(stream(path, role))
 
                 assertEquals("1", streamed.id())
                 assertEquals(case.type, streamed.event())
@@ -551,7 +566,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, event(case.payload))
             stubSearch(after = 1, limit = 100)
 
-            val streamed = firstEvent(stream(PATH, ParticipantRole.LEAD, lastEventIdHeader = "0"))
+            val streamed = firstEvent(stream(path, ParticipantRole.LEAD, lastEventIdHeader = "0"))
 
             assertEquals(case.type, streamed.event())
             JSONAssert.assertEquals(memberEventJson(case, replayed = true), streamed.data(), JSONCompareMode.STRICT)
@@ -565,18 +580,19 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, event(case.payload), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            assertEquals("2", firstEvent(stream(PATH, ParticipantRole.DETECTIVE)).id())
+            assertEquals("2", firstEvent(stream(path, ParticipantRole.DETECTIVE)).id())
         }
 
     @Test
     fun `a successful accusation is streamed to every role with the accused character and no attempts left, and does not end the stream`() =
         runTest {
-            stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationSucceeded(CharacterIdMother.of("ada"))), unlocked(2))
-            stubSearch(after = 2, limit = 100)
-
             ParticipantRole.entries.forEach { role ->
-                val streamed = firstEvent(stream(PATH, role))
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationSucceeded(CharacterIdMother.of("ada"))), unlocked(2))
+                stubSearch(after = 2, limit = 100)
+
+                val streamed = firstEvent(stream(path, role))
 
                 assertEquals("1", streamed.id())
                 assertEquals("accusation.succeeded", streamed.event())
@@ -591,12 +607,13 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @Test
     fun `a failed accusation is streamed to the display and the lead with the attempts left`() =
         runTest {
-            stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(failedAccusation(attemptsLeft = 2)), unlocked(2))
-            stubSearch(after = 2, limit = 100)
-
             listOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD).forEach { role ->
-                val streamed = firstEvent(stream(PATH, role))
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, event(failedAccusation(attemptsLeft = 2)), unlocked(2))
+                stubSearch(after = 2, limit = 100)
+
+                val streamed = firstEvent(stream(path, role))
 
                 assertEquals("1", streamed.id())
                 assertEquals("accusation.failed", streamed.event())
@@ -615,7 +632,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubSearch(after = 0, limit = 100, event(failedAccusation(attemptsLeft = 2)), unlocked(2))
             stubSearch(after = 2, limit = 100)
 
-            val streamed = firstEvent(stream(PATH, ParticipantRole.DETECTIVE))
+            val streamed = firstEvent(stream(path, ParticipantRole.DETECTIVE))
 
             assertEquals("1", streamed.id())
             assertEquals("accusation.failed", streamed.event())
@@ -629,12 +646,13 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     @Test
     fun `the exhausted attempts event is streamed to every role with the accused character`() =
         runTest {
-            stubLatest(0)
-            stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationAttemptsExhausted(CharacterIdMother.of("ada"))), unlocked(2))
-            stubSearch(after = 2, limit = 100)
-
             listOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
-                val streamed = firstEvent(stream(PATH, role))
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.accusationAttemptsExhausted(CharacterIdMother.of("ada"))), unlocked(2))
+                stubSearch(after = 2, limit = 100)
+
+                val streamed = firstEvent(stream(path, role))
 
                 assertEquals("1", streamed.id())
                 assertEquals("accusation.attemptsExhausted", streamed.event())
@@ -655,7 +673,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     ) =
         """
         {
-          "investigationId": "$INVESTIGATION_ID",
+          "investigationId": "$investigationId",
           "sequence": 1,
           "type": "${case.type}",
           "audience": "DISPLAY_AND_LEAD",
@@ -671,7 +689,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         audience: String = "EVERYONE",
     ) = """
         {
-          "investigationId": "$INVESTIGATION_ID",
+          "investigationId": "$investigationId",
           "sequence": 1,
           "type": "$type",
           "audience": "$audience",
@@ -687,7 +705,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     ) =
         """
         {
-          "investigationId": "$INVESTIGATION_ID",
+          "investigationId": "$investigationId",
           "sequence": 1,
           "type": "${case.type}",
           "audience": "DISPLAY_ONLY",
@@ -706,7 +724,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         stubSearch(after = 0, limit = 100, event)
         stubSearch(after = 1, limit = 100)
 
-        val streamed = firstEvent(stream(PATH, ParticipantRole.DISPLAY))
+        val streamed = firstEvent(stream(path, ParticipantRole.DISPLAY))
 
         assertEquals("1", streamed.id())
         assertEquals(type, streamed.event())
@@ -716,14 +734,14 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     private fun event(payload: InvestigationEventPayload) =
         InvestigationEventMother.of(
             payload = payload,
-            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            investigationId = InvestigationIdMother.of(investigationId),
             sequence = SequenceNumberMother.of(1),
             createdAt = OffsetDateTime.parse("2026-11-29T11:00:00Z"),
         )
 
     private fun participant(
         role: ParticipantRole,
-        investigationId: String = INVESTIGATION_ID,
+        investigationId: String = this.investigationId,
     ): WebTestClient = client.mutateWith(mockAuthentication(ParticipantAuthentication(MEMBER_ID, investigationId, SEAT_CASE_ID, SEAT_OWNER_ID, role)))
 
     private fun stream(
@@ -746,7 +764,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             .block(Duration.ofSeconds(10))!!
 
     private suspend fun stubLatest(sequence: Long) {
-        Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(INVESTIGATION_ID)))
+        Mockito.`when`(latestHandler.handle(FindLatestSequenceQuery(investigationId)))
             .thenReturn(LastSeenSequenceMother.of(sequence))
     }
 
@@ -755,7 +773,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         limit: Int,
         vararg events: InvestigationEvent,
     ) {
-        Mockito.`when`(searchHandler.handle(SearchInvestigationEventsQuery(INVESTIGATION_ID, after, limit)))
+        Mockito.`when`(searchHandler.handle(SearchInvestigationEventsQuery(investigationId, after, limit)))
             .thenReturn(events.toList())
     }
 
@@ -766,7 +784,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     private fun unlocked(sequence: Long) =
         InvestigationEventMother.of(
             payload = InvestigationEventPayloadMother.stageUnlocked(StageIdMother.of("2")),
-            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            investigationId = InvestigationIdMother.of(investigationId),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:00:00Z"),
         )
@@ -774,7 +792,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     private fun canceled(sequence: Long) =
         InvestigationEventMother.of(
             payload = InvestigationEventPayloadMother.investigationCanceled(),
-            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            investigationId = InvestigationIdMother.of(investigationId),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T10:30:00Z"),
         )
@@ -782,7 +800,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     private fun ended(sequence: Long) =
         InvestigationEventMother.of(
             payload = InvestigationEventPayloadMother.investigationEnded(),
-            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            investigationId = InvestigationIdMother.of(investigationId),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T10:30:00Z"),
         )
@@ -790,7 +808,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
     private fun revealed(sequence: Long) =
         InvestigationEventMother.of(
             payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3")),
-            investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
+            investigationId = InvestigationIdMother.of(investigationId),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),
         )
@@ -859,8 +877,6 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         private const val MEMBER_ID = "3d6b1f0e-5a42-4c7e-8b19-2f4e6a7c9d01"
  const val SEAT_CASE_ID = "3c1f9b3e-5a2d-4f7e-8d44-2e6a9c0b1d57"
  const val SEAT_OWNER_ID = "9a2f4c6e-7d1b-4e38-a5c9-3f8e1d2b4a60"
-        private const val INVESTIGATION_ID = "6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10"
-        private const val PATH = "/v1/api/investigations/$INVESTIGATION_ID/events?seat=lead"
 
         private fun errorJson(
             code: String,
