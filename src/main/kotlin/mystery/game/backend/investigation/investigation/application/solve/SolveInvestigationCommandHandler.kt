@@ -10,6 +10,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.metric.MetricRecorder
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class SolveInvestigationCommandHandler(
@@ -18,8 +19,9 @@ class SolveInvestigationCommandHandler(
     recordEvents: RecordInvestigationEventsCommandHandler,
     clock: Clock,
     transactions: TransactionRunner,
+    metrics: MetricRecorder,
 ) {
-    private val solver = InvestigationSolver(repository, caseRules, recordEvents, clock, transactions)
+    private val solver = InvestigationSolver(repository, caseRules, recordEvents, clock, transactions, metrics)
 
     suspend fun handle(command: SolveInvestigationCommand) {
         val id = InvestigationId.createOrElse(command.investigationId) { InvalidInvestigationId(command.investigationId) }

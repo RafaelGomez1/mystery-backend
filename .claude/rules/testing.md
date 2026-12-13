@@ -33,7 +33,7 @@ paths:
 - Live in `src/test/kotlin/.../<context>/<module>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
   aggregate repositories are `Fake<Aggregate>Repository` and implement the port **and**
   `FakeRepository<ID, T>` (`shared/fakes/FakeRepository.kt`); others are standalone (`FakeClock`,
-  `FakeIdGenerator`, `FakeDomainEventPublisher`, `FakeNotificationSender`). Test mothers live in
+  `FakeIdGenerator`, `FakeMetricRecorder`, `FakeDomainEventPublisher`, `FakeNotificationSender`). Test mothers live in
   `<context>/<module>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
 - Deterministic: no real clock, no random ids, no sleeping. `FakeClock` and `FakeIdGenerator` are
   queue-style: the test declares the values first (`clock.willReturn(...)`, `ids.generateIds(...)` or
@@ -104,8 +104,10 @@ paths:
   - No cleanup of collections: each test uses its own unique mother data.
   - **Transactions** are proven against real Mongo (the Testcontainers `MongoDBContainer().withReplicaSet()`; a standalone container fails with "Transaction numbers are only allowed on a replica set member") with the real `TransactionRunner`:
     commit, rollback of every write (including counters), nested joining, bounded retry on a transient error, no retry
-    on anything else. Application tests use `FakeTransactionRunner` (shared/fakes), which only runs the block and counts
-    transactions; it does not simulate rollback, so never assert rollback with Fakes.
+    on anything else. Application tests use `FakeTransactionRunner` (shared/fakes), which runs the block and counts
+    transactions; it does not simulate rollback, so never assert rollback with Fakes. Its `failOnCommitWith(error)` throws
+    after the outermost block returns (nested calls join, as with the real runner), to prove that work meant to happen only
+    after a commit (recording a metric) does not happen when the commit fails.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,
   malformed body, and request shape (path, headers, auth, body).
 - **Wiring smoke test**: one `@SpringBootTest` that boots the full context with Testcontainers to

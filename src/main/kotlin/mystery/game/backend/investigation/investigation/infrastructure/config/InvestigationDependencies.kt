@@ -26,6 +26,7 @@ import mystery.game.backend.investigation.investigation.infrastructure.database.
 import mystery.game.backend.investigation.investigation.infrastructure.database.MongoInvestigationRepository
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
+import mystery.game.backend.shared.metric.MetricRecorder
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -53,8 +54,9 @@ class InvestigationDependencies {
         transactions: TransactionRunner,
         openPhone: OpenPhoneCommandHandler,
         openBoard: OpenBoardCommandHandler,
+        metrics: MetricRecorder,
     ): CreateInvestigationCommandHandler =
-        CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock, transactions, openPhone, openBoard)
+        CreateInvestigationCommandHandler(repository, codeGenerator, idGenerator, caseRules, clock, transactions, openPhone, openBoard, metrics)
 
     @Bean
     fun inviteCodeSigner(
@@ -74,7 +76,8 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
-    ): AbandonInvestigationCommandHandler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions)
+        metrics: MetricRecorder,
+    ): AbandonInvestigationCommandHandler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions, metrics)
 
     @Bean
     fun revealHintCommandHandler(
@@ -103,8 +106,9 @@ class InvestigationDependencies {
         recordEvents: RecordInvestigationEventsCommandHandler,
         clock: Clock,
         transactions: TransactionRunner,
+        metrics: MetricRecorder,
     ): SolveInvestigationCommandHandler =
-        SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+        SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics)
 
     @Bean
     fun startAccusationCommandHandler(

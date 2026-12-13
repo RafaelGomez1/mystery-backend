@@ -12,6 +12,8 @@ import mystery.game.backend.investigation.events.fakes.FakeInvestigationEventRep
 import mystery.game.backend.investigation.events.fakes.FakeSequenceNumberAllocator
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
+import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric
+import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric.Outcome
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
@@ -21,6 +23,7 @@ import mystery.game.backend.investigation.investigation.fakes.FakeInvestigationR
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
+import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.mother.InvestigationIdMother
 import mystery.game.backend.shared.mother.UserIdMother
@@ -39,6 +42,7 @@ class AbandonInvestigationTest {
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
     private val phones = FakePhoneRepository()
+    private val metrics = FakeMetricRecorder()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -50,7 +54,7 @@ class AbandonInvestigationTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions)
+    private val handler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions, metrics)
 
     private val owner = UserIdMother.random()
     private val now = OffsetDateTime.parse("2030-03-01T10:00:00Z")
@@ -65,6 +69,7 @@ class AbandonInvestigationTest {
         clock.resetFake()
         phones.resetFake()
         transactions.resetFake()
+        metrics.resetFake()
     }
 
     private fun stored(investigation: Investigation): Investigation {
@@ -94,6 +99,7 @@ class AbandonInvestigationTest {
             repository.assertContains(investigation.abandon(now))
             repository.assertDoesNotContain(investigation)
             repository.assertCount(1)
+            metrics.assertRecorded(InvestigationFinishedMetric(Outcome.ABANDONED))
         }
 
     @Test
@@ -156,6 +162,7 @@ class AbandonInvestigationTest {
 
             repository.assertContains(investigation)
             events.assertEmpty()
+            metrics.assertNothingRecorded()
             allocator.assertNothingAllocated()
         }
 
@@ -198,6 +205,7 @@ class AbandonInvestigationTest {
 
             repository.assertEmpty()
             events.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -260,6 +268,18 @@ class AbandonInvestigationTest {
         }
 
     @Test
+    fun `an abandon whose transaction fails to commit counts nothing`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+            clock.willReturn(now, now)
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
+
+            metrics.assertNothingRecorded()
+        }
+
+    @Test
     fun `a failure recording the event propagates`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
@@ -269,5 +289,6 @@ class AbandonInvestigationTest {
             assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
 
             events.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 }

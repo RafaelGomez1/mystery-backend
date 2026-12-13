@@ -78,7 +78,7 @@ Still to do:
 3. API docs UI: `com.scalar.maven:scalar-webflux:0.11.0` (standalone, no springdoc) serves Scalar at
    `/scalar`, pointed at `/openapi.yaml` with `scalar.url`. `SecurityConfiguration` permits the docs
    paths and requires a JWT elsewhere. **Not yet run.** Scalar documents Spring Boot 3.x only; if 0.11.0
-   fails on Boot 4, try 0.6.60. The `local` profile holds dummy values (New Relic, JWK set URI).
+   fails on Boot 4, try 0.6.60. The `local` profile holds dummy values (OTLP endpoint, JWK set URI).
 3. Spring's test starters may bring Mockito transitively; `/verify` checks imports, so
    the rule is enforced on code, not on the classpath. Optionally exclude it.
 4. Added to `build.gradle.kts`, unresolved until the first build: `kotlin-faker:2.0.0-rc.13` (`testImplementation`, object mothers)

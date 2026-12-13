@@ -6,6 +6,7 @@ import mystery.game.backend.investigation.investigation.application.create.Creat
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Existing
 import mystery.game.backend.investigation.investigation.domain.HintCount
 import mystery.game.backend.investigation.investigation.domain.Investigation
+import mystery.game.backend.investigation.investigation.domain.InvestigationStartedMetric
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
@@ -25,6 +26,7 @@ import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
+import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
 import mystery.game.backend.investigation.board.fakes.FakeBoardRepository
@@ -50,6 +52,7 @@ class CreateInvestigationTest {
     private val phoneRepository = FakePhoneRepository()
     private val boardRepository = FakeBoardRepository()
     private val transactions = FakeTransactionRunner()
+    private val metrics = FakeMetricRecorder()
     private val handler =
         CreateInvestigationCommandHandler(
             repository,
@@ -60,6 +63,7 @@ class CreateInvestigationTest {
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
             OpenBoardCommandHandler(boardRepository),
+            metrics,
         )
 
     private val caseId = CaseIdMother.random()
@@ -79,6 +83,7 @@ class CreateInvestigationTest {
         phoneRepository.resetFake()
         boardRepository.resetFake()
         transactions.resetFake()
+        metrics.resetFake()
         caseRules.ownedBy(userId, caseId, outline)
     }
 
@@ -108,6 +113,27 @@ class CreateInvestigationTest {
             assertEquals(Ongoing(now), result.investigation.status)
             assertEquals(Progress(outline.firstStage().id, outline.firstStage().hints, HintCount.zero(), FailedAccusationsMother.none()), result.investigation.progress)
             repository.assertContains(expected)
+        }
+
+    @Test
+    fun `creating an investigation counts it as started`() =
+        runTest {
+            declareNewInvestigation("12345678")
+
+            handler.handle(command)
+
+            metrics.assertRecorded(InvestigationStartedMetric())
+        }
+
+    @Test
+    fun `an investigation whose transaction fails to commit is not counted as started`() =
+        runTest {
+            declareNewInvestigation("12345678")
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(command) }
+
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -282,6 +308,7 @@ class CreateInvestigationTest {
             assertFailsWith<CaseNotOwned> { handler.handle(stranger) }
 
             repository.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -292,6 +319,7 @@ class CreateInvestigationTest {
             caseRules.resetFake()
 
             assertEquals(Existing(active), handler.handle(command))
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -383,6 +411,7 @@ class CreateInvestigationTest {
 
             assertEquals(failure, thrown)
             phoneRepository.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test

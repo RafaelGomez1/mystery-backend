@@ -40,7 +40,9 @@ dependencies {
 
     implementation("com.scalar.maven:scalar-webflux:0.11.0")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
-    runtimeOnly("io.micrometer:micrometer-registry-new-relic")
+    implementation("io.micrometer:micrometer-registry-otlp")
+    // Required by Boot's OTLP metrics export (@ConditionalOnClass OpenTelemetryProperties); exports nothing by itself.
+    implementation("org.springframework.boot:spring-boot-opentelemetry")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-data-mongodb-reactive-test")
@@ -100,6 +102,27 @@ sourceSets.main {
     kotlin.srcDir(openApiOutputDir.map { it.dir("src/main/kotlin") })
 }
 
+// OpenTelemetry Java agent, shipped only in the container image: it sends traces and logs over OTLP (see jib.container).
+// Metrics are not its job: Micrometer exports them (management.otlp.metrics.export.*), so the image sets OTEL_METRICS_EXPORTER=none.
+val otelAgent: Configuration by configurations.creating { isTransitive = false }
+
+dependencies {
+    // Latest release on Maven Central as of 2026-12-13.
+    otelAgent("io.opentelemetry.javaagent:opentelemetry-javaagent:2.34.0")
+}
+
+val otelAgentDir = layout.buildDirectory.dir("jib-extra")
+
+val copyOtelAgent = tasks.register<Sync>("copyOtelAgent") {
+    from(otelAgent)
+    into(otelAgentDir.map { it.dir("otel") })
+    rename { "opentelemetry-javaagent.jar" }
+}
+
+tasks.matching { it.name in setOf("jib", "jibDockerBuild", "jibBuildTar") }.configureEach {
+    dependsOn(copyOtelAgent)
+}
+
 // Container image built without a Docker daemon. CI sets IMAGE_TAG to the commit SHA and the Docker Hub
 // credentials in DOCKERHUB_USER / DOCKERHUB_PASSWORD; locally Jib falls back to the docker credential helper.
 val imageTag = providers.environmentVariable("IMAGE_TAG").orElse("local").get()
@@ -125,11 +148,27 @@ jib {
             }
         }
     }
+    extraDirectories {
+        paths {
+            path {
+                setFrom(otelAgentDir)
+                into = "/"
+            }
+        }
+    }
     container {
         // Explicit: Jib would otherwise scan class files to find it.
         mainClass = "mystery.game.backend.MysteryApplicationKt"
         ports = listOf("8080")
-        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75", "-javaagent:/otel/opentelemetry-javaagent.jar")
+        // Defaults the runtime environment may override; the endpoint, headers and service name come from it.
+        environment =
+            mapOf(
+                "OTEL_METRICS_EXPORTER" to "none",
+                "OTEL_TRACES_EXPORTER" to "otlp",
+                "OTEL_LOGS_EXPORTER" to "otlp",
+                "OTEL_EXPORTER_OTLP_PROTOCOL" to "http/protobuf",
+            )
         user = "1000"
         creationTime.set("USE_CURRENT_TIMESTAMP")
     }
@@ -165,6 +204,8 @@ val integrationTestTask = tasks.register<Test>("integrationTest") {
     testClassesDirs = integrationTest.output.classesDirs
     classpath = integrationTest.runtimeClasspath
     shouldRunAfter(tasks.test)
+    // DUMMY OTLP header, read from the environment like in a real deployment; proves the export carries it.
+    environment("OTEL_EXPORTER_OTLP_HEADERS", "api-key=dummy-test-key")
 }
 
 // End-to-end tests: the whole application on a random port, called over HTTP; happy-path journeys only.

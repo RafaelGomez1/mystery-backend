@@ -147,7 +147,9 @@ class UserConfirmer(private val repository: UserRepository) {
 - `config`: one `@Configuration` class per module named `<Module>Dependencies` (`UserDependencies`,
   `SharedDependencies`) that declares **every bean of that module**: the port adapters (for example
   `MongoUserRepository(jpaUserRepository)`, returned as the port type) and the command/query handlers (built from
-  the ports). Adapters carry no `@Component`; this class is the only place `@Bean` appears.
+  the ports). Adapters carry no `@Component`; this class is the only place `@Bean` appears. One exception in `shared/config`:
+  `MetricDependencies` declares the `MetricRecorder` adapter apart from `SharedDependencies`, because the `@DataMongoTest`
+  slice of the adapter tests imports `SharedDependencies` and has no `MeterRegistry`; do not fold it back.
 ```kotlin
 @Configuration
 class UserDependencies {
@@ -178,7 +180,14 @@ class UserDependencies {
   keeps its own validation and exceptions. Query handlers of a sibling may be used the same way for reads. Use this
   only between modules of the same context; across contexts keep using application-level ports or domain events.
 - Shared kernel in `shared` stays tiny: ids/base types, error contracts, observability, security, and the cross-cutting
-  driven ports every module needs (`Clock`, `IdGenerator`, `TransactionRunner`).
+  driven ports every module needs (`Clock`, `IdGenerator`, `TransactionRunner`, `MetricRecorder`).
+- **Custom metrics**: one class per metric, in the `domain` package of the module that owns it, extending `CounterMetric`
+  (`shared/metric`) with its name (`mystery.<plural resource>.<event>`, dotted, for example `mystery.investigations.started`), description and tags, for example
+  `CasePurchasedMetric(genre)`. The use case records it through the `MetricRecorder` port (`metrics.record(...)`) **after**
+  `inTransaction { ... }` returns, and only when something changed (an idempotent no-op records nothing). Tags are
+  low-cardinality only: an enum or sealed value, never an id, a user, a code or free text. `MicrometerMetricRecorder`
+  (`shared/micrometer`) is the only adapter; a new metric type (timer, gauge) is added to the sealed `Metric` with its
+  first production caller.
 - **Atomic multi-write use cases** (several writes that must commit together, such as a producer's own writes plus the
   events it records) run inside `TransactionRunner.inTransaction { ... }`, never `@Transactional` (no Spring in
   `application`; a use case built with `X(dependencies)` is not a bean, so the annotation would be ignored). The runner
@@ -235,3 +244,4 @@ class UserDependencies {
 - `try/catch`, `runCatching` or `ResponseEntity<*>`/`ResponseEntity<Any>` in a controller.
 - An `<Model>ExceptionHandler` missing a subclass, using `else`, or lacking highest precedence over the global handler.
 - Stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code.
+- Main code importing Micrometer (`io.micrometer.*`) outside `shared/micrometer` or `shared/config`, a metric recorded inside a transaction block, or a metric tag holding an id, user data or free text.

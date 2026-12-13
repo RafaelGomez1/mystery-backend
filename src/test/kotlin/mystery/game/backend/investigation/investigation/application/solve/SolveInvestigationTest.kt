@@ -12,6 +12,8 @@ import mystery.game.backend.investigation.events.mother.InvestigationEventPayloa
 import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.Investigation
+import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric
+import mystery.game.backend.investigation.investigation.domain.InvestigationFinishedMetric.Outcome
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.Progress
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
@@ -38,6 +40,7 @@ import mystery.game.backend.investigation.phone.application.receive.ReceivePhone
 import mystery.game.backend.investigation.phone.fakes.FakePhoneRepository
 import mystery.game.backend.shared.fakes.FakeClock
 import mystery.game.backend.shared.fakes.FakeIdGenerator
+import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import mystery.game.backend.shared.fakes.FakeTransactionRunner
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.InvestigationIdMother
@@ -64,6 +67,7 @@ class SolveInvestigationTest {
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
     private val phones = FakePhoneRepository()
+    private val metrics = FakeMetricRecorder()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -75,7 +79,7 @@ class SolveInvestigationTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+    private val handler = SolveInvestigationCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
@@ -99,6 +103,7 @@ class SolveInvestigationTest {
         clock.resetFake()
         phones.resetFake()
         transactions.resetFake()
+        metrics.resetFake()
         ownCase()
     }
 
@@ -166,6 +171,17 @@ class SolveInvestigationTest {
         }
 
     @Test
+    fun `a correct accusation counts the investigation as finished solved`() =
+        runTest {
+            val investigation = onLastStage()
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation, ada.value))
+
+            metrics.assertRecorded(InvestigationFinishedMetric(Outcome.SOLVED))
+        }
+
+    @Test
     fun `a correct accusation records accusation succeeded carrying the character then investigation ended`() =
         runTest {
             val investigation = onLastStage()
@@ -215,6 +231,7 @@ class SolveInvestigationTest {
             assertNotNull(repository.find(FindInvestigationCriteria.ActiveByUserAndCase(owner, caseId)))
             repository.assertContains(investigation.copyWith(investigation.status, withFailures(investigation, 1, listOf(bob))))
             repository.assertCount(1)
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -260,6 +277,7 @@ class SolveInvestigationTest {
             events.assertCount(4)
             events.assertContains(event(investigation, exhausted(dave), SequenceNumber.first().next().next()))
             events.assertContains(event(investigation, ended(), SequenceNumber.first().next().next().next()))
+            metrics.assertRecorded(InvestigationFinishedMetric(Outcome.EXHAUSTED))
         }
 
     @Test
@@ -351,6 +369,7 @@ class SolveInvestigationTest {
 
             repository.assertContains(investigation)
             events.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -426,6 +445,7 @@ class SolveInvestigationTest {
 
             repository.assertEmpty()
             events.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -531,6 +551,42 @@ class SolveInvestigationTest {
             assertFailsWith<IllegalStateException> { handler.handle(command(investigation, bob.value)) }
 
             events.assertEmpty()
+        }
+
+    @Test
+    fun `a correct accusation whose transaction fails to commit counts nothing`() =
+        runTest {
+            val investigation = onLastStage()
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+            clock.willReturn(now, now)
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation, ada.value)) }
+
+            metrics.assertNothingRecorded()
+        }
+
+    @Test
+    fun `the accusation that exhausts the attempts counts nothing when its transaction fails to commit`() =
+        runTest {
+            val investigation = onLastStage(failures = 2)
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+            clock.willReturn(now, now)
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation, bob.value)) }
+
+            metrics.assertNothingRecorded()
+        }
+
+    @Test
+    fun `a correct accusation whose events fail to record counts nothing`() =
+        runTest {
+            val investigation = onLastStage()
+            events.shouldFailOnSaveWith(IllegalStateException("database down"))
+            clock.willReturn(now, now)
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation, ada.value)) }
+
+            metrics.assertNothingRecorded()
         }
 
     @Test

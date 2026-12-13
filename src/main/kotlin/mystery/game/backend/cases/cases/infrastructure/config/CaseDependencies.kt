@@ -14,6 +14,7 @@ import mystery.game.backend.cases.cases.infrastructure.database.JpaCaseRepositor
 import mystery.game.backend.cases.cases.infrastructure.database.MongoCaseRepository
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
+import mystery.game.backend.shared.metric.MetricRecorder
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -62,5 +63,6 @@ class CaseDependencies {
         catalogue: CatalogueCaseRepository,
         idGenerator: IdGenerator,
         clock: Clock,
-    ): PurchaseCaseCommandHandler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock)
+        metrics: MetricRecorder,
+    ): PurchaseCaseCommandHandler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock, metrics)
 }

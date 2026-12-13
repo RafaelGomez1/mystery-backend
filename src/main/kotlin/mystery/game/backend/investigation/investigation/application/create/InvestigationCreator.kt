@@ -11,6 +11,7 @@ import mystery.game.backend.investigation.investigation.domain.ExistsInvestigati
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ActiveByUserAndCase
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
+import mystery.game.backend.investigation.investigation.domain.InvestigationStartedMetric
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
 import mystery.game.backend.investigation.investigation.domain.exception.DisplayCodeGenerationExhausted
 import mystery.game.backend.investigation.board.application.open.OpenBoardCommand
@@ -20,6 +21,7 @@ import mystery.game.backend.investigation.phone.application.open.OpenPhoneComman
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.metric.MetricRecorder
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class InvestigationCreator(
@@ -31,6 +33,7 @@ class InvestigationCreator(
     private val transactions: TransactionRunner,
     private val openPhone: OpenPhoneCommandHandler,
     private val openBoard: OpenBoardCommandHandler,
+    private val metrics: MetricRecorder,
 ) {
     suspend operator fun invoke(
         caseId: CaseId,
@@ -55,6 +58,7 @@ class InvestigationCreator(
             openPhone.handle(OpenPhoneCommand(investigation.id.value.toString()))
             openBoard.handle(OpenBoardCommand(investigation.id.value.toString()))
         }
+        metrics.record(InvestigationStartedMetric())
         return CreateInvestigationResult.Created(investigation)
     }
 

@@ -38,6 +38,7 @@ import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.shared.transaction.TransactionRunner
+import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.OffsetDateTime
@@ -69,7 +70,7 @@ class SolveInvestigationAtomicityTest(
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = SolveInvestigationCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
+    private val handler = SolveInvestigationCommandHandler(investigations, caseRules, recordEvents, clock, transactions, FakeMetricRecorder())
     private val lastStage = StageIdMother.random()
     private val culprit = CharacterIdMother.of("ada")
     private val innocent = CharacterIdMother.of("bob")

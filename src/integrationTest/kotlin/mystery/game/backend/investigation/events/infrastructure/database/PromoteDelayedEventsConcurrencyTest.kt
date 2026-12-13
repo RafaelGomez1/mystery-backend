@@ -38,6 +38,7 @@ import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.transaction.TransactionRunner
+import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.OffsetDateTime
@@ -58,7 +59,7 @@ class PromoteDelayedEventsConcurrencyTest(
 ) : AbstractMongoAdapterTest() {
     private val promote = PromoteDueDelayedEventsCommandHandler(delayedEvents, events, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val abandon = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
+    private val abandon = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions, FakeMetricRecorder())
 
     @Test
     fun `promoting a due event records it and removes it`() = runBlocking(Dispatchers.Default) {

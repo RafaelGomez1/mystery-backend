@@ -29,6 +29,7 @@ import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.transaction.TransactionRunner
+import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.OffsetDateTime
@@ -49,7 +50,7 @@ class AbandonInvestigationAtomicityTest(
     @Autowired transactions: TransactionRunner,
 ) : AbstractMongoAdapterTest() {
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val handler = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
+    private val handler = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions, FakeMetricRecorder())
 
     @Test
     fun `abandoning stores the canceled investigation and its canceled event together`() = runTest {

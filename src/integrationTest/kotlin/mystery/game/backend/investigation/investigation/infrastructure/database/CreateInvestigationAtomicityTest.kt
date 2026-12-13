@@ -24,6 +24,7 @@ import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.UserIdMother
 import mystery.game.backend.shared.transaction.TransactionRunner
+import mystery.game.backend.shared.fakes.FakeMetricRecorder
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertEquals
@@ -104,6 +105,7 @@ class CreateInvestigationAtomicityTest(
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
             OpenBoardCommandHandler(boardRepository),
+            FakeMetricRecorder(),
         )
 
     private fun command() = CreateInvestigationCommand(caseId.value.toString(), userId.value.toString())
