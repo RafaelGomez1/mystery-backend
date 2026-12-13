@@ -89,6 +89,10 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                         caseReference = CaseReferenceMother.of(FIRST_REFERENCE),
                         title = CaseTitleMother.of("The Manor"),
                         price = PriceMother.of(1999, "EUR"),
+                        genre = GenreMother.of("MURDER"),
+                        difficulty = DifficultyMother.of("MEDIUM"),
+                        players = PlayerCountMother.of(2, 5),
+                        duration = EstimatedDurationMother.of(90),
                     ),
                 ),
             )
@@ -97,7 +101,7 @@ class SearchCatalogueCasesControllerTest : AbstractControllerTest() {
                 .expectStatus().isOk
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
                 .expectBody().json(
-                    """[{"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}}]""",
+                    """[{"id": "$FIRST_ID", "caseReference": "$FIRST_REFERENCE", "title": "The Manor", "price": {"amountMinor": 1999, "currency": "EUR"}, "genre": "MURDER", "difficulty": "MEDIUM", "players": {"min": 2, "max": 5}, "durationMinutes": 90}]""",
                     JsonCompareMode.STRICT,
                 )
         }

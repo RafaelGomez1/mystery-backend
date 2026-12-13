@@ -82,7 +82,7 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
         JSONAssert.assertEquals(expectedListing, listedCatalogue(user, catalogueCaseId).toJSONString(), JSONCompareMode.STRICT)
 
         val found =
-            operator.get().uri("/v1/api/catalogue/cases/$catalogueCaseId")
+            user.get().uri("/v1/api/catalogue/cases/$catalogueCaseId")
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)
