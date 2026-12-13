@@ -1,6 +1,7 @@
 package mystery.game.backend.investigation.members.infrastructure.config
 
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
+import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InviteCodeSigner
 import mystery.game.backend.investigation.members.application.authenticate.AuthenticateMemberQueryHandler
@@ -18,6 +19,7 @@ import mystery.game.backend.investigation.members.infrastructure.generator.Secur
 import mystery.game.backend.investigation.members.infrastructure.generator.SecureRandomNameGenerator
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.IdGenerator
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -54,8 +56,10 @@ class MembersDependencies {
         clock: Clock,
         transactionRunner: TransactionRunner,
         recordEvents: RecordInvestigationEventsCommandHandler,
+        caseRules: CaseRules,
+        observability: InvestigationObservability,
     ): RegisterDisplayCommandHandler =
-        RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents)
+        RegisterDisplayCommandHandler(members, investigations, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents, caseRules, observability)
 
     @Bean
     fun registerDetectiveCommandHandler(
@@ -68,6 +72,8 @@ class MembersDependencies {
         clock: Clock,
         transactionRunner: TransactionRunner,
         recordEvents: RecordInvestigationEventsCommandHandler,
+        caseRules: CaseRules,
+        observability: InvestigationObservability,
     ): RegisterDetectiveCommandHandler =
         RegisterDetectiveCommandHandler(
             members,
@@ -79,6 +85,8 @@ class MembersDependencies {
             clock,
             transactionRunner,
             recordEvents,
+            caseRules,
+            observability,
         )
 
     @Bean

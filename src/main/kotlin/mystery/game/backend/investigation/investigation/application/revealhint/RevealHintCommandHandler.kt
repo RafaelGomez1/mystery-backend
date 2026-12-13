@@ -12,6 +12,7 @@ import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class RevealHintCommandHandler(
@@ -20,8 +21,9 @@ class RevealHintCommandHandler(
     recordEvents: RecordInvestigationEventsCommandHandler,
     clock: Clock,
     transactions: TransactionRunner,
+    observability: InvestigationObservability,
 ) {
-    private val revealer = HintRevealer(repository, caseRules, recordEvents, clock, transactions)
+    private val revealer = HintRevealer(repository, caseRules, recordEvents, clock, transactions, observability)
 
     suspend fun handle(command: RevealHintCommand) {
         val id = InvestigationId.createOrElse(command.investigationId) { InvalidInvestigationId(command.investigationId) }

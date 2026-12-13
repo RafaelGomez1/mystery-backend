@@ -13,12 +13,14 @@ import mystery.game.backend.shared.id.CaseId
 import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.observability.CaseObservability
 
 class CasePurchaser(
     private val repository: CaseRepository,
     private val catalogue: CatalogueCaseRepository,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
+    private val observability: CaseObservability,
 ) {
     suspend operator fun invoke(
         ownerId: UserId,
@@ -43,6 +45,7 @@ class CasePurchaser(
                 phoneEvents = offered.phoneEvents,
             )
         repository.save(case)
+        observability.recordCasePurchased(case.genre, ownerId, case.caseReference)
         return Purchased(case.id)
     }
 }

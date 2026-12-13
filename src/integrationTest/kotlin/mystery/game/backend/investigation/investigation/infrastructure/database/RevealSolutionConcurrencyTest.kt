@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -48,6 +49,7 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class RevealSolutionConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -61,7 +63,7 @@ class RevealSolutionConcurrencyTest(
 ) : AbstractMongoAdapterTest() {
     private val caseRules = FakeCaseRules()
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val handler = RevealSolutionCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
+    private val handler = RevealSolutionCommandHandler(investigations, caseRules, recordEvents, clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
     private val stage: StageId = StageIdMother.random()
 
     @Test

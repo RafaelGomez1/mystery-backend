@@ -1,7 +1,8 @@
 # Claude Code harness (mystery backend)
 
 Run `claude` from the repository root. Rules live in `CLAUDE.md` and `.claude/rules/`;
-workflows are skills; specialist roles are agents. No Python, MCP servers or API keys needed.
+workflows and know-how are skills run by the main session; the only agent is the independent reviewer.
+No Python, MCP servers or API keys needed.
 
 ## Principles encoded here
 
@@ -14,14 +15,17 @@ workflows are skills; specialist roles are agents. No Python, MCP servers or API
 
 | Command | Purpose |
 | --- | --- |
-| `/grill-me <request>` | Read-only plan (paths, ports, tests, acceptance criteria) after an interview (`grilling` skill) that settles the open design decisions |
-| `/model-domain <feature>` | Read-only DDD model via the `domain-modeler` agent |
-| `/implement-feature <request>` | Domain, application, fakes/tests, adapters, review, verify |
-| `/review [base ref]` | Read-only adversarial review via `architecture-reviewer` |
-| `/verify [scope\|full]` | Static rule checks plus unit and integration tests |
+| `/grill-me <request>` | Interview (`grilling` skill, `model-domain` when behavior is involved) that settles the open design decisions, then writes the plan to `docs/plans/<yyyy-mm-dd>-<slug>.md` |
+| `/implement-feature <plan file\|request>` | Test-first in vertical slices (handler, controller, adapter, E2E), then loops through `verify full` and the reviewer agent (at most 2 passes) until clean; stops and asks on decisions outside the plan or after 3 failed fix attempts; reports refactor candidates without applying them |
+| `/review [base ref]` | Read-only adversarial review via the `architecture-reviewer` agent |
+| `/verify [scope\|full]` | Static rule checks plus unit, integration and E2E tests |
+| `/systematic-debugging` | Root cause before any fix; also loads by itself on any failure |
 
-Focused skills load automatically when relevant: `domain-patterns`, `testing-with-fakes`,
-`adapter-testing`, `controller-testing`, `e2e-testing`, `test-mothers`, `mongo-persistence`, `web-api`, `outbound-client`.
+Typical flow: `/grill-me <feature>`, then `/implement-feature docs/plans/<file>.md`, then decide on the reported refactor candidates.
+
+Skills that load automatically when relevant: `model-domain`, `domain-patterns`, `testing-with-fakes`, `test-mothers`,
+`adapter-testing`, `controller-testing`, `e2e-testing`, `mongo-persistence`, `web-api`, `outbound-client`, `verify`,
+`systematic-debugging`, `grilling`.
 
 Package layout under `infrastructure` is enforced by `/verify`: `rest/<operation>/`, `database/`, `client/`, `config/`.
 
@@ -30,22 +34,24 @@ Package layout under `infrastructure` is enforced by `/verify`: `rest/<operation
 | Kind of instruction | Location |
 | --- | --- |
 | Applies to every task, one or two lines | `CLAUDE.md` |
-| Convention for certain files (loads by path) | `.claude/rules/*.md` (`architecture`, `error-handling`, `testing`) |
-| Templates and how-to with code | `.claude/skills/*` |
-| Checklist for a specialist | `.claude/agents/*` |
+| Convention for certain files (loads by path); the single source of truth | `.claude/rules/*.md` (`architecture`, `error-handling`, `testing`, `api-urls`) |
+| Procedures, templates and how-to with code | `.claude/skills/*` |
+| Independent review in a fresh, read-only context | `.claude/agents/architecture-reviewer.md` |
 | Must be enforced mechanically | `/verify` greps, future ArchUnit tests or hooks |
 
-## Agents
+## Why one agent
 
-| Agent | Writes code? | Role |
-| --- | --- | --- |
-| `domain-modeler` | no | Aggregates, value objects, invariants, events, use cases, ports |
-| `architecture-reviewer` | no | Tries to break the change against architecture and testing rules |
-| `test-engineer` | tests only | Fakes, test mothers, application behavior tests |
-| `adapter-engineer` | `infrastructure/**`, `src/integrationTest/**`, `src/e2eTest/**` | Web, Mongo and HTTP adapters, wiring, controller, adapter and E2E tests |
+Work that depends on the conversation (modeling, tests, adapters) runs in the main session through skills, so design
+decisions are never lost in a hand-off. The reviewer stays an agent: it must not see the reasoning behind the change,
+it must be read-only (its `tools` list enforces that), and `/implement-feature` must be able to spawn it on its own.
+Pass it the diff: it cannot see the conversation.
 
-Domain and application code is written by the main session so design decisions stay in one
-place. Subagents do not see the conversation: always pass them the files or diff.
+## Sources
+
+- `grilling`: vendored from `mattpocock/skills` (see `skills-lock.json`). `grill-me` started there and is now local.
+- Test-first loop and "what a good test is": adapted from the ideas of `mattpocock/skills` `tdd`, not vendored
+  (its boundary mocking and per-task seams conflict with the Fakes rule and our fixed seams).
+- `systematic-debugging`: from Jesse Vincent's superpowers skills (MIT, `LICENSE` in the skill), with a project section.
 
 ## Build setup
 
@@ -72,7 +78,7 @@ Still to do:
 3. API docs UI: `com.scalar.maven:scalar-webflux:0.11.0` (standalone, no springdoc) serves Scalar at
    `/scalar`, pointed at `/openapi.yaml` with `scalar.url`. `SecurityConfiguration` permits the docs
    paths and requires a JWT elsewhere. **Not yet run.** Scalar documents Spring Boot 3.x only; if 0.11.0
-   fails on Boot 4, try 0.6.60. The `local` profile holds dummy values (New Relic, JWK set URI).
+   fails on Boot 4, try 0.6.60. The `local` profile holds dummy values (OTLP endpoint, JWK set URI).
 3. Spring's test starters may bring Mockito transitively; `/verify` checks imports, so
    the rule is enforced on code, not on the classpath. Optionally exclude it.
 4. Added to `build.gradle.kts`, unresolved until the first build: `kotlin-faker:2.0.0-rc.13` (`testImplementation`, object mothers)

@@ -10,6 +10,7 @@ import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class RevealSolutionCommandHandler(
@@ -18,8 +19,9 @@ class RevealSolutionCommandHandler(
     recordEvents: RecordInvestigationEventsCommandHandler,
     clock: Clock,
     transactions: TransactionRunner,
+    observability: InvestigationObservability,
 ) {
-    private val revealer = SolutionRevealer(repository, caseRules, recordEvents, clock, transactions)
+    private val revealer = SolutionRevealer(repository, caseRules, recordEvents, clock, transactions, observability)
 
     suspend fun handle(command: RevealSolutionCommand) {
         val id = InvestigationId.createOrElse(command.investigationId) { InvalidInvestigationId(command.investigationId) }

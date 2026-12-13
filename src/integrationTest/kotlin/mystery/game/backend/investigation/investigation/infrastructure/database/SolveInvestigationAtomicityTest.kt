@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.AccusationAttemptsExhausted
@@ -46,6 +47,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class SolveInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -69,7 +71,7 @@ class SolveInvestigationAtomicityTest(
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = SolveInvestigationCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
+    private val handler = SolveInvestigationCommandHandler(investigations, caseRules, recordEvents, clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
     private val lastStage = StageIdMother.random()
     private val culprit = CharacterIdMother.of("ada")
     private val innocent = CharacterIdMother.of("bob")

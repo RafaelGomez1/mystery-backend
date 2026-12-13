@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.InvestigationId
 import mystery.game.backend.shared.id.UserId
+import mystery.game.backend.shared.observability.InvestigationObservability
 import mystery.game.backend.shared.transaction.TransactionRunner
 
 class InvestigationAbandoner(
@@ -15,18 +16,24 @@ class InvestigationAbandoner(
     private val recordEvents: RecordInvestigationEventsCommandHandler,
     private val clock: Clock,
     private val transactions: TransactionRunner,
+    private val observability: InvestigationObservability,
 ) {
     suspend operator fun invoke(
         id: InvestigationId,
         ownerId: UserId,
     ) {
-        transactions.inTransaction {
-            val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
-            val abandoned = investigation.abandon(clock.now())
-            if (abandoned != investigation) {
-                repository.save(abandoned)
-                recordEvents.handle(listOf(RecordInvestigationCanceled(id.value.toString())), ownerId.value.toString())
+        val at = clock.now()
+        val canceled =
+            transactions.inTransaction {
+                val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
+                val abandoned = investigation.abandon(at)
+                val changed = abandoned != investigation
+                if (changed) {
+                    repository.save(abandoned)
+                    recordEvents.handle(listOf(RecordInvestigationCanceled(id.value.toString())), ownerId.value.toString())
+                }
+                changed
             }
-        }
+        if (canceled) observability.recordInvestigationAbandoned(id, ownerId, at)
     }
 }

@@ -78,6 +78,8 @@ import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class RevealHintTest {
     private val repository = FakeInvestigationRepository()
@@ -89,6 +91,7 @@ class RevealHintTest {
     private val delayedEvents = FakeDelayedEventRepository()
     private val ids = FakeIdGenerator()
     private val phones = FakePhoneRepository()
+    private val metrics = RecordedMetrics()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -100,10 +103,11 @@ class RevealHintTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions)
+    private val handler = RevealHintCommandHandler(repository, caseRules, recordEvents, clock, transactions, metrics.investigations)
 
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
+    private val caseReference = CaseReferenceMother.random()
     private val currentStage = StageIdMother.of("stage-current")
     private val otherStage = StageIdMother.of("stage-other")
     private val hint = HintIdMother.random()
@@ -133,6 +137,8 @@ class RevealHintTest {
         delayedEvents.resetFake()
         ids.resetFake()
         caseRules.withPhoneEvents(owner, caseId, hintTrigger(), emptyList())
+        metrics.reset()
+        caseRules.withCaseReference(owner, caseId, caseReference)
     }
 
     private fun ongoing(progress: Progress = ProgressMother.random(currentStage, stageHints, HintCount.zero())): Investigation =
@@ -271,6 +277,53 @@ class RevealHintTest {
             events.assertContains(revealedEvent(investigation, SequenceNumber.first(), hint, 1))
             events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondHint, 2))
             events.assertContains(revealedEvent(investigation, SequenceNumber.first().next().next(), thirdHint, 3))
+        }
+
+    @Test
+    fun `revealing a hint counts it as used in its stage`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation))
+
+            metrics.assertRecorded(
+                "mystery.investigations.hint-used",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to caseReference.value,
+                "stage-id" to currentStage.value,
+            )
+        }
+
+    @Test
+    fun `revealing a hint already revealed counts it as used only once`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now, now)
+
+            handler.handle(command(investigation))
+            handler.handle(command(investigation))
+
+            metrics.assertRecorded(
+                "mystery.investigations.hint-used",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to caseReference.value,
+                "stage-id" to currentStage.value,
+            )
+        }
+
+    @Test
+    fun `a hint whose transaction fails to commit is not counted as used`() =
+        runTest {
+            val investigation = ongoing()
+            clock.willReturn(now, now)
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
+
+            metrics.assertNothingRecorded()
         }
 
     @Test

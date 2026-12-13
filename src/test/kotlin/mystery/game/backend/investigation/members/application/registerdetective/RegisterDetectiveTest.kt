@@ -39,6 +39,9 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class RegisterDetectiveTest {
     private val members = FakeMemberRepository()
@@ -53,6 +56,8 @@ class RegisterDetectiveTest {
     private val delayedEvents = FakeDelayedEventRepository()
     private val allocator = FakeSequenceNumberAllocator()
     private val phones = FakePhoneRepository()
+    private val caseRules = FakeCaseRules()
+    private val metrics = RecordedMetrics()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -64,10 +69,11 @@ class RegisterDetectiveTest {
             transactionRunner,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents)
+    private val handler = RegisterDetectiveCommandHandler(members, investigations, signer, nameGenerator, tokenGenerator, idGenerator, clock, transactionRunner, recordEvents, caseRules, metrics.investigations)
 
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
     private val validUntil = now.plusMinutes(10)
+    private val caseReference = CaseReferenceMother.random()
     private val firstId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
     private val secondId = UUID.fromString("0c9d1b34-8a52-4f6e-b7d3-5e2a9c1f4b68")
 
@@ -85,10 +91,13 @@ class RegisterDetectiveTest {
         tokenGenerator.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
+        caseRules.resetFake()
+        metrics.reset()
     }
 
     private fun stored(investigation: Investigation): Investigation {
         investigations.elements[investigation.id] = investigation
+        caseRules.withCaseReference(investigation.userId, investigation.caseId, caseReference)
         return investigation
     }
 
@@ -269,6 +278,49 @@ class RegisterDetectiveTest {
 
             assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
             members.assertEmpty()
+        }
+
+    @Test
+    fun `registering a detective counts a member joined to the investigation`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing())
+            val code = signer.sign(investigation.id, validUntil)
+            nameGenerator.willReturn(listOf(DetectiveNameMother.of("Sherlock")))
+            declareRegistration(firstId)
+
+            handler.handle(RegisterDetectiveCommand(code.value))
+
+            metrics.assertRecorded(
+                "mystery.investigations.member-joined",
+                "investigation-id" to investigation.id.value.toString(),
+                "case-reference" to caseReference.value,
+            )
+        }
+
+    @Test
+    fun `an invite code of an investigation whose case is gone is not joinable and nothing is counted`() =
+        runTest {
+            val investigation = InvestigationMother.ongoing()
+            investigations.elements[investigation.id] = investigation
+            val code = signer.sign(investigation.id, validUntil)
+            clock.willReturn(now, now)
+
+            assertFailsWith<InvestigationNotJoinable> { handler.handle(RegisterDetectiveCommand(code.value)) }
+            members.assertEmpty()
+            metrics.assertNothingRecorded()
+        }
+
+    @Test
+    fun `a detective whose transaction fails to commit is not counted`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing())
+            val code = signer.sign(investigation.id, validUntil)
+            nameGenerator.willReturn(listOf(DetectiveNameMother.of("Sherlock")))
+            declareRegistration(firstId)
+            transactionRunner.failOnCommitWith(IllegalStateException("commit failed"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(RegisterDetectiveCommand(code.value)) }
+            metrics.assertNothingRecorded()
         }
 
     @Test

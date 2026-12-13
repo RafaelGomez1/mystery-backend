@@ -33,7 +33,9 @@ paths:
 - Live in `src/test/kotlin/.../<context>/<module>/fakes/` (existing: `shared/fakes`), named `Fake<Port>`:
   aggregate repositories are `Fake<Aggregate>Repository` and implement the port **and**
   `FakeRepository<ID, T>` (`shared/fakes/FakeRepository.kt`); others are standalone (`FakeClock`,
-  `FakeIdGenerator`, `FakeDomainEventPublisher`, `FakeNotificationSender`). Test mothers live in
+  `FakeIdGenerator`, `FakeDomainEventPublisher`, `FakeNotificationSender`). The `<Area>Observability` metric classes are the one
+  dependency without a port or a Fake (`.claude/rules/architecture.md`): tests build them over a `SimpleMeterRegistry` through
+  `RecordedMetrics` (`shared/observability`). Test mothers live in
   `<context>/<module>/mother` (existing: `shared/mother/ClockMother`). See the `testing-with-fakes` skill.
 - Deterministic: no real clock, no random ids, no sleeping. `FakeClock` and `FakeIdGenerator` are
   queue-style: the test declares the values first (`clock.willReturn(...)`, `ids.generateIds(...)` or
@@ -104,8 +106,10 @@ paths:
   - No cleanup of collections: each test uses its own unique mother data.
   - **Transactions** are proven against real Mongo (the Testcontainers `MongoDBContainer().withReplicaSet()`; a standalone container fails with "Transaction numbers are only allowed on a replica set member") with the real `TransactionRunner`:
     commit, rollback of every write (including counters), nested joining, bounded retry on a transient error, no retry
-    on anything else. Application tests use `FakeTransactionRunner` (shared/fakes), which only runs the block and counts
-    transactions; it does not simulate rollback, so never assert rollback with Fakes.
+    on anything else. Application tests use `FakeTransactionRunner` (shared/fakes), which runs the block and counts
+    transactions; it does not simulate rollback, so never assert rollback with Fakes. Its `failOnCommitWith(error)` throws
+    after the outermost block returns (nested calls join, as with the real runner), to prove that work meant to happen only
+    after a commit (recording a metric) does not happen when the commit fails.
 - **Outbound HTTP clients**: WireMock stubs the remote service. Cover success, 4xx, 5xx, timeout,
   malformed body, and request shape (path, headers, auth, body).
 - **Wiring smoke test**: one `@SpringBootTest` that boots the full context with Testcontainers to
@@ -143,6 +147,18 @@ The real application on a random port, called over HTTP like a client. See the `
 - Request bodies and expected responses are **JSON files** in `src/e2eTest/resources/<context>/{requests,responses}`,
   loaded with `FileLoaderForTest` (placeholders `{{name}}` replaced from pairs), never inline strings. Generated
   values are not in the file. Each test asserts payloads itself with JSONAssert.
+
+## What a good test is
+
+- **Behavior through a fixed seam.** Tests sit only at the four seams above: the command/query handler, the WebFlux
+  slice, an adapter through its port, the public API in E2E. A test reads like a specification of what the system does
+  (`an accusation after the investigation ended is rejected`), not of how.
+- **No tautologies.** The expected value comes from an independent source (a literal, a worked example, the spec),
+  never recomputed with the logic under test.
+- **No side channels.** Assert what the seam exposes: the handler's result, the fake's assertion functions, the HTTP
+  response, the port. Never reach past it (private functions, internal collaborators, the database behind a port).
+- **Written first.** New behavior starts with a failing test at its seam, one test and one minimal change at a time
+  (`/implement-feature`).
 
 ## Quality bar
 

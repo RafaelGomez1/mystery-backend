@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.DelayedEvent
@@ -49,6 +50,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class UnlockNextStageAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -62,7 +64,7 @@ class UnlockNextStageAtomicityTest(
 ) : AbstractMongoAdapterTest() {
     private val caseRules = FakeCaseRules()
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val handler = UnlockNextStageCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
+    private val handler = UnlockNextStageCommandHandler(investigations, caseRules, recordEvents, clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
     private val first: StageId = StageIdMother.random()
     private val second: StageId = StageIdMother.random()
 
@@ -124,7 +126,7 @@ class UnlockNextStageAtomicityTest(
     fun `a failing delayed event write rolls back the unlocked stage and its event`() = runTest {
         val investigation = investigationWithRevealedSolution()
         caseRules.withPhoneEvents(investigation.userId, investigation.caseId, PhoneTrigger.StageUnlocked(second), phoneEvents())
-        val failing = UnlockNextStageCommandHandler(investigations, caseRules, failingRecordEvents(), clock, transactions)
+        val failing = UnlockNextStageCommandHandler(investigations, caseRules, failingRecordEvents(), clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
 
         assertFailsWith<IllegalStateException> { failing.handle(commandFor(investigation)) }
 

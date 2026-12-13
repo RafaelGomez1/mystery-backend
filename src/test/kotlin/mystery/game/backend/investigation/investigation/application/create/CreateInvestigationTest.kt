@@ -40,6 +40,8 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class CreateInvestigationTest {
     private val repository = FakeInvestigationRepository()
@@ -50,6 +52,7 @@ class CreateInvestigationTest {
     private val phoneRepository = FakePhoneRepository()
     private val boardRepository = FakeBoardRepository()
     private val transactions = FakeTransactionRunner()
+    private val metrics = RecordedMetrics()
     private val handler =
         CreateInvestigationCommandHandler(
             repository,
@@ -60,11 +63,13 @@ class CreateInvestigationTest {
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
             OpenBoardCommandHandler(boardRepository),
+            metrics.investigations,
         )
 
     private val caseId = CaseIdMother.random()
     private val userId = UserIdMother.random()
     private val outline = CaseOutlineMother.random()
+    private val caseReference = CaseReferenceMother.random()
     private val command = CreateInvestigationCommand(caseId.value.toString(), userId.value.toString())
     private val newId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
     private val now = OffsetDateTime.parse("2026-03-01T10:00:00Z")
@@ -79,7 +84,9 @@ class CreateInvestigationTest {
         phoneRepository.resetFake()
         boardRepository.resetFake()
         transactions.resetFake()
+        metrics.reset()
         caseRules.ownedBy(userId, caseId, outline)
+        caseRules.withCaseReference(userId, caseId, caseReference)
     }
 
     private fun declareNewInvestigation(vararg codes: String) {
@@ -108,6 +115,32 @@ class CreateInvestigationTest {
             assertEquals(Ongoing(now), result.investigation.status)
             assertEquals(Progress(outline.firstStage().id, outline.firstStage().hints, HintCount.zero(), FailedAccusationsMother.none()), result.investigation.progress)
             repository.assertContains(expected)
+        }
+
+    @Test
+    fun `creating an investigation counts it as started`() =
+        runTest {
+            declareNewInvestigation("12345678")
+
+            handler.handle(command)
+
+            metrics.assertRecorded(
+                "mystery.investigations.started",
+                "investigation-id" to newId.toString(),
+                "user-id" to userId.value.toString(),
+                "case-reference" to caseReference.value,
+            )
+        }
+
+    @Test
+    fun `an investigation whose transaction fails to commit is not counted as started`() =
+        runTest {
+            declareNewInvestigation("12345678")
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(command) }
+
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -282,6 +315,7 @@ class CreateInvestigationTest {
             assertFailsWith<CaseNotOwned> { handler.handle(stranger) }
 
             repository.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -292,6 +326,7 @@ class CreateInvestigationTest {
             caseRules.resetFake()
 
             assertEquals(Existing(active), handler.handle(command))
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -383,6 +418,7 @@ class CreateInvestigationTest {
 
             assertEquals(failure, thrown)
             phoneRepository.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test

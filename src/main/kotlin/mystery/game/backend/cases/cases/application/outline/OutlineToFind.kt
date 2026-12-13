@@ -10,6 +10,8 @@ sealed interface OutlineToFind {
 
     data object Culprit : OutlineToFind
 
+    data object Reference : OutlineToFind
+
     data object Characters : OutlineToFind
 
     data class PhoneDocuments(val ids: Set<PhoneEventId>) : OutlineToFind

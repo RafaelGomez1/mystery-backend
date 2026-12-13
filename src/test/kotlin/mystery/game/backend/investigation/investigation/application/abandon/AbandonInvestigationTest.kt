@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class AbandonInvestigationTest {
     private val repository = FakeInvestigationRepository()
@@ -39,6 +40,7 @@ class AbandonInvestigationTest {
     private val clock = FakeClock()
     private val transactions = FakeTransactionRunner()
     private val phones = FakePhoneRepository()
+    private val metrics = RecordedMetrics()
     private val recordEvents =
         RecordInvestigationEventsCommandHandler(
             events,
@@ -50,7 +52,7 @@ class AbandonInvestigationTest {
             transactions,
             ReceivePhoneEntryCommandHandler(phones, clock),
         )
-    private val handler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions)
+    private val handler = AbandonInvestigationCommandHandler(repository, recordEvents, clock, transactions, metrics.investigations)
 
     private val owner = UserIdMother.random()
     private val now = OffsetDateTime.parse("2030-03-01T10:00:00Z")
@@ -65,6 +67,7 @@ class AbandonInvestigationTest {
         clock.resetFake()
         phones.resetFake()
         transactions.resetFake()
+        metrics.reset()
     }
 
     private fun stored(investigation: Investigation): Investigation {
@@ -94,6 +97,12 @@ class AbandonInvestigationTest {
             repository.assertContains(investigation.abandon(now))
             repository.assertDoesNotContain(investigation)
             repository.assertCount(1)
+            metrics.assertRecorded(
+                "mystery.investigations.abandoned",
+                "investigation-id" to investigation.id.value.toString(),
+                "user-id" to owner.value.toString(),
+                "abandoned-at" to now.toString(),
+            )
         }
 
     @Test
@@ -156,6 +165,7 @@ class AbandonInvestigationTest {
 
             repository.assertContains(investigation)
             events.assertEmpty()
+            metrics.assertNothingRecorded()
             allocator.assertNothingAllocated()
         }
 
@@ -198,6 +208,7 @@ class AbandonInvestigationTest {
 
             repository.assertEmpty()
             events.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -260,6 +271,18 @@ class AbandonInvestigationTest {
         }
 
     @Test
+    fun `an abandon whose transaction fails to commit counts nothing`() =
+        runTest {
+            val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
+            transactions.failOnCommitWith(IllegalStateException("commit failed"))
+            clock.willReturn(now, now)
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
+
+            metrics.assertNothingRecorded()
+        }
+
+    @Test
     fun `a failure recording the event propagates`() =
         runTest {
             val investigation = stored(InvestigationMother.ongoing(userId = owner, startedAt = now.minusDays(1), since = now.minusDays(1)))
@@ -269,5 +292,6 @@ class AbandonInvestigationTest {
             assertFailsWith<IllegalStateException> { handler.handle(command(investigation)) }
 
             events.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 }

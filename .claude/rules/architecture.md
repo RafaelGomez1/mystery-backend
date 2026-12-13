@@ -147,7 +147,9 @@ class UserConfirmer(private val repository: UserRepository) {
 - `config`: one `@Configuration` class per module named `<Module>Dependencies` (`UserDependencies`,
   `SharedDependencies`) that declares **every bean of that module**: the port adapters (for example
   `MongoUserRepository(jpaUserRepository)`, returned as the port type) and the command/query handlers (built from
-  the ports). Adapters carry no `@Component`; this class is the only place `@Bean` appears.
+  the ports). Adapters carry no `@Component`; this class is the only place `@Bean` appears. One exception in `shared/config`:
+  `ObservabilityDependencies` declares the `<Area>Observability` classes apart from `SharedDependencies`, because the `@DataMongoTest`
+  slice of the adapter tests imports `SharedDependencies` and has no `MeterRegistry`; do not fold it back.
 ```kotlin
 @Configuration
 class UserDependencies {
@@ -178,7 +180,28 @@ class UserDependencies {
   keeps its own validation and exceptions. Query handlers of a sibling may be used the same way for reads. Use this
   only between modules of the same context; across contexts keep using application-level ports or domain events.
 - Shared kernel in `shared` stays tiny: ids/base types, error contracts, observability, security, and the cross-cutting
-  driven ports every module needs (`Clock`, `IdGenerator`, `TransactionRunner`).
+  driven ports every module needs (`Clock`, `IdGenerator`, `TransactionRunner`), plus the `<Area>Observability` metric classes.
+- **Custom metrics** live in the shared kernel, in `shared/observability`, one concrete class per area
+  (`CaseObservability`, `InvestigationObservability`) extending the abstract `MetricRecorder` (holds the `MeterRegistry`,
+  protected `incrementCounter(metric, tags)`). There is **no port and no Fake** for them, by the user's choice: use cases and
+  handlers take the class itself, it is the one Micrometer-backed type application code may depend on, and its bean is
+  declared in `ObservabilityDependencies`.
+  - One public `record<Event>(...)` function per metric, whose parameters are the attributes the metric carries (shared
+    value objects such as `InvestigationId`, `UserId`, `CaseReference`, `StageId`, plus plain values such as a timestamp
+    or a count), so dashboards and alerts can filter on them.
+  - Each metric name is a `const val` in the class's private companion (`mystery.<plural resource>.<event>`, dotted, the
+    event in kebab case, for example `mystery.investigations.hint-used`), as are the tag keys (kebab case,
+    `investigation-id`, `case-reference`).
+  - A new metric is one function and one constant; a new area is a new class and a new bean. A new meter type (timer,
+    gauge) gets its protected helper on `MetricRecorder` with its first production caller.
+  - The use case records **after** `inTransaction { ... }` returns, and only when something changed (an idempotent no-op
+    records nothing).
+  - Tags may hold ids and timestamps because the user wants them as attributes. Every distinct tag combination is a new
+    time series kept in memory until restart and exported on every step, so a new id or timestamp attribute is a
+    deliberate decision, never a default.
+  - Application tests build the real class over a `SimpleMeterRegistry` through `RecordedMetrics` (`src/test`,
+    `shared/observability`) and assert with `assertRecorded(metric, tags)`, `assertNotRecorded(metric)` and
+    `assertNothingRecorded()`.
 - **Atomic multi-write use cases** (several writes that must commit together, such as a producer's own writes plus the
   events it records) run inside `TransactionRunner.inTransaction { ... }`, never `@Transactional` (no Spring in
   `application`; a use case built with `X(dependencies)` is not a bean, so the annotation would be ignored). The runner
@@ -235,3 +258,4 @@ class UserDependencies {
 - `try/catch`, `runCatching` or `ResponseEntity<*>`/`ResponseEntity<Any>` in a controller.
 - An `<Model>ExceptionHandler` missing a subclass, using `else`, or lacking highest precedence over the global handler.
 - Stdlib `runCatching` or `catch (Throwable/Exception)` in suspend code.
+- Main code importing Micrometer (`io.micrometer.*`) outside `shared/observability` or `shared/config`, a metric recorded inside a transaction block, a metric name or tag key written outside its observability class, or a tag holding free text.

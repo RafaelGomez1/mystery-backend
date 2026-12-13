@@ -25,13 +25,15 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import mystery.game.backend.shared.observability.RecordedMetrics
 
 class PurchaseCaseTest {
     private val repository = FakeCaseRepository()
     private val catalogue = FakeCatalogueCaseRepository()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
-    private val handler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock)
+    private val metrics = RecordedMetrics()
+    private val handler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock, metrics.cases)
 
     private val owner = UserIdMother.random()
     private val newId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
@@ -43,6 +45,7 @@ class PurchaseCaseTest {
         catalogue.resetFake()
         idGenerator.resetFake()
         clock.resetFake()
+        metrics.reset()
     }
 
     private fun given(case: CatalogueCase): CatalogueCase = case.also { catalogue.elements[it.id] = it }
@@ -87,6 +90,22 @@ class PurchaseCaseTest {
             assertEquals(Purchased(CaseId.from(newId)), result)
             repository.assertContains(purchaseOf(offered))
             repository.assertCount(1)
+        }
+
+    @Test
+    fun `a purchase counts the case with its genre, buyer and case reference`() =
+        runTest {
+            val offered = given(CatalogueCaseMother.live())
+            declareNewCase()
+
+            handler.handle(command(offered))
+
+            metrics.assertRecorded(
+                "mystery.cases.purchased",
+                "genre" to offered.genre.name.lowercase(),
+                "user-id" to owner.value.toString(),
+                "case-reference" to offered.caseReference.value,
+            )
         }
 
     @Test
@@ -139,6 +158,7 @@ class PurchaseCaseTest {
 
             assertEquals(AlreadyPurchased(existing.id), result)
             repository.assertCount(1)
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -211,6 +231,7 @@ class PurchaseCaseTest {
             assertFailsWith<CatalogueCaseNotAvailable> { handler.handle(command(draft)) }
 
             repository.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 
     @Test
@@ -292,5 +313,6 @@ class PurchaseCaseTest {
             assertFailsWith<IllegalStateException> { handler.handle(command(offered)) }
 
             repository.assertEmpty()
+            metrics.assertNothingRecorded()
         }
 }

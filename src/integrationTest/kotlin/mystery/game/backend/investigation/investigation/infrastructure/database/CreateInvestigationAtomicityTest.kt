@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.board.application.open.OpenBoardCommandHandler
 import mystery.game.backend.investigation.board.domain.Board
@@ -30,6 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class CreateInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -104,6 +106,7 @@ class CreateInvestigationAtomicityTest(
             transactions,
             OpenPhoneCommandHandler(phoneRepository),
             OpenBoardCommandHandler(boardRepository),
+            InvestigationObservability(SimpleMeterRegistry()),
         )
 
     private fun command() = CreateInvestigationCommand(caseId.value.toString(), userId.value.toString())

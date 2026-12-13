@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
@@ -37,6 +38,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class AbandonInvestigationAtomicityTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -49,7 +51,7 @@ class AbandonInvestigationAtomicityTest(
     @Autowired transactions: TransactionRunner,
 ) : AbstractMongoAdapterTest() {
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val handler = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions)
+    private val handler = AbandonInvestigationCommandHandler(investigations, recordEvents, clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
 
     @Test
     fun `abandoning stores the canceled investigation and its canceled event together`() = runTest {

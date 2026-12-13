@@ -218,6 +218,24 @@ class CasesCaseRulesTest {
         }
 
     @Test
+    fun `the case reference of an owned case is the reference of its catalogue case`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner)
+            repository.save(case)
+
+            assertEquals(case.caseReference, rules.caseReference(case.id, owner))
+        }
+
+    @Test
+    fun `a case of another user has no case reference to return`() =
+        runTest {
+            val case = CaseMother.random()
+            repository.save(case)
+
+            assertNull(rules.caseReference(case.id, owner))
+        }
+
+    @Test
     fun `the culprit of an owned case is the character of its culprit selection`() =
         runTest {
             val ada = CharacterMother.random(id = CasesCharacterIdMother.of("ada"))

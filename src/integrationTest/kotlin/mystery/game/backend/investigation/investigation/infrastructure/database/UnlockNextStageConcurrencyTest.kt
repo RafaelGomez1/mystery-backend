@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -51,6 +52,7 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class UnlockNextStageConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -64,8 +66,8 @@ class UnlockNextStageConcurrencyTest(
 ) : AbstractMongoAdapterTest() {
     private val caseRules = FakeCaseRules()
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val revealSolution = RevealSolutionCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
-    private val unlockNextStage = UnlockNextStageCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
+    private val revealSolution = RevealSolutionCommandHandler(investigations, caseRules, recordEvents, clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
+    private val unlockNextStage = UnlockNextStageCommandHandler(investigations, caseRules, recordEvents, clock, transactions, InvestigationObservability(SimpleMeterRegistry()))
     private val stages: List<StageId> = List(3) { StageIdMother.random() }
 
     @Test

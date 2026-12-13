@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.investigation.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -54,6 +55,7 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class RevealHintConcurrencyTest(
     @Autowired private val investigations: InvestigationRepository,
@@ -67,11 +69,12 @@ class RevealHintConcurrencyTest(
 ) : AbstractMongoAdapterTest() {
     private val caseRules = FakeCaseRules()
     private val recordEvents = RecordInvestigationEventsCommandHandler(events, delayedEvents, investigations, allocator, idGenerator, clock, transactions, ReceivePhoneEntryCommandHandler(phones, clock))
-    private val handler = RevealHintCommandHandler(investigations, caseRules, recordEvents, clock, transactions)
+    private val registry = SimpleMeterRegistry()
+    private val handler = RevealHintCommandHandler(investigations, caseRules, recordEvents, clock, transactions, InvestigationObservability(registry))
     private val stage: StageId = StageIdMother.random()
 
     @Test
-    fun `parallel reveals of the same hint reveal it once and record one event`() = runBlocking(Dispatchers.Default) {
+    fun `parallel reveals of the same hint reveal it once, record one event and count it as used once`() = runBlocking(Dispatchers.Default) {
         val hint = HintIdMother.random()
         val investigation = ongoingInvestigation(listOf(hint))
 
@@ -81,6 +84,7 @@ class RevealHintConcurrencyTest(
         assertEquals(1, stored.progress.hintsUsed.value)
         assertEquals(1, stored.progress.revealedHints.size)
         assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
+        assertEquals(1.0, registry.find("mystery.investigations.hint-used").counters().sumOf { it.count() })
     }
 
     @Test

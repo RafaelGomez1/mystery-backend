@@ -1,5 +1,6 @@
 package mystery.game.backend.investigation.members.infrastructure.database
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.application.record.RecordInvestigationEventsCommandHandler
 import mystery.game.backend.investigation.events.domain.DelayedEventRepository
@@ -35,6 +36,9 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import mystery.game.backend.investigation.investigation.fakes.FakeCaseRules
+import mystery.game.backend.shared.mother.CaseReferenceMother
+import mystery.game.backend.shared.observability.InvestigationObservability
 
 class ReplaceDisplayAtomicityTest(
     @Autowired private val members: MemberRepository,
@@ -48,6 +52,7 @@ class ReplaceDisplayAtomicityTest(
     @Autowired private val phones: PhoneRepository,
 ) : AbstractMongoAdapterTest() {
     private val tokenGenerator = SecureRandomMemberTokenGenerator()
+    private val caseRules = FakeCaseRules()
 
     private fun recorder(eventRepository: InvestigationEventRepository = events) =
         RecordInvestigationEventsCommandHandler(
@@ -64,7 +69,7 @@ class ReplaceDisplayAtomicityTest(
     private fun displayHandler(
         memberRepository: MemberRepository = members,
         eventRepository: InvestigationEventRepository = events,
-    ) = RegisterDisplayCommandHandler(memberRepository, investigations, tokenGenerator, idGenerator, clock, transactions, recorder(eventRepository))
+    ) = RegisterDisplayCommandHandler(memberRepository, investigations, tokenGenerator, idGenerator, clock, transactions, recorder(eventRepository), caseRules, InvestigationObservability(SimpleMeterRegistry()))
 
     private suspend fun storedEvents(investigation: InvestigationId): List<InvestigationEvent> =
         events.search(SearchInvestigationEventsCriteria.AfterSequence(investigation, LastSeenSequenceMother.none(), PageSizeMother.of(10)))
@@ -73,6 +78,7 @@ class ReplaceDisplayAtomicityTest(
     fun `a failing save of the new display rolls back the removal of the previous one`() = runTest {
         val investigation = InvestigationMother.ongoing(displayCode = DisplayCodeMother.random())
         investigations.save(investigation)
+        caseRules.withCaseReference(investigation.userId, investigation.caseId, CaseReferenceMother.random())
         val previous = MemberMother.display(investigationId = investigation.id)
         val detective = MemberMother.detective(investigationId = investigation.id)
         members.save(previous)
@@ -92,6 +98,7 @@ class ReplaceDisplayAtomicityTest(
     fun `a failing event record rolls back the display swap and leaves no event`() = runTest {
         val investigation = InvestigationMother.ongoing(displayCode = DisplayCodeMother.random())
         investigations.save(investigation)
+        caseRules.withCaseReference(investigation.userId, investigation.caseId, CaseReferenceMother.random())
         val previous = MemberMother.display(investigationId = investigation.id)
         val detective = MemberMother.detective(investigationId = investigation.id)
         members.save(previous)
@@ -112,6 +119,7 @@ class ReplaceDisplayAtomicityTest(
     fun `a successful registration replaces the previous display and keeps the detectives`() = runTest {
         val investigation = InvestigationMother.ongoing(displayCode = DisplayCodeMother.random())
         investigations.save(investigation)
+        caseRules.withCaseReference(investigation.userId, investigation.caseId, CaseReferenceMother.random())
         val previous = MemberMother.display(investigationId = investigation.id)
         val detective = MemberMother.detective(investigationId = investigation.id)
         members.save(previous)
@@ -136,6 +144,7 @@ class ReplaceDisplayAtomicityTest(
     fun `registering the first display records only that the display joined`() = runTest {
         val investigation = InvestigationMother.ongoing(displayCode = DisplayCodeMother.random())
         investigations.save(investigation)
+        caseRules.withCaseReference(investigation.userId, investigation.caseId, CaseReferenceMother.random())
 
         val registered = displayHandler().handle(RegisterDisplayCommand(investigation.displayCode.value))
 
