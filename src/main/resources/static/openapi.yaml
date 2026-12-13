@@ -226,6 +226,7 @@ paths:
         the price in the minor unit of `price.currency` (an ISO 4217 code) and must be greater than zero. A case needs
         at least one stage and one character, and its last stage, and only that one, is the culprit selection. Media
         (`recording`, image and voice-note `key`) are object keys in the media storage, never URLs.
+      x-callers: [admin]
       x-required-scopes:
         - catalogue:create
       security:
@@ -260,7 +261,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          description: The token is not the admin token or does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -303,6 +304,7 @@ paths:
       description: >
         Returns the catalogue cases that are live, with their price. Drafts and deleted cases are not listed. A
         catalogue without live cases gives an empty list.
+      x-callers: [user, admin]
       x-required-scopes:
         - catalogue:search
       security:
@@ -344,6 +346,7 @@ paths:
         Soft deletes the catalogue case, whether it is a draft or live. A deleted case is no longer listed and users
         cannot get a copy of it. The copies users already have, and the stored documents, are not touched. Deleting a
         case that is already deleted changes nothing and answers `204` too.
+      x-callers: [admin]
       x-required-scopes:
         - catalogue:delete
       security:
@@ -366,7 +369,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          description: The token is not the admin token or does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -392,6 +395,7 @@ paths:
       description: >
         Makes a draft catalogue case live, so it is listed and users can get a copy. Publishing a case that is
         already live changes nothing and answers `204` too. A deleted case cannot be published and is reported as not found.
+      x-callers: [admin]
       x-required-scopes:
         - catalogue:publish
       security:
@@ -414,7 +418,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          description: The token is not the admin token or does not carry the scope the operation requires (`FORBIDDEN`).
           content:
             application/json:
               schema:
@@ -2373,10 +2377,14 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: >
-        Access token issued by the identity provider for this API's audience. It must carry the application's
-        user id claim. Operations that list `x-required-scopes` also need those values in the token's `permissions`
+        Access token issued by the identity provider for this API's audience. A user token must carry the
+        application's user id claim. Operations that list `x-required-scopes` also need those values in the token's `permissions`
         claim; a token without them is answered `403` (`FORBIDDEN`). Operations without `x-required-scopes` need only a
-        valid token (`registerUser` and `recordInvestigationEvent` until they get their own rules).
+        valid token (`registerUser` and `recordInvestigationEvent` until they get their own rules). Operations whose
+        `x-callers` include `admin` also accept the admin token: an access token for the same API audience obtained by
+        the admin application with the client credentials grant. It has no user id claim and carries its scopes in the
+        space separated `scope` claim. Operations without `x-callers` accept only a user token, and an operation whose
+        `x-callers` is only `admin` answers a user token `403` (`FORBIDDEN`), whatever its `permissions`.
   parameters:
     CatalogueCaseIdPath:
       name: catalogueCaseId

@@ -19,7 +19,7 @@ class RevealHintE2ETest : AbstractE2ETest() {
     fun `the owner reveals a hint of the first stage and the lead reads the recorded event`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigation = startInvestigation(owner, ownerId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val stage = JsonPath.read<String>(investigation, "$.progress.stage")
         val leadCookie = registerLead(owner, investigationId)

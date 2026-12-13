@@ -134,7 +134,7 @@ class BoardNotesE2ETest : AbstractE2ETest() {
             .bodyValue(
                 FileLoaderForTest.load(
                     "investigation/requests/create-investigation.json",
-                    "caseId" to createCase(owner),
+                    "caseId" to createCase(clientAuthenticatedAsAdmin(), owner),
                 ),
             )
             .exchange()

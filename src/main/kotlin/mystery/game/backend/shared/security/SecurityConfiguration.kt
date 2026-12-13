@@ -34,6 +34,21 @@ class SecurityConfiguration {
     ): ReactiveJwtDecoder = buildAccessTokenDecoder(jwkSetUri, issuer, audience, userIdClaim, authorizedParty)
 
     @Bean
+    fun adminAccessTokenDecoder(
+        @Value("\${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") jwkSetUri: String,
+        @Value("\${mystery.security.jwt.issuer}") issuer: String,
+        @Value("\${mystery.security.jwt.audience}") audience: String,
+        @Value("\${mystery.security.jwt.admin-client-id}") adminClientId: String,
+        @Value("\${mystery.security.jwt.user-id-claim}") userIdClaim: String,
+        @Value("\${mystery.security.jwt.authorized-party:}") authorizedParty: String,
+    ): AdminAccessTokenDecoder {
+        check(authorizedParty.isBlank() || adminClientId != authorizedParty) {
+            "mystery.security.jwt.admin-client-id must differ from mystery.security.jwt.authorized-party"
+        }
+        return buildAdminAccessTokenDecoder(jwkSetUri, issuer, audience, adminClientId, userIdClaim)
+    }
+
+    @Bean
     fun idTokenProfileExtractor(
         @Value("\${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") jwkSetUri: String,
         @Value("\${mystery.security.jwt.issuer}") issuer: String,
@@ -90,7 +105,12 @@ class SecurityConfiguration {
                 exchanges.pathMatchers(HttpMethod.POST, *PUBLIC_MEMBER_PATHS).permitAll()
                 exchanges.pathMatchers(HttpMethod.POST, CASE_DOCUMENTS_PATH).permitAll()
                 exchanges.pathMatchers(HttpMethod.DELETE, CASE_DOCUMENTS_PATH).permitAll()
-                SCOPE_RULES.forEach { rule -> rule.methods.forEach { exchanges.pathMatchers(it, rule.pattern).hasAuthority(rule.scope) } }
+                SCOPE_RULES.forEach { rule ->
+                    rule.methods.forEach {
+                        val access = exchanges.pathMatchers(it, rule.pattern)
+                        if (Caller.USER in rule.callers) access.hasAuthority(rule.scope) else access.denyAll()
+                    }
+                }
                 exchanges.anyExchange().authenticated()
             }
             .oauth2ResourceServer { resourceServer ->

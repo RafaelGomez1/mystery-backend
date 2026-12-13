@@ -22,7 +22,7 @@ class MemberEventsE2ETest : AbstractE2ETest() {
     fun `the lead with its stream open is told when a detective joins and when the owner removes the detective`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
-        val investigationId = idOf(startInvestigation(owner, ownerId))
+        val investigationId = idOf(startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId))
         val leadCookie = registerLead(owner, investigationId)
 
         val leadJoinedSeen = CompletableFuture<Unit>()

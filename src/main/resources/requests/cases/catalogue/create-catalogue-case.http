@@ -1,5 +1,6 @@
 # Add a case to the catalogue as a draft: 9 characters, 3 stages, 2 hints per stage, a culprit and phone events.
-# Needs the scope catalogue:create: put accessToken in http-client.private.env.json next to http-client.env.json (gitignored), taken from tools/auth0-login.
+# Needs the admin token (a user token gets 403) with the scope catalogue:create: put adminToken in http-client.private.env.json next to http-client.env.json (gitignored).
+# adminToken is the access token of the Auth0 admin application (client credentials grant for the API audience), obtained outside the repository; never store its client secret here.
 # Pick the "local" environment (http-client.env.json) in the run configuration selector.
 # The server generates the caseReference (8 characters, A-Z and 0-9); the response script stores it as the global createdCaseReference and the catalogue case id as createdCatalogueCaseId:
 # set caseReference (create-case.http) and catalogueCaseId (publish, delete and store-document requests) in http-client.env.json to them.
@@ -9,7 +10,7 @@
 
 ### Create (201)
 POST {{baseUrl}}/v1/api/catalogue/cases
-Authorization: Bearer {{accessToken}}
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {

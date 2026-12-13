@@ -24,7 +24,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
     fun `the lead accuses the wrong then the right character and the investigation finishes and closes the stream`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
-        val investigation = startInvestigation(owner, userId)
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, userId)
         val investigationId = idOf(investigation)
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
         val leadCookie = registerLead(owner, investigationId)
@@ -82,7 +82,7 @@ class SolveInvestigationE2ETest : AbstractE2ETest() {
     fun `the lead uses the three accusation attempts, the investigation finishes and the display still reads the state and the culprit`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
-        val investigation = startInvestigation(owner, userId, "catalogue/requests/create-catalogue-case-with-four-characters.json")
+        val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, userId, "catalogue/requests/create-catalogue-case-with-four-characters.json")
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")

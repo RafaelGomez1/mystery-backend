@@ -36,13 +36,15 @@ const phoneEvents = [
   [hintRevealed(STAGE.accusation, hint(3, 1)), 0, message(known(9), image("messages/will.jpg"))],
 ].map(([trigger, delaySeconds, action], index) => ({ id: phoneEvent(index + 1), trigger, delaySeconds, action }));
 
-function sampleCase(purchaseId, caseReference) {
+function sampleCase() {
   return {
-    ownerId: "19435527-dcf9-4c1a-9776-929e58ef8153",
-    purchaseId,
-    caseReference,
-    purchasedAt: "2026-03-01T09:00:00Z",
     title: "Murder at Blackwood Manor",
+    price: { amountMinor: 1999, currency: "EUR" },
+    genre: "MURDER",
+    difficulty: "MEDIUM",
+    players: { min: 2, max: 6 },
+    durationMinutes: 90,
+    synopsis: "A storm traps the guests of Blackwood Manor with a body in the study. Somebody at the table is lying.",
     stages: [
       {
         id: STAGE.arrival,
@@ -87,7 +89,7 @@ const TARGETS = {
 };
 
 function freshCase() {
-  return JSON.stringify(sampleCase(crypto.randomUUID(), crypto.randomUUID()), null, 2);
+  return JSON.stringify(sampleCase(), null, 2);
 }
 
 function show(label, response, body) {
@@ -117,14 +119,32 @@ function documentQuery() {
   return params;
 }
 
-function caseId() { return byId("caseId").value.trim(); }
+function catalogueCaseId() { return byId("caseId").value.trim(); }
 
-async function createCase() {
-  const response = await fetch(`${API}/v1/api/cases`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: byId("caseJson").value });
+function authorization() {
+  const token = byId("token").value.trim();
+  return token ? { Authorization: `Bearer ${token}` } : null;
+}
+
+function needsToken() {
+  byId("response").textContent = "Paste an access token first (catalogue:create or catalogue:publish).";
+}
+
+async function createCatalogueCase() {
+  const auth = authorization();
+  if (!auth) { needsToken(); return; }
+  const response = await fetch(`${API}/v1/api/catalogue/cases`, {
+    method: "POST", headers: { "Content-Type": "application/json", ...auth }, body: byId("caseJson").value });
   const body = await response.text();
-  show("Create case", response, body);
+  show("Create catalogue case", response, body);
   if (response.ok) byId("caseId").value = JSON.parse(body).id;
+}
+
+async function publishCatalogueCase() {
+  const auth = authorization();
+  if (!auth) { needsToken(); return; }
+  const response = await fetch(`${API}/v1/api/catalogue/cases/${catalogueCaseId()}/publish`, { method: "POST", headers: auth });
+  show("Publish catalogue case", response, await response.text());
 }
 
 async function storeDocument() {
@@ -132,12 +152,12 @@ async function storeDocument() {
   if (!file) { byId("response").textContent = "Choose a file first."; return; }
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch(`${API}/v1/api/cases/${caseId()}/documents?${documentQuery()}`, { method: "POST", body: form });
+  const response = await fetch(`${API}/v1/api/catalogue/cases/${catalogueCaseId()}/documents?${documentQuery()}`, { method: "POST", body: form });
   show("Store document", response, await response.text());
 }
 
 async function deleteDocument() {
-  const response = await fetch(`${API}/v1/api/cases/${caseId()}/documents?${documentQuery()}`, { method: "DELETE" });
+  const response = await fetch(`${API}/v1/api/catalogue/cases/${catalogueCaseId()}/documents?${documentQuery()}`, { method: "DELETE" });
   show("Delete document", response, await response.text());
 }
 
@@ -146,7 +166,8 @@ byId("caseJson").value = freshCase();
 byId("newCase").onclick = () => { byId("caseJson").value = freshCase(); refreshTargets(); };
 byId("caseJson").oninput = refreshTargets;
 byId("kind").onchange = refreshTargets;
-byId("create").onclick = createCase;
+byId("create").onclick = createCatalogueCase;
+byId("publish").onclick = publishCatalogueCase;
 byId("store").onclick = storeDocument;
 byId("delete").onclick = deleteDocument;
 refreshTargets();

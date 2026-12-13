@@ -11,11 +11,11 @@ data class CreatedCatalogueCase(
 )
 
 fun createCatalogueCase(
-    client: WebTestClient,
+    admin: WebTestClient,
     requestFile: String = "catalogue/requests/create-catalogue-case.json",
 ): CreatedCatalogueCase {
     val created =
-        client.post().uri("/v1/api/catalogue/cases")
+        admin.post().uri("/v1/api/catalogue/cases")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(FileLoaderForTest.load(requestFile))
             .exchange()
@@ -27,10 +27,10 @@ fun createCatalogueCase(
 }
 
 fun publishCatalogueCase(
-    client: WebTestClient,
+    admin: WebTestClient,
     catalogueCaseId: String,
 ) {
-    client.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/publish")
+    admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/publish")
         .exchange()
         .expectStatus().isNoContent
 }
@@ -52,10 +52,11 @@ fun createCaseFromReference(
 }
 
 fun createCase(
-    client: WebTestClient,
+    admin: WebTestClient,
+    owner: WebTestClient,
     requestFile: String = "catalogue/requests/create-catalogue-case.json",
 ): String {
-    val catalogueCase = createCatalogueCase(client, requestFile)
-    publishCatalogueCase(client, catalogueCase.id)
-    return createCaseFromReference(client, catalogueCase.caseReference)
+    val catalogueCase = createCatalogueCase(admin, requestFile)
+    publishCatalogueCase(admin, catalogueCase.id)
+    return createCaseFromReference(owner, catalogueCase.caseReference)
 }

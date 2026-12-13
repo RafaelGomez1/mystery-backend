@@ -41,12 +41,12 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
 
     @Test
     fun `a case goes from the catalogue draft to a copy owned by a user`() {
-        val operator = clientAuthenticatedAs(UUID.randomUUID().toString())
+        val admin = clientAuthenticatedAsAdmin()
         val userId = UUID.randomUUID().toString()
         val user = clientAuthenticatedAs(userId)
 
         val created =
-            operator.post().uri("/v1/api/catalogue/cases")
+            admin.post().uri("/v1/api/catalogue/cases")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(FileLoaderForTest.load("catalogue/requests/create-catalogue-case.json"))
                 .exchange()
@@ -60,7 +60,7 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
         assertTrue(Regex("[A-Z0-9]{8}").matches(caseReference), "Unexpected case reference $caseReference")
         assertEquals(setOf("id", "caseReference"), JsonPath.read<Map<String, Any>>(created, "$").keys)
 
-        assertEquals(0, listedCatalogue(operator, catalogueCaseId).size, "A draft must not be listed")
+        assertEquals(0, listedCatalogue(admin, catalogueCaseId).size, "A draft must not be listed")
 
         storage.stubFor(put(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(200)))
         val cover = byteArrayOf(1, 2, 3)
@@ -74,13 +74,12 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
             putRequestedFor(urlPathEqualTo("/$bucket/$caseReference/cover/cover.png")).withRequestBody(binaryEqualTo(cover)),
         )
 
-        operator.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/publish").exchange().expectStatus().isNoContent
+        admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/publish").exchange().expectStatus().isNoContent
 
-        JSONAssert.assertEquals(
-            FileLoaderForTest.load("catalogue/responses/catalogue-cases-listed.json", "id" to catalogueCaseId, "caseReference" to caseReference),
-            listedCatalogue(operator, catalogueCaseId).toJSONString(),
-            JSONCompareMode.STRICT,
-        )
+        val expectedListing =
+            FileLoaderForTest.load("catalogue/responses/catalogue-cases-listed.json", "id" to catalogueCaseId, "caseReference" to caseReference)
+        JSONAssert.assertEquals(expectedListing, listedCatalogue(admin, catalogueCaseId).toJSONString(), JSONCompareMode.STRICT)
+        JSONAssert.assertEquals(expectedListing, listedCatalogue(user, catalogueCaseId).toJSONString(), JSONCompareMode.STRICT)
 
         val copy = createCaseFromReference(user, caseReference)
         UUID.fromString(copy)
@@ -116,21 +115,22 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
 
     @Test
     fun `a published case is listed with its price and a draft is not`() {
-        val operator = clientAuthenticatedAs(UUID.randomUUID().toString())
-        val published = createCatalogueCase(operator)
-        val draft = createCatalogueCase(operator)
-        publishCatalogueCase(operator, published.id)
+        val admin = clientAuthenticatedAsAdmin()
+        val user = clientAuthenticatedAs(UUID.randomUUID().toString())
+        val published = createCatalogueCase(admin)
+        val draft = createCatalogueCase(admin)
+        publishCatalogueCase(admin, published.id)
 
-        assertEquals(1, listedCatalogue(operator, published.id).size)
-        assertEquals(0, listedCatalogue(operator, draft.id).size)
+        assertEquals(1, listedCatalogue(user, published.id).size)
+        assertEquals(0, listedCatalogue(user, draft.id).size)
     }
 
     private fun listedCatalogue(
-        operator: org.springframework.test.web.reactive.server.WebTestClient,
+        caller: org.springframework.test.web.reactive.server.WebTestClient,
         catalogueCaseId: String,
     ): JSONArray {
         val listed =
-            operator.get().uri("/v1/api/catalogue/cases")
+            caller.get().uri("/v1/api/catalogue/cases")
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)
