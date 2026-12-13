@@ -5,7 +5,7 @@ import mystery.game.backend.cases.cases.domain.exception.CaseNotFound
 import mystery.game.backend.cases.cases.domain.exception.CatalogueCaseNotAvailable
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.cases.domain.exception.InvalidCaseId
-import mystery.game.backend.cases.cases.domain.exception.InvalidCaseReference
+import mystery.game.backend.cases.cases.domain.exception.InvalidCatalogueCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.infrastructure.contract.CaseErrorCode
 import mystery.game.backend.infrastructure.contract.CaseErrorResponse
@@ -31,8 +31,8 @@ class CaseExceptionHandler(
         return when (e) {
             is InvalidUserId -> respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_USER_ID, "Invalid user id")
             is InvalidCaseId -> respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_CASE_ID, "Invalid case id")
-            is InvalidCaseReference ->
-                respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_CASE_REFERENCE, "Invalid case reference")
+            is InvalidCatalogueCaseId ->
+                respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_CATALOGUE_CASE_ID, "Invalid catalogue case id")
             is InvalidCaseContent -> respond(HttpStatus.BAD_REQUEST, CaseErrorCode.INVALID_CASE_CONTENT, "Invalid case content")
             is CaseNotFound -> respond(HttpStatus.NOT_FOUND, CaseErrorCode.CASE_NOT_FOUND, "Case not found")
             is CatalogueCaseNotAvailable ->

@@ -227,9 +227,9 @@ class CatalogueAdminSecurityTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["/v1/api/cases", "/v1/api/users", "/v1/api/investigations", "/v1/api/investigations/$CATALOGUE_CASE_ID/events"])
+    @ValueSource(strings = ["/v1/api/catalogue/cases/$CATALOGUE_CASE_ID/purchase", "/v1/api/users", "/v1/api/investigations", "/v1/api/investigations/$CATALOGUE_CASE_ID/events"])
     fun `an admin token is unauthorized outside the catalogue case operations`(path: String) {
-        client.post().uri(path).header(HttpHeaders.AUTHORIZATION, adminBearer(*ALL_SCOPES, "cases:create", "investigations:create"))
+        client.post().uri(path).header(HttpHeaders.AUTHORIZATION, adminBearer(*ALL_SCOPES, "catalogue:purchase", "investigations:create"))
             .contentType(MediaType.APPLICATION_JSON).bodyValue("{}")
             .exchange()
             .expectStatus().isUnauthorized

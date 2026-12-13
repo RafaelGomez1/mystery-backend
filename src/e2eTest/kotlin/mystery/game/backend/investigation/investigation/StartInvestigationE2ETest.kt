@@ -2,7 +2,7 @@ package mystery.game.backend.investigation.investigation
 
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
-import mystery.game.backend.shared.createCase
+import mystery.game.backend.shared.purchaseNewCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
@@ -19,7 +19,7 @@ class StartInvestigationE2ETest : AbstractE2ETest() {
     fun `a signed-in client can start an investigation and gets the same one when starting it again`() {
         val userId = UUID.randomUUID().toString()
         val signedIn = clientAuthenticatedAs(userId)
-        val caseId = createCase(clientAuthenticatedAsAdmin(), signedIn)
+        val caseId = purchaseNewCase(clientAuthenticatedAsAdmin(), signedIn)
         val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
         val expected =
             FileLoaderForTest.load("investigation/responses/investigation-created.json", "caseId" to caseId, "userId" to userId)
@@ -42,7 +42,7 @@ class StartInvestigationE2ETest : AbstractE2ETest() {
     @Test
     fun `starting an investigation of a case the client does not own is not found`() {
         val ownerId = UUID.randomUUID().toString()
-        val caseId = createCase(clientAuthenticatedAsAdmin(), clientAuthenticatedAs(ownerId))
+        val caseId = purchaseNewCase(clientAuthenticatedAsAdmin(), clientAuthenticatedAs(ownerId))
         val request = FileLoaderForTest.load("investigation/requests/create-investigation.json", "caseId" to caseId)
 
         clientAuthenticatedAs(UUID.randomUUID().toString()).post().uri("/v1/api/investigations")

@@ -24,8 +24,6 @@ class MongoCatalogueCaseRepository(
             is FindCatalogueCaseCriteria.LiveById ->
                 repository.findById(criteria.id.value.toString())?.takeIf { it.availability == LIVE }
             is FindCatalogueCaseCriteria.ByIdIncludingDeleted -> repository.findById(criteria.id.value.toString())
-            is FindCatalogueCaseCriteria.LiveByReference ->
-                repository.findByCaseReferenceAndAvailability(criteria.caseReference.value, LIVE)
         }?.toDomain()
 
     override suspend fun search(criteria: SearchCatalogueCasesCriteria): List<CatalogueCase> =

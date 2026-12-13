@@ -4,12 +4,13 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByIdAndOwner
-import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByOwnerAndReference
+import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByOwnerAndCatalogueCase
 import mystery.game.backend.cases.cases.domain.SearchCasesCriteria.ByOwner
 import mystery.game.backend.cases.cases.mother.CaseMother
 import mystery.game.backend.shared.database.AbstractMongoAdapterTest
 import mystery.game.backend.shared.mother.CaseReferenceMother
 import mystery.game.backend.shared.mother.CaseTitleMother
+import mystery.game.backend.shared.mother.CatalogueCaseIdMother
 import mystery.game.backend.shared.mother.ChallengeMother
 import mystery.game.backend.shared.mother.CharacterIdMother
 import mystery.game.backend.shared.mother.CharacterMother
@@ -41,13 +42,13 @@ class MongoCaseRepositoryTest(
     @Autowired private val jpaRepository: JpaCaseRepository,
 ) : AbstractMongoAdapterTest() {
     @Test
-    fun `save then find by owner and reference round-trips a case`() =
+    fun `save then find by owner and catalogue case round-trips a case`() =
         runTest {
             val case = CaseMother.random()
 
             repository.save(case)
 
-            assertEquals(case, repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)))
+            assertEquals(case, repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)))
         }
 
     @Test
@@ -102,17 +103,17 @@ class MongoCaseRepositoryTest(
 
             repository.save(case)
 
-            assertEquals(case, repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)))
+            assertEquals(case, repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)))
         }
 
     @Test
-    fun `find by owner and reference is null when nothing is stored for it`() =
+    fun `find by owner and catalogue case is null when nothing is stored for it`() =
         runTest {
             val case = CaseMother.random()
             repository.save(case)
 
-            assertNull(repository.find(ByOwnerAndReference(UserIdMother.random(), case.caseReference)))
-            assertNull(repository.find(ByOwnerAndReference(case.ownerId, CaseReferenceMother.random())))
+            assertNull(repository.find(ByOwnerAndCatalogueCase(UserIdMother.random(), case.catalogueCaseId)))
+            assertNull(repository.find(ByOwnerAndCatalogueCase(case.ownerId, CatalogueCaseIdMother.random())))
         }
 
     @Test
@@ -123,18 +124,18 @@ class MongoCaseRepositoryTest(
                 CaseMother.random(
                     id = first.id,
                     ownerId = first.ownerId,
-                    caseReference = first.caseReference,
+                    catalogueCaseId = first.catalogueCaseId,
                     title = CaseTitleMother.random(),
                 )
 
             repository.save(first)
             repository.save(second)
 
-            assertEquals(second, repository.find(ByOwnerAndReference(first.ownerId, first.caseReference)))
+            assertEquals(second, repository.find(ByOwnerAndCatalogueCase(first.ownerId, first.catalogueCaseId)))
         }
 
     @Test
-    fun `one owner can store cases of different references`() =
+    fun `one owner can store cases of different catalogue cases`() =
         runTest {
             val owner = UserIdMother.random()
             val first = CaseMother.random(ownerId = owner)
@@ -143,35 +144,35 @@ class MongoCaseRepositoryTest(
             repository.save(first)
             repository.save(second)
 
-            assertEquals(first, repository.find(ByOwnerAndReference(owner, first.caseReference)))
-            assertEquals(second, repository.find(ByOwnerAndReference(owner, second.caseReference)))
+            assertEquals(first, repository.find(ByOwnerAndCatalogueCase(owner, first.catalogueCaseId)))
+            assertEquals(second, repository.find(ByOwnerAndCatalogueCase(owner, second.catalogueCaseId)))
         }
 
     @Test
-    fun `different owners can store a copy of the same reference`() =
+    fun `different owners can store a copy of the same catalogue case`() =
         runTest {
-            val reference = CaseReferenceMother.random()
-            val first = CaseMother.random(caseReference = reference)
-            val second = CaseMother.random(caseReference = reference)
+            val catalogueCaseId = CatalogueCaseIdMother.random()
+            val first = CaseMother.random(catalogueCaseId = catalogueCaseId)
+            val second = CaseMother.random(catalogueCaseId = catalogueCaseId)
 
             repository.save(first)
             repository.save(second)
 
-            assertEquals(first, repository.find(ByOwnerAndReference(first.ownerId, reference)))
-            assertEquals(second, repository.find(ByOwnerAndReference(second.ownerId, reference)))
+            assertEquals(first, repository.find(ByOwnerAndCatalogueCase(first.ownerId, catalogueCaseId)))
+            assertEquals(second, repository.find(ByOwnerAndCatalogueCase(second.ownerId, catalogueCaseId)))
         }
 
     @Test
-    fun `a second case of the same owner and reference is rejected by the unique index`() =
+    fun `a second case of the same owner and catalogue case is rejected by the unique index`() =
         runTest {
             val owner = UserIdMother.random()
-            val reference = CaseReferenceMother.random()
-            val first = CaseMother.random(ownerId = owner, caseReference = reference)
+            val catalogueCaseId = CatalogueCaseIdMother.random()
+            val first = CaseMother.random(ownerId = owner, catalogueCaseId = catalogueCaseId)
             repository.save(first)
 
-            assertFailsWith<DuplicateKeyException> { repository.save(CaseMother.random(ownerId = owner, caseReference = reference)) }
+            assertFailsWith<DuplicateKeyException> { repository.save(CaseMother.random(ownerId = owner, catalogueCaseId = catalogueCaseId)) }
 
-            assertEquals(first, repository.find(ByOwnerAndReference(owner, reference)))
+            assertEquals(first, repository.find(ByOwnerAndCatalogueCase(owner, catalogueCaseId)))
         }
 
     @Test
@@ -196,7 +197,7 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)) }
         }
 
     @Test
@@ -211,7 +212,7 @@ class MongoCaseRepositoryTest(
             val case = CaseMother.random(characters = listOf(ada), stages = stages, phoneEvents = emptyList())
             repository.save(case)
 
-            assertEquals(case, repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)))
+            assertEquals(case, repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)))
             assertNull(jpaRepository.findById(case.id.value.toString())!!.stages.first().challenge.walkthrough)
         }
 
@@ -229,7 +230,7 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)) }
         }
 
     @Test
@@ -238,7 +239,7 @@ class MongoCaseRepositoryTest(
             val case = CaseMother.random()
             jpaRepository.save(case.toDocument().copy(title = " "))
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)) }
         }
 
     @Test
@@ -247,7 +248,7 @@ class MongoCaseRepositoryTest(
             val case = CaseMother.random()
             jpaRepository.save(case.toDocument().copy(catalogueCaseId = "not-a-uuid"))
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByIdAndOwner(case.id, case.ownerId)) }
         }
 
     @Test
@@ -269,7 +270,7 @@ class MongoCaseRepositoryTest(
 
             repository.save(case)
 
-            val found = repository.find(ByOwnerAndReference(case.ownerId, case.caseReference))!!
+            val found = repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId))!!
             assertEquals(first.evidences, found.stages[0].evidences)
             assertEquals(emptyList(), found.stages[1].evidences)
             assertEquals(case, found)
@@ -282,7 +283,7 @@ class MongoCaseRepositoryTest(
             val document = case.toDocument()
             jpaRepository.save(document.copy(stages = document.stages.map { it.copy(number = 0) }))
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)) }
         }
 
     @Test
@@ -301,7 +302,7 @@ class MongoCaseRepositoryTest(
 
             repository.save(case)
 
-            val found = repository.find(ByOwnerAndReference(case.ownerId, case.caseReference))!!
+            val found = repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId))!!
             assertEquals(first.hints, found.stages[0].hints)
             assertEquals(last.hints, found.stages[1].hints)
             assertEquals(case, found)
@@ -317,7 +318,7 @@ class MongoCaseRepositoryTest(
                 document.copy(stages = document.stages.map { stage -> stage.copy(hints = stage.hints.map { it.copy(number = null) }) }),
             )
 
-            val found = repository.find(ByOwnerAndReference(case.ownerId, case.caseReference))!!
+            val found = repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId))!!
 
             found.stages.forEach { stage ->
                 assertEquals((1..stage.hints.size).toList(), stage.hints.map { it.number.value })
@@ -340,7 +341,7 @@ class MongoCaseRepositoryTest(
                 ),
             )
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)) }
         }
 
     @Test
@@ -357,7 +358,7 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)) }
         }
 
     @Test
@@ -374,7 +375,7 @@ class MongoCaseRepositoryTest(
                 )
             jpaRepository.save(corrupt)
 
-            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndReference(case.ownerId, case.caseReference)) }
+            assertFailsWith<IllegalStateException> { repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId)) }
         }
 
     @Test

@@ -100,7 +100,7 @@ class AdminTokenRequestMatcherTest {
         @JvmStatic
         fun otherRoutes(): List<Route> =
             listOf(
-                Route(HttpMethod.POST, "/v1/api/cases"),
+                Route(HttpMethod.POST, "/v1/api/catalogue/cases/5a0e8c34-91b7-4d62-a3f8-6c2d7b1e9f40/purchase"),
                 Route(HttpMethod.GET, "/v1/api/cases"),
                 Route(HttpMethod.POST, "/v1/api/users"),
                 Route(HttpMethod.POST, "/v1/api/investigations"),

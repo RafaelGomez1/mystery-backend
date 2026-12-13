@@ -35,8 +35,8 @@ class FakeCaseRepository :
     override suspend fun find(criteria: FindCaseCriteria): Case? =
         willFailWith {
             when (criteria) {
-                is FindCaseCriteria.ByOwnerAndReference ->
-                    elements.values.firstOrNull { it.ownerId == criteria.ownerId && it.caseReference == criteria.caseReference }
+                is FindCaseCriteria.ByOwnerAndCatalogueCase ->
+                    elements.values.firstOrNull { it.ownerId == criteria.ownerId && it.catalogueCaseId == criteria.catalogueCaseId }
                 is FindCaseCriteria.ByIdAndOwner -> elements[criteria.id]?.takeIf { it.ownerId == criteria.ownerId }
             }
         }

@@ -1,11 +1,11 @@
-package mystery.game.backend.cases.cases.application.create
+package mystery.game.backend.cases.cases.application.purchase
 
 import kotlinx.coroutines.test.runTest
-import mystery.game.backend.cases.cases.application.create.CreateCaseResult.AlreadyCreated
-import mystery.game.backend.cases.cases.application.create.CreateCaseResult.Created
+import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.AlreadyPurchased
+import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.Purchased
 import mystery.game.backend.cases.cases.domain.FindCaseCriteria
 import mystery.game.backend.cases.cases.domain.exception.CatalogueCaseNotAvailable
-import mystery.game.backend.cases.cases.domain.exception.InvalidCaseReference
+import mystery.game.backend.cases.cases.domain.exception.InvalidCatalogueCaseId
 import mystery.game.backend.cases.cases.domain.exception.InvalidUserId
 import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.mother.CaseMother
@@ -26,12 +26,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
-class CreateCaseTest {
+class PurchaseCaseTest {
     private val repository = FakeCaseRepository()
     private val catalogue = FakeCatalogueCaseRepository()
     private val idGenerator = FakeIdGenerator()
     private val clock = FakeClock()
-    private val handler = CreateCaseCommandHandler(repository, catalogue, idGenerator, clock)
+    private val handler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock)
 
     private val owner = UserIdMother.random()
     private val newId = UUID.fromString("6f1c0a52-3b7e-4d0c-9a41-0d5c2b9e7a10")
@@ -55,7 +55,7 @@ class CreateCaseTest {
     private fun command(
         offered: CatalogueCase,
         ownerId: UserId = owner,
-    ) = CreateCaseCommand(ownerId.value.toString(), offered.caseReference.value)
+    ) = PurchaseCaseCommand(ownerId.value.toString(), offered.id.value.toString())
 
     private fun purchaseOf(
         offered: CatalogueCase,
@@ -84,7 +84,7 @@ class CreateCaseTest {
 
             val result = handler.handle(command(offered))
 
-            assertEquals(Created(CaseId.from(newId)), result)
+            assertEquals(Purchased(CaseId.from(newId)), result)
             repository.assertContains(purchaseOf(offered))
             repository.assertCount(1)
         }
@@ -122,7 +122,7 @@ class CreateCaseTest {
 
             val second = handler.handle(command(offered))
 
-            assertEquals(AlreadyCreated(first.id), second)
+            assertEquals(AlreadyPurchased(first.id), second)
             repository.assertCount(1)
             repository.assertContains(purchaseOf(offered))
         }
@@ -131,13 +131,13 @@ class CreateCaseTest {
     fun `an existing purchase is returned even after the case left the catalogue`() =
         runTest {
             val offered = CatalogueCaseMother.live()
-            val existing = CaseMother.random(ownerId = owner, caseReference = offered.caseReference)
+            val existing = CaseMother.random(ownerId = owner, catalogueCaseId = offered.id, caseReference = offered.caseReference)
             repository.elements[existing.id] = existing
             given(CatalogueCaseMother.deleted(offered.id, offered.caseReference))
 
             val result = handler.handle(command(offered))
 
-            assertEquals(AlreadyCreated(existing.id), result)
+            assertEquals(AlreadyPurchased(existing.id), result)
             repository.assertCount(1)
         }
 
@@ -153,8 +153,8 @@ class CreateCaseTest {
             val first = handler.handle(command(offered))
             val second = handler.handle(command(offered, otherOwner))
 
-            assertEquals(Created(CaseId.from(newId)), first)
-            assertEquals(Created(CaseId.from(otherId)), second)
+            assertEquals(Purchased(CaseId.from(newId)), first)
+            assertEquals(Purchased(CaseId.from(otherId)), second)
             repository.assertContains(purchaseOf(offered))
             repository.assertContains(purchaseOf(offered, CaseId.from(otherId), otherOwner))
             repository.assertCount(2)
@@ -178,7 +178,7 @@ class CreateCaseTest {
         }
 
     @Test
-    fun `only the case with the requested reference is copied`() =
+    fun `only the catalogue case with the requested id is copied`() =
         runTest {
             val wanted = given(CatalogueCaseMother.live())
             given(CatalogueCaseMother.live())
@@ -225,7 +225,7 @@ class CreateCaseTest {
         }
 
     @Test
-    fun `an unknown reference is not available and nothing is saved`() =
+    fun `an unknown catalogue case id is not available and nothing is saved`() =
         runTest {
             given(CatalogueCaseMother.live())
             declareNewCase()
@@ -237,22 +237,11 @@ class CreateCaseTest {
         }
 
     @Test
-    fun `a malformed case reference is rejected before anything is read or saved`() =
+    fun `a malformed catalogue case id is rejected before anything is read or saved`() =
         runTest {
-            val malformed =
-                listOf(
-                    "ABCDEFG",
-                    "ABCDEFGHI",
-                    "abcdefgh",
-                    "ABCD-FGH",
-                    "ABCDEFG ",
-                    "",
-                    UUID.randomUUID().toString(),
-                )
-
-            malformed.forEach { raw ->
-                assertFailsWith<InvalidCaseReference>("reference=[$raw]") {
-                    handler.handle(CreateCaseCommand(owner.value.toString(), raw))
+            listOf("", "nope", "6f1c0a52", "K7M2Q9XA").forEach { raw ->
+                assertFailsWith<InvalidCatalogueCaseId>("catalogueCaseId=[$raw]") {
+                    handler.handle(PurchaseCaseCommand(owner.value.toString(), raw))
                 }
             }
             repository.assertEmpty()
@@ -264,7 +253,7 @@ class CreateCaseTest {
             val offered = given(CatalogueCaseMother.live())
 
             listOf("", "nope", "6f1c0a52").forEach { raw ->
-                assertFailsWith<InvalidUserId>("owner=[$raw]") { handler.handle(CreateCaseCommand(raw, offered.caseReference.value)) }
+                assertFailsWith<InvalidUserId>("owner=[$raw]") { handler.handle(PurchaseCaseCommand(raw, offered.id.value.toString())) }
             }
             repository.assertEmpty()
         }

@@ -3,7 +3,7 @@ package mystery.game.backend.investigation.events
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.investigation.members.Seat
 import mystery.game.backend.investigation.members.partCookieOf
-import mystery.game.backend.shared.createCase
+import mystery.game.backend.shared.purchaseNewCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.MediaType
@@ -23,7 +23,7 @@ fun startInvestigation(
         .bodyValue(
             FileLoaderForTest.load(
                 "investigation/requests/create-investigation.json",
-                "caseId" to createCase(admin, owner, caseRequestFile),
+                "caseId" to purchaseNewCase(admin, owner, caseRequestFile),
             ),
         )
         .exchange()

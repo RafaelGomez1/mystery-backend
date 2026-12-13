@@ -43,7 +43,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 @Document(collection = "cases")
-@CompoundIndex(name = "owner_reference", def = "{'ownerId': 1, 'caseReference': 1}", unique = true)
+@CompoundIndex(name = "owner_catalogue_case", def = "{'ownerId': 1, 'catalogueCaseId': 1}", unique = true)
 data class JpaCase(
     @Id val id: String,
     val caseReference: String,

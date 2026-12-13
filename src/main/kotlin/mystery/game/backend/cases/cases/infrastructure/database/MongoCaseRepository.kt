@@ -15,8 +15,8 @@ class MongoCaseRepository(
 
     override suspend fun find(criteria: FindCaseCriteria): Case? =
         when (criteria) {
-            is FindCaseCriteria.ByOwnerAndReference ->
-                repository.findByOwnerIdAndCaseReference(criteria.ownerId.value.toString(), criteria.caseReference.value)
+            is FindCaseCriteria.ByOwnerAndCatalogueCase ->
+                repository.findByOwnerIdAndCatalogueCaseId(criteria.ownerId.value.toString(), criteria.catalogueCaseId.value.toString())
             is FindCaseCriteria.ByIdAndOwner ->
                 repository.findById(criteria.id.value.toString())?.takeIf { it.ownerId == criteria.ownerId.value.toString() }
         }?.toDomain()

@@ -1,7 +1,7 @@
 package mystery.game.backend.cases.cases.infrastructure.config
 
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
-import mystery.game.backend.cases.cases.application.create.CreateCaseCommandHandler
+import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseCommandHandler
 import mystery.game.backend.cases.cases.application.characters.SearchCharactersQueryHandler
 import mystery.game.backend.cases.cases.application.outline.FindCaseOutlineQueryHandler
 import mystery.game.backend.cases.cases.application.search.SearchCasesQueryHandler
@@ -57,10 +57,10 @@ class CaseDependencies {
     ): SearchCharactersQueryHandler = SearchCharactersQueryHandler(repository, documentClient)
 
     @Bean
-    fun createCaseCommandHandler(
+    fun purchaseCaseCommandHandler(
         repository: CaseRepository,
         catalogue: CatalogueCaseRepository,
         idGenerator: IdGenerator,
         clock: Clock,
-    ): CreateCaseCommandHandler = CreateCaseCommandHandler(repository, catalogue, idGenerator, clock)
+    ): PurchaseCaseCommandHandler = PurchaseCaseCommandHandler(repository, catalogue, idGenerator, clock)
 }

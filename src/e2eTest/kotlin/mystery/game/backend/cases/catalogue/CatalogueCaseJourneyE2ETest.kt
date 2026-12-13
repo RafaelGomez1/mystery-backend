@@ -10,7 +10,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
-import mystery.game.backend.shared.createCaseFromReference
+import mystery.game.backend.shared.purchaseCase
 import mystery.game.backend.shared.createCatalogueCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import mystery.game.backend.shared.publishCatalogueCase
@@ -98,19 +98,17 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
         )
         assertSignedCover(JsonPath.read(found, "$.coverUrl"), caseReference)
 
-        val copy = createCaseFromReference(user, caseReference)
+        val copy = purchaseCase(user, catalogueCaseId)
         UUID.fromString(copy)
 
         val repeated =
-            user.post().uri("/v1/api/cases")
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(FileLoaderForTest.load("cases/requests/create-case.json", "caseReference" to caseReference))
+            user.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/purchase")
                 .exchange()
                 .expectStatus().isOk
                 .expectBody(String::class.java)
                 .returnResult()
                 .responseBody!!
-        JSONAssert.assertEquals(FileLoaderForTest.load("cases/responses/case-created.json", "id" to copy), repeated, JSONCompareMode.STRICT)
+        JSONAssert.assertEquals(FileLoaderForTest.load("cases/responses/case-purchased.json", "id" to copy), repeated, JSONCompareMode.STRICT)
 
         val listed =
             user.get().uri("/v1/api/cases")

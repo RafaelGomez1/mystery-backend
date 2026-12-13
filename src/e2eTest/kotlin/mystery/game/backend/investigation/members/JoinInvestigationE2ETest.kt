@@ -3,7 +3,7 @@ package mystery.game.backend.investigation.members
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.shared.AbstractE2ETest
-import mystery.game.backend.shared.createCase
+import mystery.game.backend.shared.purchaseNewCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
@@ -105,7 +105,7 @@ class JoinInvestigationE2ETest : AbstractE2ETest() {
             .bodyValue(
                 FileLoaderForTest.load(
                     "investigation/requests/create-investigation.json",
-                    "caseId" to createCase(clientAuthenticatedAsAdmin(), owner),
+                    "caseId" to purchaseNewCase(clientAuthenticatedAsAdmin(), owner),
                 ),
             )
             .exchange()

@@ -134,7 +134,7 @@ abstract class AbstractE2ETest {
                 "board:add-note",
                 "board:edit-note",
                 "board:remove-note",
-                "cases:create",
+                "catalogue:purchase",
                 "cases:search",
                 "catalogue:create",
                 "catalogue:delete",

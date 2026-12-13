@@ -122,7 +122,7 @@ class DeleteCatalogueCaseTest {
             handler.handle(command(live))
 
             assertNull(repository.find(FindCatalogueCaseCriteria.ById(live.id)))
-            assertNull(repository.find(FindCatalogueCaseCriteria.LiveByReference(live.caseReference)))
+            assertNull(repository.find(FindCatalogueCaseCriteria.LiveById(live.id)))
             assertEquals(emptyList(), repository.search(SearchCatalogueCasesCriteria.Live))
             assertTrue(repository.exists(ExistsCatalogueCaseCriteria.ByReference(live.caseReference)))
         }

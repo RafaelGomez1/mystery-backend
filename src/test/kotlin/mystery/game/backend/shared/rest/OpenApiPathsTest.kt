@@ -16,6 +16,7 @@ class OpenApiPathsTest {
                 "/v1/api/catalogue/cases/{catalogueCaseId}",
                 "/v1/api/catalogue/cases/{catalogueCaseId}/documents",
                 "/v1/api/catalogue/cases/{catalogueCaseId}/publish",
+                "/v1/api/catalogue/cases/{catalogueCaseId}/purchase",
                 "/v1/api/investigations",
                 "/v1/api/investigations/{investigationId}",
                 "/v1/api/investigations/{investigationId}/board",

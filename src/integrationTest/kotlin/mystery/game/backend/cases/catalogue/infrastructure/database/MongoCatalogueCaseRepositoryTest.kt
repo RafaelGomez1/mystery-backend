@@ -102,20 +102,6 @@ class MongoCatalogueCaseRepositoryTest(
         }
 
     @Test
-    fun `find live by reference returns only a live case`() =
-        runTest {
-            val live = CatalogueCaseMother.live()
-            val draft = CatalogueCaseMother.draft()
-            val deleted = CatalogueCaseMother.deleted()
-            listOf(live, draft, deleted).forEach { repository.save(it) }
-
-            assertEquals(live, repository.find(FindCatalogueCaseCriteria.LiveByReference(live.caseReference)))
-            assertNull(repository.find(FindCatalogueCaseCriteria.LiveByReference(draft.caseReference)))
-            assertNull(repository.find(FindCatalogueCaseCriteria.LiveByReference(deleted.caseReference)))
-            assertNull(repository.find(FindCatalogueCaseCriteria.LiveByReference(CaseReferenceMother.random())))
-        }
-
-    @Test
     fun `publishing then deleting a stored case changes what the port finds`() =
         runTest {
             val draft = CatalogueCaseMother.draft()
@@ -123,12 +109,12 @@ class MongoCatalogueCaseRepositoryTest(
             val live = draft.publish(CatalogueCaseMother.randomInstant())
             repository.save(live)
 
-            assertEquals(live, repository.find(FindCatalogueCaseCriteria.LiveByReference(draft.caseReference)))
+            assertEquals(live, repository.find(FindCatalogueCaseCriteria.LiveById(draft.id)))
 
             val deleted = live.delete(CatalogueCaseMother.randomInstant())
             repository.save(deleted)
 
-            assertNull(repository.find(FindCatalogueCaseCriteria.LiveByReference(draft.caseReference)))
+            assertNull(repository.find(FindCatalogueCaseCriteria.LiveById(draft.id)))
             assertEquals(deleted, repository.find(FindCatalogueCaseCriteria.ByIdIncludingDeleted(draft.id)))
         }
 

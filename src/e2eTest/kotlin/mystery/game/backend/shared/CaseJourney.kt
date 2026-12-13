@@ -35,28 +35,26 @@ fun publishCatalogueCase(
         .expectStatus().isNoContent
 }
 
-fun createCaseFromReference(
+fun purchaseCase(
     client: WebTestClient,
-    caseReference: String,
+    catalogueCaseId: String,
 ): String {
-    val created =
-        client.post().uri("/v1/api/cases")
-            .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(FileLoaderForTest.load("cases/requests/create-case.json", "caseReference" to caseReference))
+    val purchased =
+        client.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/purchase")
             .exchange()
             .expectStatus().isCreated
             .expectBody(String::class.java)
             .returnResult()
             .responseBody!!
-    return JsonPath.read(created, "$.id")
+    return JsonPath.read(purchased, "$.id")
 }
 
-fun createCase(
+fun purchaseNewCase(
     admin: WebTestClient,
     owner: WebTestClient,
     requestFile: String = "catalogue/requests/create-catalogue-case.json",
 ): String {
     val catalogueCase = createCatalogueCase(admin, requestFile)
     publishCatalogueCase(admin, catalogueCase.id)
-    return createCaseFromReference(owner, catalogueCase.caseReference)
+    return purchaseCase(owner, catalogueCase.id)
 }

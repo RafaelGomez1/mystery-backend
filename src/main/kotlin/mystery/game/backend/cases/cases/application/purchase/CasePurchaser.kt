@@ -1,20 +1,20 @@
-package mystery.game.backend.cases.cases.application.create
+package mystery.game.backend.cases.cases.application.purchase
 
-import mystery.game.backend.cases.cases.application.create.CreateCaseResult.AlreadyCreated
-import mystery.game.backend.cases.cases.application.create.CreateCaseResult.Created
+import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.AlreadyPurchased
+import mystery.game.backend.cases.cases.application.purchase.PurchaseCaseResult.Purchased
 import mystery.game.backend.cases.cases.domain.Case
 import mystery.game.backend.cases.cases.domain.CaseRepository
-import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByOwnerAndReference
+import mystery.game.backend.cases.cases.domain.FindCaseCriteria.ByOwnerAndCatalogueCase
 import mystery.game.backend.cases.cases.domain.exception.CatalogueCaseNotAvailable
 import mystery.game.backend.cases.catalogue.domain.CatalogueCaseRepository
 import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
 import mystery.game.backend.shared.clock.Clock
 import mystery.game.backend.shared.id.CaseId
-import mystery.game.backend.shared.id.CaseReference
+import mystery.game.backend.shared.id.CatalogueCaseId
 import mystery.game.backend.shared.id.IdGenerator
 import mystery.game.backend.shared.id.UserId
 
-class CaseCreator(
+class CasePurchaser(
     private val repository: CaseRepository,
     private val catalogue: CatalogueCaseRepository,
     private val idGenerator: IdGenerator,
@@ -22,12 +22,12 @@ class CaseCreator(
 ) {
     suspend operator fun invoke(
         ownerId: UserId,
-        caseReference: CaseReference,
-    ): CreateCaseResult {
-        repository.find(ByOwnerAndReference(ownerId, caseReference))?.let { return AlreadyCreated(it.id) }
+        catalogueCaseId: CatalogueCaseId,
+    ): PurchaseCaseResult {
+        repository.find(ByOwnerAndCatalogueCase(ownerId, catalogueCaseId))?.let { return AlreadyPurchased(it.id) }
         val offered =
-            catalogue.find(FindCatalogueCaseCriteria.LiveByReference(caseReference))
-                ?: throw CatalogueCaseNotAvailable(caseReference)
+            catalogue.find(FindCatalogueCaseCriteria.LiveById(catalogueCaseId))
+                ?: throw CatalogueCaseNotAvailable(catalogueCaseId)
         val case =
             Case.create(
                 id = CaseId.from(idGenerator.generateId()),
@@ -43,6 +43,6 @@ class CaseCreator(
                 phoneEvents = offered.phoneEvents,
             )
         repository.save(case)
-        return Created(case.id)
+        return Purchased(case.id)
     }
 }

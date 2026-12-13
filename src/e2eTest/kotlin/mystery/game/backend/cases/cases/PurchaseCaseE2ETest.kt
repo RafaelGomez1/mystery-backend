@@ -6,7 +6,7 @@ import mystery.game.backend.investigation.events.idOf
 import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.investigation.events.startInvestigation
 import mystery.game.backend.shared.AbstractE2ETest
-import mystery.game.backend.shared.createCaseFromReference
+import mystery.game.backend.shared.purchaseCase
 import mystery.game.backend.shared.createCatalogueCase
 import mystery.game.backend.shared.publishCatalogueCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
@@ -17,14 +17,14 @@ import org.skyscreamer.jsonassert.JSONCompareMode
 import java.util.UUID
 import kotlin.test.assertEquals
 
-class CreateCaseE2ETest : AbstractE2ETest() {
+class PurchaseCaseE2ETest : AbstractE2ETest() {
     @Test
     fun `a client sees only its own cases`() {
         val admin = clientAuthenticatedAsAdmin()
         val catalogueCase = createCatalogueCase(admin)
         val owner = clientAuthenticatedAs(UUID.randomUUID().toString())
         publishCatalogueCase(admin, catalogueCase.id)
-        createCaseFromReference(owner, catalogueCase.caseReference)
+        purchaseCase(owner, catalogueCase.id)
 
         val listed =
             clientAuthenticatedAs(UUID.randomUUID().toString()).get().uri("/v1/api/cases")

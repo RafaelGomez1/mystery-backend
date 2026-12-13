@@ -3,7 +3,7 @@
 # adminToken is the access token of the Auth0 admin application (client credentials grant for the API audience), obtained outside the repository; never store its client secret here.
 # Pick the "local" environment (http-client.env.json) in the run configuration selector.
 # The server generates the caseReference (8 characters, A-Z and 0-9); the response script stores it as the global createdCaseReference and the catalogue case id as createdCatalogueCaseId:
-# set caseReference (create-case.http) and catalogueCaseId (publish, delete and store-document requests) in http-client.env.json to them.
+# set catalogueCaseId (publish, purchase-case.http, delete and store-document requests) in http-client.env.json to the latter.
 # Media values are object keys of the media storage, not URLs: they do not resolve locally.
 # Every id is a UUID and fixed, to paste into the other requests: stage 6fdf0042-234d-4d64-980d-af25d2540bd9, hint 5b1d1e3c-6a0f-4f55-9a52-2f0f6d1a0101 (reveal-hint.http),
 # character Ada 9d2f6a01-5c1e-4b7a-8f10-000000000001 (characterId in http-client.env.json), call event 4e8a7b02-3d9c-4c5f-9a20-000000000003 (the phone recording in store-document.http).
