@@ -31,8 +31,9 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
     }
 
     @Test
-    fun `a client can store the cover, a character, an evidence and a phone document of a catalogue case then delete them, without a token`() {
-        val created = createCatalogueCase(clientAuthenticatedAsAdmin(), "catalogue/requests/create-catalogue-case-with-document-targets.json")
+    fun `a client can store the cover, a character, an evidence and a phone document of a catalogue case then delete them as an admin`() {
+        val admin = clientAuthenticatedAsAdmin()
+        val created = createCatalogueCase(admin, "catalogue/requests/create-catalogue-case-with-document-targets.json")
         val catalogueCaseId = created.id
         val caseReference = created.caseReference
         storage.stubFor(put(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(200)))
@@ -46,7 +47,7 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
             )
 
         documents.forEach { document ->
-            client.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?${document.query()}")
+            admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?${document.query()}")
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(BodyInserters.fromMultipartData(fileOf(document.content).build()))
                 .exchange()
@@ -62,7 +63,7 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
         }
 
         documents.forEach { document ->
-            client.delete().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?${document.query()}")
+            admin.delete().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?${document.query()}")
                 .exchange()
                 .expectStatus().isNoContent
                 .expectBody().isEmpty

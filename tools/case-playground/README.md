@@ -16,7 +16,7 @@ The page calls the API at the same hostname on port 8080.
 
 ## Scenario
 
-1. Paste the admin access token with the scopes `catalogue:create` and `catalogue:publish` (it stays in the page, never stored).
+1. Paste the admin access token with the scopes `catalogue:create`, `catalogue:publish`, `documents:store` and `documents:delete` (it stays in the page, never stored).
    It is the machine-to-machine token of the Auth0 admin application (client credentials grant for the API audience); a user token gets `403`.
    Get it outside the page, for example
    `curl -s https://<tenant>/oauth/token -H 'Content-Type: application/json' -d '{"grant_type":"client_credentials","client_id":"<admin client id>","client_secret":"<secret>","audience":"<API audience>"}'`,
@@ -28,4 +28,4 @@ The page calls the API at the same hostname on port 8080.
 
 Documents are stored under the catalogue case (`caseReference`), so every copy of that case shares them, and deleting one affects all copies.
 Cover, character and evidence are images (up to 10 MB); phone is audio (up to 25 MB).
-The document endpoints need no token for now; creating and publishing need the admin token.
+Creating, publishing, uploading and deleting documents all need the admin token.

@@ -124,6 +124,8 @@ x-tagGroups:
       - DeleteCatalogueCase
       - SearchCatalogueCases
       - FindCatalogueCase
+  - name: Documents
+    tags:
       - StoreDocument
       - DeleteDocument
   - name: Investigations
@@ -570,14 +572,16 @@ paths:
       summary: Store a document of a catalogue case, replacing the one already stored.
       description: >
         Stores the uploaded file (the `file` part of a `multipart/form-data` body) as the document of the catalogue case
-        named by the `kind` and `targetId` query parameters. Temporary, for development
-        only: it needs no access token, so anyone who can reach the API can store documents; it will get its
-        authentication back. The documents belong to the catalogue case (`caseReference`), so they are shared by every
+        named by the `kind` and `targetId` query parameters. Needs the admin token with the scope `documents:store`.
+        The documents belong to the catalogue case (`caseReference`), so they are shared by every
         purchased copy of it. `kind` is `cover` (no `targetId`), `character` (`targetId` is a character id of the case),
         `evidence` (an evidence id of the case) or `phone` (a phone event id of the case). Storing again replaces the
-        document. Images (cover, character, evidence) are at most 10 MB; a phone recording is at most 25 MB. While it is
-        public, anyone who can reach the API can upload up to 25 MB per request.
-      security: []
+        document. Images (cover, character, evidence) are at most 10 MB; a phone recording is at most 25 MB.
+      x-callers: [admin]
+      x-required-scopes:
+        - documents:store
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/CatalogueCaseIdPath'
         - name: kind
@@ -620,6 +624,18 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/CatalogueCaseErrorResponse'
                   - $ref: '#/components/schemas/DocumentErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The token is not the admin token or does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: >
             `CATALOGUE_CASE_NOT_FOUND` when the catalogue case does not exist or is deleted, or `DOCUMENT_TARGET_NOT_FOUND`
@@ -656,10 +672,14 @@ paths:
       operationId: deleteDocument
       summary: Delete a document of a catalogue case.
       description: >
-        Deletes the document named by `kind` and `targetId` (same rules as when storing). Temporary, for development
-        only: it needs no access token. The documents belong to the catalogue case, so the deletion affects every
+        Deletes the document named by `kind` and `targetId` (same rules as when storing). Needs the admin token with
+        the scope `documents:delete`. The documents belong to the catalogue case, so the deletion affects every
         purchased copy. Deleting a document that is not stored changes nothing and answers `204` too.
-      security: []
+      x-callers: [admin]
+      x-required-scopes:
+        - documents:delete
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/CatalogueCaseIdPath'
         - name: kind
@@ -688,6 +708,18 @@ paths:
                   - $ref: '#/components/schemas/ErrorResponse'
                   - $ref: '#/components/schemas/CatalogueCaseErrorResponse'
                   - $ref: '#/components/schemas/DocumentErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The token is not the admin token or does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: >
             `CATALOGUE_CASE_NOT_FOUND` when the catalogue case does not exist or is deleted, or `DOCUMENT_TARGET_NOT_FOUND`

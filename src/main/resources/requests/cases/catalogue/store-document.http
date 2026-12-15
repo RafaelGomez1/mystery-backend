@@ -1,12 +1,13 @@
 # kind and targetId are query parameters; the multipart body carries only the file.
 # Store a document of a catalogue case (the cover, a character portrait, an evidence image or a phone recording).
-# Temporary, for development only: this endpoint needs no token.
+# Needs the admin token with the scope documents:store (adminToken in http-client.private.env.json, see create-catalogue-case.http).
 # Pick the "local" environment (http-client.env.json); catalogueCaseId is the id returned by create-catalogue-case.http.
 # The documents belong to the catalogue case (caseReference): every copy of that case shares them.
 # Replace the path after "<" with a file on your machine. Images are at most 10 MB, a phone recording at most 25 MB.
 
 ### Cover (204)
 POST {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=cover
+Authorization: Bearer {{adminToken}}
 Content-Type: multipart/form-data; boundary=document
 
 --document
@@ -18,6 +19,7 @@ Content-Type: image/png
 
 ### Character (204): targetId is a character id of the case
 POST {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=character&targetId={{characterId}}
+Authorization: Bearer {{adminToken}}
 Content-Type: multipart/form-data; boundary=document
 
 --document
@@ -29,6 +31,7 @@ Content-Type: image/png
 
 ### Evidence (204): targetId is an evidence id of the case
 POST {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=evidence&targetId=7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01
+Authorization: Bearer {{adminToken}}
 Content-Type: multipart/form-data; boundary=document
 
 --document
@@ -40,6 +43,7 @@ Content-Type: image/png
 
 ### Phone recording (204): targetId is a phone event id of the case
 POST {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=phone&targetId=4e8a7b02-3d9c-4c5f-9a20-000000000003
+Authorization: Bearer {{adminToken}}
 Content-Type: multipart/form-data; boundary=document
 
 --document

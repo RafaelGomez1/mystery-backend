@@ -64,7 +64,7 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
 
         storage.stubFor(put(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(200)))
         val cover = byteArrayOf(1, 2, 3)
-        client.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?kind=cover")
+        admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?kind=cover")
             .contentType(MediaType.MULTIPART_FORM_DATA)
             .body(BodyInserters.fromMultipartData(MultipartBodyBuilder().apply { part("file", cover).filename("cover.png") }.build()))
             .exchange()

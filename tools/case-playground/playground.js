@@ -127,7 +127,7 @@ function authorization() {
 }
 
 function needsToken() {
-  byId("response").textContent = "Paste an access token first (catalogue:create or catalogue:publish).";
+  byId("response").textContent = "Paste an access token first (catalogue:create, catalogue:publish, documents:store or documents:delete).";
 }
 
 async function createCatalogueCase() {
@@ -150,14 +150,18 @@ async function publishCatalogueCase() {
 async function storeDocument() {
   const file = byId("file").files[0];
   if (!file) { byId("response").textContent = "Choose a file first."; return; }
+  const auth = authorization();
+  if (!auth) { needsToken(); return; }
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch(`${API}/v1/api/catalogue/cases/${catalogueCaseId()}/documents?${documentQuery()}`, { method: "POST", body: form });
+  const response = await fetch(`${API}/v1/api/catalogue/cases/${catalogueCaseId()}/documents?${documentQuery()}`, { method: "POST", headers: auth, body: form });
   show("Store document", response, await response.text());
 }
 
 async function deleteDocument() {
-  const response = await fetch(`${API}/v1/api/catalogue/cases/${catalogueCaseId()}/documents?${documentQuery()}`, { method: "DELETE" });
+  const auth = authorization();
+  if (!auth) { needsToken(); return; }
+  const response = await fetch(`${API}/v1/api/catalogue/cases/${catalogueCaseId()}/documents?${documentQuery()}`, { method: "DELETE", headers: auth });
   show("Delete document", response, await response.text());
 }
 

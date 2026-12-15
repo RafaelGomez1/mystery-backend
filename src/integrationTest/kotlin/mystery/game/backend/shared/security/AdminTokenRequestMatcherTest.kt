@@ -95,6 +95,8 @@ class AdminTokenRequestMatcherTest {
                 Route(HttpMethod.HEAD, CATALOGUE_CASES),
                 Route(HttpMethod.POST, "$CATALOGUE_CASE/publish"),
                 Route(HttpMethod.DELETE, CATALOGUE_CASE),
+                Route(HttpMethod.POST, "$CATALOGUE_CASE/documents"),
+                Route(HttpMethod.DELETE, "$CATALOGUE_CASE/documents"),
             )
 
         @JvmStatic
@@ -104,8 +106,6 @@ class AdminTokenRequestMatcherTest {
                 Route(HttpMethod.GET, "/v1/api/cases"),
                 Route(HttpMethod.POST, "/v1/api/users"),
                 Route(HttpMethod.POST, "/v1/api/investigations"),
-                Route(HttpMethod.POST, "$CATALOGUE_CASE/documents"),
-                Route(HttpMethod.DELETE, "$CATALOGUE_CASE/documents"),
                 Route(HttpMethod.POST, "$CATALOGUE_CASES/"),
                 Route(HttpMethod.PUT, CATALOGUE_CASE),
                 Route(HttpMethod.GET, CATALOGUE_CASE),

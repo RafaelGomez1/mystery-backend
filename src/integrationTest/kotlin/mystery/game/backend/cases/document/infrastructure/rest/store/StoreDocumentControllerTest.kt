@@ -148,7 +148,7 @@ class StoreDocumentControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a body that is not multipart is answered with 415 INVALID_REQUEST`() {
-        client.post().uri(PATH)
+        client.mutateWith(adminTokenWithScopes("documents:store")).post().uri(PATH)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("""{"kind": "cover"}""")
             .exchange()
@@ -193,7 +193,7 @@ class StoreDocumentControllerTest : AbstractControllerTest() {
     private fun post(
         uri: String,
         body: MultipartBodyBuilder,
-    ) = client.post().uri(uri)
+    ) = client.mutateWith(adminTokenWithScopes("documents:store")).post().uri(uri)
         .contentType(MediaType.MULTIPART_FORM_DATA)
         .body(BodyInserters.fromMultipartData(body.build()))
         .exchange()

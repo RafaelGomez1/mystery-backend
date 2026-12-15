@@ -111,7 +111,7 @@ class DeleteDocumentControllerTest : AbstractControllerTest() {
                 .expectBody().json(errorJson("INTERNAL_SERVER_ERROR", "Unexpected error"), JsonCompareMode.STRICT)
         }
 
-    private fun delete(query: String): WebTestClient.ResponseSpec = client.delete().uri("$PATH?$query").exchange()
+    private fun delete(query: String): WebTestClient.ResponseSpec = client.mutateWith(adminTokenWithScopes("documents:delete")).delete().uri("$PATH?$query").exchange()
 
     private fun errorJson(
         code: String,

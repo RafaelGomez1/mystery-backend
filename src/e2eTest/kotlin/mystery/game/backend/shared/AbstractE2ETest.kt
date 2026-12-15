@@ -152,7 +152,7 @@ abstract class AbstractE2ETest {
                 "members:register-lead",
                 "members:remove",
             )
-        private val ADMIN_SCOPES = listOf("catalogue:create", "catalogue:publish", "catalogue:delete", "catalogue:search")
+        private val ADMIN_SCOPES = listOf("catalogue:create", "catalogue:publish", "catalogue:delete", "catalogue:search", "documents:store", "documents:delete")
         private val signingKey: RSAKey = RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyID("e2e-key").generate()
         private val jwks: WireMockServer =
             WireMockServer(wireMockConfig().dynamicPort()).apply {
