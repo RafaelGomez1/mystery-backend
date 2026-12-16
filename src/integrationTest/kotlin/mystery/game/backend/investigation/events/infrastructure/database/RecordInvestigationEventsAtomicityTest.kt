@@ -218,7 +218,7 @@ class RecordInvestigationEventsAtomicityTest(
     ): List<RecordInvestigationEventCommand> =
         listOf(
             RecordStageUnlocked(investigationId.value.toString(), stage),
-            RecordStageSolutionRevealed(investigationId.value.toString(), stage),
+            RecordStageSolutionRevealed(investigationId.value.toString(), stage, isLastStage = false),
         )
 
     private fun phoneBatch(investigationId: InvestigationId): List<RecordInvestigationEventCommand> =

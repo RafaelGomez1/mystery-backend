@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.application.unlocknexts
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
 import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
 import mystery.game.backend.investigation.events.mother.EventDelayMother
@@ -225,7 +226,7 @@ class UnlockNextStageTest {
             handler.handle(unlockCommand(investigation))
 
             events.assertCount(2)
-            events.assertContains(event(investigation, SequenceNumber.first(), StageSolutionRevealed(firstStage)))
+            events.assertContains(event(investigation, SequenceNumber.first(), StageSolutionRevealed(firstStage, StagePosition.Intermediate)))
             val unlocked = event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage))
             events.assertContains(unlocked)
             assertEquals(Audience.Everyone, unlocked.payload.audience())
@@ -499,9 +500,9 @@ class UnlockNextStageTest {
 
             repository.assertContains(withProgress(investigation, Progress(thirdStage, hintsOf(thirdStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
             events.assertCount(4)
-            events.assertContains(event(investigation, SequenceNumber.first(), StageSolutionRevealed(firstStage)))
+            events.assertContains(event(investigation, SequenceNumber.first(), StageSolutionRevealed(firstStage, StagePosition.Intermediate)))
             events.assertContains(event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage)))
-            events.assertContains(event(investigation, SequenceNumber.first().next().next(), StageSolutionRevealed(secondStage)))
+            events.assertContains(event(investigation, SequenceNumber.first().next().next(), StageSolutionRevealed(secondStage, StagePosition.Intermediate)))
             events.assertContains(event(investigation, SequenceNumber.first().next().next().next(), StageUnlocked(thirdStage)))
         }
 

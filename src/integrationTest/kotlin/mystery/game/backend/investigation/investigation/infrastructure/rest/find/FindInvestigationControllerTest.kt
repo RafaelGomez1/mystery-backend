@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQuery
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
 import mystery.game.backend.investigation.investigation.application.find.InvestigationState
+import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
@@ -155,7 +156,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a detective gets only the revealed hints without the revealed flag, and no hintsUsed, accusationAttemptsLeft or solution`() =
+    fun `a detective gets only the revealed hints without the revealed flag, the revealed solution, and no hintsUsed or accusationAttemptsLeft`() =
         runTest {
             Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key", walkthrough = "The spare key was copied last winter"))
 
@@ -179,7 +180,10 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "hints": [
                           {"id": "$HINT_1", "number": 1, "text": "Look at the lock"},
                           {"id": "$HINT_2", "number": 2, "text": "Check the guest list"}
-                        ]
+                        ],
+                        "solution": "The butler had the key",
+                        "walkthrough": "The spare key was copied last winter",
+                        "solutionRevealed": true
                       }
                     }
                     """.trimIndent(),
@@ -188,7 +192,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
-    fun `a detective whose investigation has no revealed hint gets an empty hint list`() =
+    fun `a detective whose investigation has no revealed hint gets an empty hint list and no solution before it is revealed`() =
         runTest {
             Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = null, hints = unrevealedHints(), hintsUsed = 0))
 
@@ -208,7 +212,39 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                         "totalStages": 4,
                         "isLastStage": false,
                         "challenge": {"type": "question", "text": "Who opened the door?"},
-                        "hints": []
+                        "hints": [],
+                        "solutionRevealed": false
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `a detective gets no walkthrough key when the revealed question stage has none`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key", hints = emptyList(), hintsUsed = 0))
+
+            get(ParticipantRole.DETECTIVE)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "ONGOING",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "currentStage": {
+                        "id": "arrival",
+                        "number": 2,
+                        "title": "The arrival",
+                        "totalStages": 4,
+                        "isLastStage": false,
+                        "challenge": {"type": "question", "text": "Who opened the door?"},
+                        "hints": [],
+                        "solution": "The butler had the key",
+                        "solutionRevealed": true
                       }
                     }
                     """.trimIndent(),
@@ -331,6 +367,36 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "id": "$INVESTIGATION_ID",
                       "caseId": "$CASE_ID",
                       "status": "FINISHED",
+                      "startedAt": "2026-11-28T09:00:00Z",
+                      "currentStage": {
+                        "id": "accusation",
+                        "number": 4,
+                        "title": "The accusation",
+                        "totalStages": 4,
+                        "isLastStage": true,
+                        "challenge": {"type": "culpritSelection"},
+                        "hints": [{"id": "$HINT_1", "number": 1, "text": "Look at the lock"}]
+                      }
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                )
+        }
+
+    @Test
+    fun `a detective is not told that the walkthrough of the last stage is revealed while the investigation is ongoing`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY))
+                .thenReturn(culpritSelectionState(walkthrough = "It was the gardener", status = InvestigationStatusMother.ongoing(STARTED_AT)))
+
+            get(ParticipantRole.DETECTIVE)
+                .expectStatus().isOk
+                .expectBody().json(
+                    """
+                    {
+                      "id": "$INVESTIGATION_ID",
+                      "caseId": "$CASE_ID",
+                      "status": "ONGOING",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
                         "id": "accusation",
@@ -554,12 +620,15 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             totalStages = 4,
         )
 
-    private fun culpritSelectionState(walkthrough: String?): InvestigationState =
+    private fun culpritSelectionState(
+        walkthrough: String?,
+        status: InvestigationStatus = InvestigationStatusMother.finished(STARTED_AT.plusHours(1)),
+    ): InvestigationState =
         InvestigationStateMother.random(
             id = InvestigationIdMother.of(INVESTIGATION_ID),
             caseId = CaseIdMother.of(CASE_ID),
             startedAt = STARTED_AT,
-            status = InvestigationStatusMother.finished(STARTED_AT.plusHours(1)),
+            status = status,
             hintsUsed = HintCountMother.of(1),
             accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
             accusation = AccusationPhaseMother.notStarted(),

@@ -21,6 +21,7 @@ import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.HintRevealed
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
 import mystery.game.backend.shared.id.HintId
@@ -106,7 +107,8 @@ object InvestigationEventPayloadMother {
 
     fun stageSolutionRevealed(
         stage: StageId = StageIdMother.random(),
-    ): StageSolutionRevealed = StageSolutionRevealed(stage)
+        position: StagePosition = StagePositionMother.random(),
+    ): StageSolutionRevealed = StageSolutionRevealed(stage, position)
 
     fun hintRevealed(
         stage: StageId = StageIdMother.random(),

@@ -30,6 +30,7 @@ import mystery.game.backend.investigation.events.domain.PhoneMessageContent
 import mystery.game.backend.investigation.events.domain.PhoneSender
 import mystery.game.backend.investigation.events.domain.SenderLabel
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
 import mystery.game.backend.investigation.events.domain.exception.InvalidHintId
@@ -91,12 +92,14 @@ class RecordInvestigationEventsCommandHandler(
             is RecordMemberJoined -> EventContent.Notice(MemberJoined(memberId(memberId), role.toDomain()))
             is RecordMemberRemoved -> EventContent.Notice(MemberRemoved(memberId(memberId)))
             is RecordStageUnlocked -> EventContent.Notice(StageUnlocked(stageId(stage)))
-            is RecordStageSolutionRevealed -> EventContent.Notice(StageSolutionRevealed(stageId(stage)))
+            is RecordStageSolutionRevealed -> EventContent.Notice(StageSolutionRevealed(stageId(stage), position()))
             is RecordHintRevealed -> EventContent.Notice(HintRevealed(stageId(stage), hintId(hint), hintNumber(hintNumber)))
             is RecordPhoneMessageReceived ->
                 EventContent.PhoneMessage(phoneEventId(phoneEventId), sender.toDomain(), content.toDomain())
             is RecordPhoneCallReceived -> EventContent.PhoneCall(phoneEventId(phoneEventId), caller.toDomain(), mediaKey(recording))
         }
+
+    private fun RecordStageSolutionRevealed.position(): StagePosition = if (isLastStage) StagePosition.Last else StagePosition.Intermediate
 
     private fun stageId(raw: String): StageId = StageId.createOrElse(raw) { InvalidStageId(raw) }
 

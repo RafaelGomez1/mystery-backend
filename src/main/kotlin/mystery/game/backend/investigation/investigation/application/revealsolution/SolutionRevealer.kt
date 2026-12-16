@@ -36,12 +36,13 @@ class SolutionRevealer(
                 val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
                 val revealed = investigation.revealSolution(stage, clock.now())
                 if (revealed == investigation) return@inTransaction null
+                val outline = caseRules.outline(investigation.caseId, ownerId) ?: throw CaseNotOwned(investigation.caseId, ownerId)
                 repository.save(revealed)
                 val phoneEvents =
                     caseRules.phoneEvents(investigation.caseId, ownerId, PhoneTrigger.SolutionRevealed(stage))
                         ?: throw CaseNotOwned(investigation.caseId, ownerId)
                 recordEvents.handle(
-                    listOf(RecordStageSolutionRevealed(id.value.toString(), stage.value)) +
+                    listOf(RecordStageSolutionRevealed(id.value.toString(), stage.value, outline.isLastStage(stage))) +
                         phoneCommands.toCommands(id, phoneEvents),
                     ownerId.value.toString(),
                 )

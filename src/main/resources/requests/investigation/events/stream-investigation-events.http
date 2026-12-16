@@ -12,7 +12,7 @@
 # What to expect:
 #   - a ": heartbeat" comment on connect and every 20 seconds;
 #   - each event as id (its sequence), event (its type) and data (JSON with "replayed");
-#   - LEAD and DISPLAY receive stage.solutionRevealed, DETECTIVE does not (its ids skip);
+#   - every seat receives stage.solutionRevealed, except DETECTIVE on the last stage (its ids skip);
 #   - without a last event id only new events arrive; with one, missed events arrive first with "replayed": true.
 
 ### Live events only

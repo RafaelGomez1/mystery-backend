@@ -19,6 +19,7 @@ import mystery.game.backend.investigation.events.application.search.SearchInvest
 import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.mother.EventContentMother
 import mystery.game.backend.investigation.events.application.searchseats.SearchSeatsQueryHandler
 import mystery.game.backend.investigation.members.domain.DeleteMemberCriteria
@@ -207,7 +208,7 @@ class InvestigationEventFeedTest {
             val lead = subscribe(feed, ParticipantRole.LEAD, lastEventId = null)
             val detective = subscribe(feed, ParticipantRole.DETECTIVE, lastEventId = null)
 
-            record(1, InvestigationEventPayloadMother.stageSolutionRevealed())
+            record(1, InvestigationEventPayloadMother.stageSolutionRevealed(position = StagePosition.Last))
             record(2, InvestigationEventPayloadMother.stageUnlocked())
             passTime(2.seconds)
 

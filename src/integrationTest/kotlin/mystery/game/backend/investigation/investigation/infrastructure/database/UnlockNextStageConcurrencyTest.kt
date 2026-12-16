@@ -18,6 +18,7 @@ import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
 import mystery.game.backend.investigation.events.mother.PageSizeMother
@@ -85,7 +86,7 @@ class UnlockNextStageConcurrencyTest(
         assertEquals(stages[1], stored.progress.currentStage)
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L, 2L), recorded.map { it.sequence.value })
-        assertEquals(listOf(StageSolutionRevealed(stages[0]), StageUnlocked(stages[1])), recorded.map { it.payload })
+        assertEquals(listOf(StageSolutionRevealed(stages[0], StagePosition.Intermediate), StageUnlocked(stages[1])), recorded.map { it.payload })
     }
 
     @Test

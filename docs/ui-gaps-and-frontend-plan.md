@@ -39,7 +39,7 @@ Out of scope for now: same-device Lead and Display (post-beta follow-up), "conti
 | # | Gap | Status | How / evidence |
 |---|---|---|---|
 | 1 | The Lead cannot reveal a hint it has not seen | **Solved** | `GET /investigations/{id}` returns `currentStage.hints[]` (`id`, `number`, `text`, `revealed`) to Display and Lead; a Detective gets only revealed hints. Hints are revealed in order (`409 HINT_OUT_OF_ORDER`). The investigation snapshots the hints of its current stage. |
-| 2 | No signal that a solution exists to reveal | **Solved** | Every stage has a solution (required, non-blank, in both challenge types), so `hasSolution` would always be true and was not added. Instead `currentStage.solutionRevealed` (Display and Lead; absent for a detective) says whether it was revealed; remaining hints are derivable from `hints[]`. Unlocking needs `solutionRevealed` (`409 SOLUTION_NOT_REVEALED` otherwise). |
+| 2 | No signal that a solution exists to reveal | **Solved** | Every stage has a solution (required, non-blank, in both challenge types), so `hasSolution` would always be true and was not added. Instead `currentStage.solutionRevealed` (absent for a detective on the last stage) says whether it was revealed; remaining hints are derivable from `hints[]`. Unlocking needs `solutionRevealed` (`409 SOLUTION_NOT_REVEALED` otherwise). |
 | 3 | No member events | **Solved** | `member.joined` and `member.removed` (audience Display and Lead), recorded by `LeadRegistrar`, `DetectiveRegistrar`, `DisplayRegistrar` and `MemberRemover`. A display replacement records removed then joined, so no separate "replaced" event. |
 | 4 | The Lead gets no board events | **Closed by decision** | The board events stay `Audience.DisplayOnly`. The Lead is the only writer and its UI reads `GET .../board` after every board write, so it needs no events. A second Lead device is not supported in beta (nothing in `registerLead` prevents it) and refreshes to catch up. |
 | 5 | Undefined rules | **Solved** | Wrong accusations: 3 attempts (`accusationAttemptsLeft`). The 1st and 2nd wrong ones record `accusation.failed` (`attemptsLeft` 2 then 1); the 3rd records only `accusation.attemptsExhausted` (for everyone, with the accused `characterId`) then `investigation.ended`. There is no scoring, so hints have no effect on it (`hintsUsed` is only shown to the Display and the Lead). The end screen is settled by decision on gap 10. |
@@ -78,7 +78,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 ### A. Hint listing, numbers and order, solution flag (gaps 1 and 2), done
 - Done: hint numbers, hint snapshot on the investigation, ordered reveal, `currentStage.hints[]` per role, `stage.hintRevealed`
   with `hintNumber`.
-- Done: `currentStage.solutionRevealed` for Display and Lead (gap 2).
+- Done: `currentStage.solutionRevealed` for every seat, except a detective on the last stage (gap 2).
 - Never leak the solution before it is revealed, nor an unrevealed hint to a detective.
 
 ### B. Member limit of 12 (decision 3), open
@@ -152,7 +152,7 @@ All paths under `src/main/kotlin/mystery/game/backend/investigation/` unless not
 - [ ] An 11th detective gets `409 INVESTIGATION_FULL`; the Lead and Display never do; the concurrency test passes.
 - [x] The Lead lobby updates without polling (member events).
 - [x] The Lead board is current after its own writes (it re-reads after each one); no events needed (gap 4).
-- [x] No detective response contains unrevealed hints or the solution; the board is Display and Lead only.
+- [x] No detective response contains unrevealed hints, an unrevealed solution or, before the end, the last stage's walkthrough; the board is Display and Lead only.
 - [ ] `docs/ui-product-definition.md` matches the spec.
 
 Proof: `./gradlew test`, `./gradlew integrationTest`, `./gradlew e2eTest`. `OpenApiScopesTest` stays green. Ticks above come

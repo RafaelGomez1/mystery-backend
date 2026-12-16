@@ -136,11 +136,11 @@ On all of these, `401` means the cookie is missing or invalid, or the investigat
 | Challenge of the current stage | yes | yes |
 | `hintsUsed`, `accusationAttemptsLeft` (3 down to 0) | no | yes |
 | `hints`: every hint of the current stage with `number`, `id`, `text` and `revealed` | revealed ones only, no `revealed` flag | yes |
-| Solution or walkthrough, only once revealed, and `solutionRevealed` (whether it was) | no | yes |
+| Solution or walkthrough, only once revealed, and `solutionRevealed` (whether it was) | every stage except the last | yes |
 
 Never returned to any role: `displayCode`, `userId`, the culprit id, unrevealed solutions. Unrevealed hints are returned to the Display and the Lead only.
 
-The role projection is done in the REST layer (the operation's mapper, from the seat's role). The application layer returns the hints of the current stage with their `revealed` flag and the solution only once revealed; the mapper narrows the hints to the revealed ones for a Detective. The UI must not assume the fields above are present for a Detective.
+The role projection is done in the REST layer (the operation's mapper, from the seat's role). The application layer returns the hints of the current stage with their `revealed` flag and the solution only once revealed; the mapper narrows the hints to the revealed ones for a Detective and leaves out the solution of the last stage, which a Detective reads from the culprit endpoint once the investigation is `FINISHED`. The UI must not assume the fields above are present for a Detective.
 
 Refetch it on `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded`, and on every (re)connect. The end is `FINISHED` however the players got there; a `FINISHED` status means show the end screen without waiting for an event already missed.
 
@@ -158,7 +158,7 @@ Each SSE message has `id` = sequence, `event` = type, `data` = `{investigationId
 |---|---|---|---|
 | `stage.unlocked` | everyone | `stage` | Re-read evidences and the investigation state. Animate "new stage". |
 | `stage.hintRevealed` | everyone | `stage`, `hint`, `hintNumber` | Re-read the investigation state and show the hint. |
-| `stage.solutionRevealed` | display and lead | `stage` | Re-read the investigation state and show the solution. |
+| `stage.solutionRevealed` | everyone; display and lead on the last stage | `stage` | Re-read the investigation state and show the solution. |
 | `phone.messageReceived` | everyone | `phoneEventId` | Read `/phone?after=<last number held>`. `phoneEventId` is the case script's id for that message, not a per-delivery id. The server announces each one once, so it repeats only when a reconnect replays the same event (same sequence, `replayed: true`). Dedupe on the sequence, and on the phone entry when animating or playing a sound. |
 | `phone.callReceived` | everyone | `phoneEventId` | Same as above. |
 | `board.noteAdded` | display only | `noteId` | Animate the note, then re-read the board. The Lead is the only writer and re-reads the board after its own writes, so it gets no board events. |
@@ -237,13 +237,14 @@ The Display has no controls. It is read-only. Only the Display and the Lead may 
 
 **It shows**
 - The detective's assigned name.
+- The solution of the current stage once the Lead reveals it, except on the last stage.
 - The current stage title, number and challenge, and the case status (section 4.4).
 - Evidences up to the current stage, with image or document viewer.
 - Characters with portraits.
 - The phone feed.
 - Accusation outcome and the end screen.
 
-**It does not show:** unrevealed hints, the solution (audience is display and lead), or the board (`403`). It does show revealed hints, read from the investigation state and announced by `stage.hintRevealed`.
+**It does not show:** unrevealed hints, an unrevealed solution, the last stage's walkthrough before the investigation is `FINISHED`, or the board (`403`). It does show revealed hints, read from the investigation state and announced by `stage.hintRevealed`.
 
 The API gives a Detective no write operations, so the Detective is a read-only observer.
 

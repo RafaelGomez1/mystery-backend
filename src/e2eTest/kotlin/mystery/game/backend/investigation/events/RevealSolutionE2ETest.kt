@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 
 class RevealSolutionE2ETest : AbstractE2ETest() {
     @Test
-    fun `the owner reveals the solution then unlocks the next stage and the lead reads both events`() {
+    fun `the owner reveals the solution then unlocks the next stage and the lead and a detective read both events`() {
         val userId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(userId)
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, userId)
@@ -25,6 +25,7 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
         val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
         assertEquals("s1", firstStage)
         val leadCookie = registerLead(owner, investigationId)
+        val detectiveCookie = registerDetective(client, owner, investigationId)
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$firstStage/reveal")
             .exchange()
@@ -67,34 +68,36 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
             JSONCompareMode.LENIENT,
         )
 
-        val events =
-            openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 2)
-                .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
+        listOf(Seat.LEAD to leadCookie, Seat.DETECTIVE to detectiveCookie).forEach { (seat, cookie) ->
+            val events =
+                openStream(client, investigationId, cookie, seat, lastEventId = 2, firstEventSeen = CompletableFuture(), count = 2)
+                    .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-        assertEquals(listOf("2", "4"), events.map { it.id() })
-        assertEquals(listOf("stage.solutionRevealed", "stage.unlocked"), events.map { it.event() })
-        JSONAssert.assertEquals(
-            FileLoaderForTest.load(
-                "events/responses/streamed-stage-solution-revealed-event.json",
-                "investigationId" to investigationId,
-                "sequence" to "2",
-                "stage" to "s1",
-                "replayed" to "true",
-            ),
-            events[0].data(),
-            JSONCompareMode.LENIENT,
-        )
-        JSONAssert.assertEquals(
-            FileLoaderForTest.load(
-                "events/responses/streamed-stage-unlocked-event.json",
-                "investigationId" to investigationId,
-                "sequence" to "4",
-                "stage" to "s2",
-                "replayed" to "true",
-            ),
-            events[1].data(),
-            JSONCompareMode.LENIENT,
-        )
+            assertEquals(listOf("3", "5"), events.map { it.id() }, "seat=$seat")
+            assertEquals(listOf("stage.solutionRevealed", "stage.unlocked"), events.map { it.event() }, "seat=$seat")
+            JSONAssert.assertEquals(
+                FileLoaderForTest.load(
+                    "events/responses/streamed-stage-solution-revealed-event.json",
+                    "investigationId" to investigationId,
+                    "sequence" to "3",
+                    "stage" to "s1",
+                    "replayed" to "true",
+                ),
+                events[0].data(),
+                JSONCompareMode.LENIENT,
+            )
+            JSONAssert.assertEquals(
+                FileLoaderForTest.load(
+                    "events/responses/streamed-stage-unlocked-event.json",
+                    "investigationId" to investigationId,
+                    "sequence" to "5",
+                    "stage" to "s2",
+                    "replayed" to "true",
+                ),
+                events[1].data(),
+                JSONCompareMode.LENIENT,
+            )
+        }
     }
 
     private companion object {

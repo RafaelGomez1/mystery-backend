@@ -176,7 +176,7 @@ class RecordInvestigationEventControllerTest : AbstractControllerTest() {
         private const val UNLOCKED_REQUEST = """{"type": "stage.unlocked", "stage": "2"}"""
         private const val REVEALED_REQUEST = """{"type": "stage.solutionRevealed", "stage": "2"}"""
         private val UNLOCKED_COMMAND = RecordStageUnlocked(INVESTIGATION_ID, "2")
-        private val REVEALED_COMMAND = RecordStageSolutionRevealed(INVESTIGATION_ID, "2")
+        private val REVEALED_COMMAND = RecordStageSolutionRevealed(INVESTIGATION_ID, "2", isLastStage = false)
 
         private fun errorJson(
             code: String,

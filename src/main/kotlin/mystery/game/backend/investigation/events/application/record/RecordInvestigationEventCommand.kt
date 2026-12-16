@@ -67,6 +67,7 @@ data class RecordMemberRemoved(
 data class RecordStageSolutionRevealed(
     override val investigationId: String,
     val stage: String,
+    val isLastStage: Boolean,
 ) : RecordInvestigationEventCommand
 
 data class RecordHintRevealed(

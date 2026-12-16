@@ -9,6 +9,7 @@ import mystery.game.backend.investigation.events.application.search.SearchInvest
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidSequenceNumber
 import mystery.game.backend.investigation.events.domain.exception.InvestigationEventException
@@ -185,6 +186,49 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             val event = firstEvent(stream(path, ParticipantRole.DETECTIVE))
 
             assertEquals("2", event.id())
+            assertEquals("stage.unlocked", event.event())
+        }
+
+    @Test
+    fun `the solution revealed on an intermediate stage is streamed to every role with only its stage`() =
+        runTest {
+            ParticipantRole.entries.forEach { role ->
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, revealed(1, StagePosition.Intermediate))
+                stubSearch(after = 1, limit = 100)
+
+                val event = firstEvent(stream(path, role))
+
+                assertEquals("stage.solutionRevealed", event.event())
+                JSONAssert.assertEquals(revealedEventJson(sequence = 1, replayed = false), event.data(), JSONCompareMode.STRICT)
+            }
+        }
+
+    @Test
+    fun `a detective reconnecting is replayed the solution revealed on an intermediate stage`() =
+        runTest {
+            stubLatest(8)
+            stubSearch(after = 7, limit = 1)
+            stubSearch(after = 7, limit = 100, revealed(8, StagePosition.Intermediate))
+            stubSearch(after = 8, limit = 100)
+
+            val event = firstEvent(stream(path, ParticipantRole.DETECTIVE, lastEventIdHeader = "7"))
+
+            JSONAssert.assertEquals(revealedEventJson(sequence = 8, replayed = true), event.data(), JSONCompareMode.STRICT)
+        }
+
+    @Test
+    fun `a detective reconnecting is not replayed the solution revealed on the last stage`() =
+        runTest {
+            stubLatest(9)
+            stubSearch(after = 7, limit = 1)
+            stubSearch(after = 7, limit = 100, revealed(8, StagePosition.Last), unlocked(9))
+            stubSearch(after = 9, limit = 100)
+
+            val event = firstEvent(stream(path, ParticipantRole.DETECTIVE, lastEventIdHeader = "7"))
+
+            assertEquals("9", event.id())
             assertEquals("stage.unlocked", event.event())
         }
 
@@ -683,6 +727,21 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
         }
         """.trimIndent()
 
+    private fun revealedEventJson(
+        sequence: Long,
+        replayed: Boolean,
+    ) = """
+        {
+          "investigationId": "$investigationId",
+          "sequence": $sequence,
+          "type": "stage.solutionRevealed",
+          "audience": "EVERYONE",
+          "createdAt": "2026-11-29T09:30:00Z",
+          "payload": {"stage": "3", "hint": null, "hintNumber": null, "phoneEventId": null, "noteId": null, "characterId": null, "memberId": null, "role": null, "attemptsLeft": null, "detectiveName": null},
+          "replayed": $replayed
+        }
+        """.trimIndent()
+
     private fun accusationEventJson(
         type: String,
         facts: String,
@@ -805,9 +864,12 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             createdAt = OffsetDateTime.parse("2026-11-29T10:30:00Z"),
         )
 
-    private fun revealed(sequence: Long) =
+    private fun revealed(
+        sequence: Long,
+        position: StagePosition = StagePosition.Last,
+    ) =
         InvestigationEventMother.of(
-            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3")),
+            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), position),
             investigationId = InvestigationIdMother.of(investigationId),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),

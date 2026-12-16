@@ -32,7 +32,7 @@ class FindInvestigationApiMapper {
             caseId = state.caseId.value,
             status = state.status.toApi(),
             startedAt = state.startedAt,
-            currentStage = state.stage.toResponse(state.totalStages, withProgress),
+            currentStage = state.stage.toResponse(state.totalStages, withProgress, withSolution = role.seesSolutionOf(state.stage)),
             hintsUsed = if (withProgress) state.hintsUsed.value else null,
             accusationAttemptsLeft = if (withProgress) state.accusationAttemptsLeft.value else null,
             accusationStartedAt = if (withProgress) (state.accusation as? AccusationPhase.Started)?.at else null,
@@ -46,9 +46,16 @@ class FindInvestigationApiMapper {
             ParticipantRole.DETECTIVE -> false
         }
 
+    private fun ParticipantRole.seesSolutionOf(stage: DisclosedStage): Boolean =
+        when (this) {
+            ParticipantRole.LEAD, ParticipantRole.DISPLAY -> true
+            ParticipantRole.DETECTIVE -> !stage.isLast
+        }
+
     private fun DisclosedStage.toResponse(
         totalStages: Int,
         withProgress: Boolean,
+        withSolution: Boolean,
     ): CurrentStageResponse =
         CurrentStageResponse(
             id = id.value,
@@ -58,9 +65,9 @@ class FindInvestigationApiMapper {
             isLastStage = isLast,
             challenge = challenge.toResponse(),
             hints = hintResponses(withProgress),
-            solution = if (withProgress) challenge.solution() else null,
-            walkthrough = if (withProgress) challenge.walkthrough() else null,
-            solutionRevealed = if (withProgress) challenge.solution() != null else null,
+            solution = if (withSolution) challenge.solution() else null,
+            walkthrough = if (withSolution) challenge.walkthrough() else null,
+            solutionRevealed = if (withSolution) challenge.solution() != null else null,
         )
 
     private fun DisclosedStage.hintResponses(withProgress: Boolean): List<StageHintResponse> =

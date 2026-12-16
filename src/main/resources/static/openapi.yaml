@@ -62,7 +62,7 @@ tags:
     description: Reveal a hint of the current stage to the display and the lead.
   - name: RevealSolution
     x-displayName: Reveal the solution
-    description: Reveal the solution of the current stage to the display and the lead.
+    description: Reveal the solution of the current stage to the display and the lead, and to the detectives except on the last stage.
   - name: UnlockNextStage
     x-displayName: Unlock the next stage
     description: Unlock the stage after the current one once the current solution is revealed.
@@ -931,8 +931,9 @@ paths:
         ordered by `number`, each with its `id`, `number`, `text` and whether it is `revealed`) and, once the solution is
         revealed, `solution` (the answer of a question stage or the walkthrough of the culprit selection stage, the latter deprecated)
         and `walkthrough` (when the stage has one). A
-        detective gets neither `hintsUsed`, `accusationAttemptsLeft`, `solution` nor `walkthrough`, and only the hints already revealed
-        (without `revealed`); `FINISHED` with `accusationAttemptsLeft` 0 means the lead used every accusation attempt. A hint
+        detective gets neither `hintsUsed` nor `accusationAttemptsLeft`, only the hints already revealed (without `revealed`),
+        and the revealed `solution` and `walkthrough` of every stage except the last one, whose walkthrough a detective reads
+        from `GET /v1/api/investigations/{investigationId}/culprit` once the investigation is finished; `FINISHED` with `accusationAttemptsLeft` 0 means the lead used every accusation attempt. A hint
         that has not been revealed is never returned to a detective, nor is the solution before it is revealed, the culprit,
         the display code or the owner. The `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed` and `accusation.succeeded` events on
         the event stream tell a client when to read this again.
@@ -991,7 +992,8 @@ paths:
       description: >
         Appends one event to the investigation's event log; the server assigns the next sequence number. Only the
         user who owns the investigation can record events. Temporary, for development only: it requires no scope
-        and will be removed.
+        and will be removed. It does not know the case, so it records every `stage.solutionRevealed` for everyone
+        (`EVERYONE`), even on the last stage.
       security:
         - bearerAuth: []
       parameters:
@@ -3415,10 +3417,10 @@ components:
       type: object
       description: >
         The stage the investigation is on. `hints` holds every hint of the stage for the display and the lead and only the
-        revealed ones for a detective. `solution` is absent for a detective and until the lead reveals it, and
-        `solutionRevealed` tells the display and the lead whether it was revealed; it is absent for a detective. Every
-        stage has a solution, so there is nothing else to wait for: the next stage can be unlocked once it is `true`.
-        `walkthrough` follows the same visibility as `solution`.
+        revealed ones for a detective. `solution` is absent until the lead reveals it, and `solutionRevealed` tells whether
+        it was revealed. Every stage has a solution, so there is nothing else to wait for: the next stage can be unlocked
+        once `solutionRevealed` is `true`. `walkthrough` follows the same visibility as `solution`. On the last stage the
+        three are always absent for a detective.
       required:
         - id
         - number
@@ -3458,16 +3460,16 @@ components:
           type: string
           description: >
             The answer of a question stage, or the walkthrough of the culprit selection stage, once the lead has revealed
-            it. Absent before that and for a detective. Deprecated for the culprit selection stage: read `walkthrough` instead.
+            it. Absent before that, and always for a detective on the last stage. Deprecated for the culprit selection stage: read `walkthrough` instead.
         walkthrough:
           type: string
           description: >
-            The context of the solution of the stage, once the lead has revealed it. Absent before that, for a detective
-            and for a question stage that has none.
+            The context of the solution of the stage, once the lead has revealed it. Absent before that, for a question
+            stage that has none, and always for a detective on the last stage.
         solutionRevealed:
           type: boolean
           description: >
-            Whether the lead has revealed the solution of this stage. Absent for a detective.
+            Whether the lead has revealed the solution of this stage. Absent for a detective on the last stage.
     StageChallengeResponse:
       type: object
       description: The challenge of the stage, discriminated by `type`.
@@ -3881,6 +3883,8 @@ components:
             `accusation.started`, `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
+            `stage.solutionRevealed` is for everyone (`EVERYONE`), except on the last stage, where it is for the display and
+            the lead (`DISPLAY_AND_LEAD`).
             `phone.messageReceived`, `phone.callReceived` and `accusation.started` are for the display only (`DISPLAY_ONLY`).
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the
@@ -3919,6 +3923,8 @@ components:
             `accusation.started`, `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
+            `stage.solutionRevealed` is for everyone (`EVERYONE`), except on the last stage, where it is for the display and
+            the lead (`DISPLAY_AND_LEAD`).
             `phone.messageReceived`, `phone.callReceived` and `accusation.started` are for the display only (`DISPLAY_ONLY`).
             `member.joined` and `member.removed` are for the display and the lead
             (`DISPLAY_AND_LEAD`); a removed display or lead seat can still receive its own `member.removed` until the

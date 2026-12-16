@@ -11,6 +11,7 @@ import mystery.game.backend.investigation.events.domain.InvestigationEventPayloa
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.LastSeenSequence
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.LastSeenSequenceMother
@@ -213,16 +214,40 @@ class MongoInvestigationEventRepositoryTest(
     }
 
     @Test
-    fun `a stored solution revealed event has the expected shape`() = runTest {
+    fun `a stored solution revealed event of an intermediate stage has the expected shape and every audience`() = runTest {
         val investigationId = InvestigationIdMother.random()
-        val payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"))
+        val payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), StagePosition.Intermediate)
+        repository.save(event(investigationId, 1, payload))
+
+        val document = stored(investigationId, 1)
+
+        assertEquals("stage.solutionRevealed", document.type)
+        assertEquals(setOf("DISPLAY", "LEAD", "DETECTIVE"), document.audience.toSet())
+        assertEquals(mapOf("stage" to "3", "lastStage" to false), document.payload)
+    }
+
+    @Test
+    fun `a stored solution revealed event of the last stage has the expected shape and the display and lead audience`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), StagePosition.Last)
         repository.save(event(investigationId, 1, payload))
 
         val document = stored(investigationId, 1)
 
         assertEquals("stage.solutionRevealed", document.type)
         assertEquals(setOf("DISPLAY", "LEAD"), document.audience.toSet())
-        assertEquals(mapOf("stage" to "3"), document.payload)
+        assertEquals(mapOf("stage" to "3", "lastStage" to true), document.payload)
+    }
+
+    @Test
+    fun `a solution revealed event round-trips through the store whatever the position of its stage`() = runTest {
+        listOf(StagePosition.Intermediate, StagePosition.Last).forEach { position ->
+            val investigationId = InvestigationIdMother.random()
+            val saved = event(investigationId, 1, InvestigationEventPayloadMother.stageSolutionRevealed(position = position))
+            repository.save(saved)
+
+            assertEquals(listOf(saved), searchAll(investigationId), "$position")
+        }
     }
 
     @Test
@@ -357,7 +382,7 @@ class MongoInvestigationEventRepositoryTest(
         val expected =
             mapOf(
                 "stage.unlocked" to InvestigationEventPayloadMother.stageUnlocked(stage),
-                "stage.solutionRevealed" to InvestigationEventPayloadMother.stageSolutionRevealed(stage),
+                "stage.solutionRevealed" to InvestigationEventPayloadMother.stageSolutionRevealed(stage, StagePosition.Last),
             )
 
         expected.forEach { (type, payload) ->
@@ -399,6 +424,14 @@ class MongoInvestigationEventRepositoryTest(
     fun `search fails with IllegalStateException when the stored payload has no stage`() = runTest {
         val investigationId = InvestigationIdMother.random()
         jpaRepository.save(golden(investigationId, "stage.unlocked", emptyMap()))
+
+        assertFailsWith<IllegalStateException> { searchAll(investigationId) }
+    }
+
+    @Test
+    fun `search fails with IllegalStateException when the stored last stage mark is not a boolean`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        jpaRepository.save(golden(investigationId, "stage.solutionRevealed", mapOf("stage" to "3", "lastStage" to "yes")))
 
         assertFailsWith<IllegalStateException> { searchAll(investigationId) }
     }

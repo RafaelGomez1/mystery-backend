@@ -9,6 +9,9 @@
     "totalStages": 2,
     "isLastStage": false,
     "challenge": { "type": "question", "text": "Who rang the bell?" },
-    "hints": [{ "id": "{{hintId}}", "number": 1, "text": "Look at the guest list" }]
+    "hints": [{ "id": "{{hintId}}", "number": 1, "text": "Look at the guest list" }],
+    "solution": "The butler",
+    "walkthrough": "The umbrella was still wet at midnight",
+    "solutionRevealed": true
   }
 }

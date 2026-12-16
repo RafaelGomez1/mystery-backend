@@ -217,7 +217,8 @@ The field notebook. Phone first, read-only, quiet.
   never registers again (product definition, section 7).
 - **Joining:** the join link carries the invite code in the fragment; a manual entry field is the fallback. One generic
   error for every failed join.
-- The Detective sees neither the board, the unrevealed hints nor the solution.
+- The Detective sees neither the board nor the unrevealed hints. The solution of a stage appears once the Lead reveals it,
+  except on the last stage: its walkthrough comes with the culprit at the end.
 - Optional later: private notes kept on the device and never sent to the server.
 
 ## 7. Display view
@@ -306,7 +307,7 @@ The in-game phone, as an object on the desk or a docked panel.
 |---|---|---|---|
 | `stage.unlocked` | Page-turn, new evidence envelope, stage stamp | Stage bar updates, evidences refresh | Stage bar updates, evidences refresh |
 | `stage.hintRevealed` | Wax seal, text types in | Hint row turns revealed | Hint count and text appear |
-| `stage.solutionRevealed` | Folder opens | Solution shown, unlock enabled | Nothing |
+| `stage.solutionRevealed` | Folder opens | Solution shown, unlock enabled | Solution shown (the event is not sent on the last stage) |
 | `phone.messageReceived` | Handset buzz, message slides in | Phone tab badge | Phone tab badge |
 | `phone.callReceived` | Ring, call panel | Phone tab badge | Phone tab badge |
 | `board.noteAdded`, `board.noteEdited`, `board.noteRemoved` | Pin, string, paper animations | None (re-reads after own writes) | Not available |

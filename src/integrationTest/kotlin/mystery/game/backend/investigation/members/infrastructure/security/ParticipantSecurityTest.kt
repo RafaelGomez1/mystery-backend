@@ -17,6 +17,7 @@ import mystery.game.backend.investigation.events.application.latest.FindLatestSe
 import mystery.game.backend.investigation.events.application.promotedelayed.PromoteDueDelayedEventsCommandHandler
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQuery
 import mystery.game.backend.investigation.events.application.search.SearchInvestigationEventsQueryHandler
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.infrastructure.rest.InvestigationEventExceptionHandler
 import mystery.game.backend.investigation.events.infrastructure.rest.stream.StreamInvestigationEventsController
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
@@ -918,7 +919,7 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     private fun revealed(sequence: Long) =
         InvestigationEventMother.of(
-            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3")),
+            payload = InvestigationEventPayloadMother.stageSolutionRevealed(StageIdMother.of("3"), StagePosition.Last),
             investigationId = InvestigationIdMother.of(INVESTIGATION_ID),
             sequence = SequenceNumberMother.of(sequence),
             createdAt = OffsetDateTime.parse("2026-11-29T09:30:00Z"),

@@ -14,6 +14,7 @@ import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.exception.EventSequenceAlreadyRecorded
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
@@ -76,7 +77,7 @@ class RevealSolutionAtomicityTest(
         val revealed = investigations.find(FindInvestigationCriteria.ById(investigation.id))!!
         assertEquals(setOf(stage), revealed.progress.revealedSolutions)
         assertEquals(listOf(1L), storedEvents(investigation.id).map { it.sequence.value })
-        assertEquals(StageSolutionRevealed(stage), storedEvents(investigation.id).single().payload)
+        assertEquals(StageSolutionRevealed(stage, StagePosition.Last), storedEvents(investigation.id).single().payload)
     }
 
     @Test
@@ -112,7 +113,7 @@ class RevealSolutionAtomicityTest(
 
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L, 2L), recorded.map { it.sequence.value })
-        assertEquals(StageSolutionRevealed(stage), recorded.first().payload)
+        assertEquals(StageSolutionRevealed(stage, StagePosition.Last), recorded.first().payload)
         assertTrue(recorded.last().payload is PhoneMessageReceived)
         val pending = pendingDelayedEvents(investigation.id)
         assertTrue(pending.single().payload is EventContent.PhoneCall)

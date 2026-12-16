@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.events.domain
 import mystery.game.backend.investigation.events.mother.InvestigationEventMother
 import mystery.game.backend.investigation.events.mother.InvestigationEventPayloadMother
 import mystery.game.backend.investigation.events.mother.PhoneEventIdMother
+import mystery.game.backend.investigation.events.mother.StagePositionMother
 import org.junit.jupiter.api.Test
 import kotlin.reflect.KClass
 import kotlin.test.assertEquals
@@ -12,23 +13,26 @@ import kotlin.test.assertTrue
 class InvestigationEventPayloadTest {
     private val expectedAudiences =
         listOf(
-            Triple(StageUnlocked::class, "stage.unlocked", Audience.Everyone),
-            Triple(StageSolutionRevealed::class, "stage.solutionRevealed", Audience.DisplayAndLead),
-            Triple(HintRevealed::class, "stage.hintRevealed", Audience.Everyone),
-            Triple(InvestigationEnded::class, "investigation.ended", Audience.Everyone),
-            Triple(InvestigationCanceled::class, "investigation.canceled", Audience.Everyone),
-            Triple(AccusationStarted::class, "accusation.started", Audience.DisplayOnly),
-            Triple(AccusationSucceeded::class, "accusation.succeeded", Audience.Everyone),
-            Triple(AccusationFailed::class, "accusation.failed", Audience.Everyone),
-            Triple(AccusationAttemptsExhausted::class, "accusation.attemptsExhausted", Audience.Everyone),
-            Triple(PhoneMessageReceived::class, "phone.messageReceived", Audience.DisplayOnly),
-            Triple(PhoneCallReceived::class, "phone.callReceived", Audience.DisplayOnly),
-            Triple(NoteAddedToBoard::class, "board.noteAdded", Audience.DisplayOnly),
-            Triple(NoteEditedOnBoard::class, "board.noteEdited", Audience.DisplayOnly),
-            Triple(NoteRemovedFromBoard::class, "board.noteRemoved", Audience.DisplayOnly),
-            Triple(MemberJoined::class, "member.joined", Audience.DisplayAndLead),
-            Triple(MemberRemoved::class, "member.removed", Audience.DisplayAndLead),
+            Triple(InvestigationEventPayloadMother.stageUnlocked(), "stage.unlocked", Audience.Everyone),
+            Triple(stageSolutionRevealed(StagePositionMother.intermediate()), "stage.solutionRevealed", Audience.Everyone),
+            Triple(stageSolutionRevealed(StagePositionMother.last()), "stage.solutionRevealed", Audience.DisplayAndLead),
+            Triple(InvestigationEventPayloadMother.hintRevealed(), "stage.hintRevealed", Audience.Everyone),
+            Triple(InvestigationEventPayloadMother.investigationEnded(), "investigation.ended", Audience.Everyone),
+            Triple(InvestigationEventPayloadMother.investigationCanceled(), "investigation.canceled", Audience.Everyone),
+            Triple(InvestigationEventPayloadMother.accusationStarted(), "accusation.started", Audience.DisplayOnly),
+            Triple(InvestigationEventPayloadMother.accusationSucceeded(), "accusation.succeeded", Audience.Everyone),
+            Triple(InvestigationEventPayloadMother.accusationFailed(), "accusation.failed", Audience.Everyone),
+            Triple(InvestigationEventPayloadMother.accusationAttemptsExhausted(), "accusation.attemptsExhausted", Audience.Everyone),
+            Triple(InvestigationEventPayloadMother.phoneMessageReceived(), "phone.messageReceived", Audience.DisplayOnly),
+            Triple(InvestigationEventPayloadMother.phoneCallReceived(), "phone.callReceived", Audience.DisplayOnly),
+            Triple(InvestigationEventPayloadMother.noteAddedToBoard(), "board.noteAdded", Audience.DisplayOnly),
+            Triple(InvestigationEventPayloadMother.noteEditedOnBoard(), "board.noteEdited", Audience.DisplayOnly),
+            Triple(InvestigationEventPayloadMother.noteRemovedFromBoard(), "board.noteRemoved", Audience.DisplayOnly),
+            Triple(InvestigationEventPayloadMother.memberJoined(), "member.joined", Audience.DisplayAndLead),
+            Triple(InvestigationEventPayloadMother.memberRemoved(), "member.removed", Audience.DisplayAndLead),
         )
+
+    private fun stageSolutionRevealed(position: StagePosition) = InvestigationEventPayloadMother.stageSolutionRevealed(position = position)
 
     private fun payloadTypes(type: KClass<*> = InvestigationEventPayload::class): Set<KClass<*>> =
         type.sealedSubclasses.flatMap { if (it.isSealed) payloadTypes(it) else listOf(it) }.toSet()
@@ -45,17 +49,15 @@ class InvestigationEventPayloadTest {
     fun `every payload type has an expected audience entry`() {
         assertEquals(
             payloadTypes(),
-            expectedAudiences.map { it.first }.toSet(),
+            expectedAudiences.map { it.first::class }.toSet(),
         )
     }
 
     @Test
     fun `each payload exposes its wire name and audience`() {
-        expectedAudiences.forEach { (type, name, audience) ->
-            val payload = InvestigationEventPayloadMother.factories.getValue(type)()
-
-            assertEquals(name, payload.type().value, "type=$type")
-            assertEquals(audience, payload.audience(), "type=$type")
+        expectedAudiences.forEach { (payload, name, audience) ->
+            assertEquals(name, payload.type().value, "payload=$payload")
+            assertEquals(audience, payload.audience(), "payload=$payload")
         }
     }
 

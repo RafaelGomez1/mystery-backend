@@ -18,7 +18,7 @@ Content-Type: application/json
     });
 %}
 
-### stage.solutionRevealed (204, audience: display and lead only)
+### stage.solutionRevealed (204, audience: everyone; this endpoint never treats the stage as the last one)
 POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/events
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json

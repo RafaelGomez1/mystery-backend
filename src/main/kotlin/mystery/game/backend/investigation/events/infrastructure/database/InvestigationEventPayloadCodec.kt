@@ -23,6 +23,7 @@ import mystery.game.backend.investigation.events.domain.NoteRemovedFromBoard
 import mystery.game.backend.investigation.events.domain.PhoneCallReceived
 import mystery.game.backend.investigation.events.domain.PhoneEventId
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.domain.StageUnlocked
 import mystery.game.backend.shared.id.HintId
@@ -31,6 +32,7 @@ import mystery.game.backend.shared.id.StageId
 
 object InvestigationEventPayloadCodec {
     private const val STAGE = "stage"
+    private const val LAST_STAGE = "lastStage"
     private const val HINT = "hint"
     private const val HINT_NUMBER = "hintNumber"
     private const val PHONE_EVENT = "phoneEventId"
@@ -58,7 +60,7 @@ object InvestigationEventPayloadCodec {
             EventType.MemberJoined to { fields -> MemberJoined(member(fields), role(fields)) },
             EventType.MemberRemoved to { fields -> MemberRemoved(member(fields)) },
             EventType.StageUnlocked to { fields -> StageUnlocked(stage(fields)) },
-            EventType.StageSolutionRevealed to { fields -> StageSolutionRevealed(stage(fields)) },
+            EventType.StageSolutionRevealed to { fields -> StageSolutionRevealed(stage(fields), position(fields)) },
             EventType.HintRevealed to { fields -> HintRevealed(stage(fields), hint(fields), hintNumber(fields)) },
             EventType.PhoneMessageReceived to { fields -> PhoneMessageReceived(phoneEventId(fields)) },
             EventType.PhoneCallReceived to { fields -> PhoneCallReceived(phoneEventId(fields)) },
@@ -79,7 +81,8 @@ object InvestigationEventPayloadCodec {
             is MemberJoined -> payload.type() to encodeJoined(payload)
             is MemberRemoved -> payload.type() to mapOf(MEMBER to payload.member.value.toString())
             is StageUnlocked -> payload.type() to mapOf(STAGE to payload.stage.value)
-            is StageSolutionRevealed -> payload.type() to mapOf(STAGE to payload.stage.value)
+            is StageSolutionRevealed ->
+                payload.type() to mapOf(STAGE to payload.stage.value, LAST_STAGE to (payload.position is StagePosition.Last))
             is HintRevealed ->
                 payload.type() to mapOf(STAGE to payload.stage.value, HINT to payload.hint.value.toString(), HINT_NUMBER to payload.hintNumber.value)
             is PhoneMessageReceived -> payload.type() to mapOf(PHONE_EVENT to payload.phoneEventId.value)
@@ -107,6 +110,14 @@ object InvestigationEventPayloadCodec {
         val raw = string(fields, STAGE)
         return StageId.createOrElse(raw) { IllegalStateException("Stored event payload has an invalid $STAGE: $raw") }
     }
+
+    // Events stored before the mark existed were only for the display and the lead.
+    private fun position(fields: Map<*, *>): StagePosition =
+        when (fields[LAST_STAGE]) {
+            null, true -> StagePosition.Last
+            false -> StagePosition.Intermediate
+            else -> throw invalid(LAST_STAGE)
+        }
 
     private fun hint(fields: Map<*, *>): HintId {
         val raw = string(fields, HINT)

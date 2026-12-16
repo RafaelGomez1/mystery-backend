@@ -36,8 +36,17 @@ class InvestigationEventTest {
     }
 
     @Test
-    fun `a solution revealed event is hidden from detectives`() {
-        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed())
+    fun `a solution revealed event of an intermediate stage is visible to every role`() {
+        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed(position = StagePosition.Intermediate))
+
+        assertEquals(true, event.isVisibleTo(ParticipantRole.DISPLAY))
+        assertEquals(true, event.isVisibleTo(ParticipantRole.LEAD))
+        assertEquals(true, event.isVisibleTo(ParticipantRole.DETECTIVE))
+    }
+
+    @Test
+    fun `a solution revealed event of the last stage is hidden from detectives`() {
+        val event = InvestigationEventMother.of(InvestigationEventPayloadMother.stageSolutionRevealed(position = StagePosition.Last))
 
         assertEquals(false, event.isVisibleTo(ParticipantRole.DETECTIVE))
         assertEquals(true, event.isVisibleTo(ParticipantRole.LEAD))

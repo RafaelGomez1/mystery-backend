@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.investigation
 
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.investigation.events.idOf
+import mystery.game.backend.investigation.events.registerDetective
 import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.investigation.events.startInvestigation
 import mystery.game.backend.investigation.members.Seat
@@ -19,7 +20,7 @@ import kotlin.test.assertEquals
 
 class FindInvestigationE2ETest : AbstractE2ETest() {
     @Test
-    fun `each seat reads the investigation as its role may see it, the display and the lead seeing every hint and the detective only the revealed ones`() {
+    fun `each seat reads the investigation as its role may see it, the display and the lead seeing every hint and the detective only the revealed ones and the revealed solution`() {
         val ownerId = UUID.randomUUID().toString()
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
@@ -29,11 +30,12 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
         val leadCookie = registerLead(owner, investigationId)
         val displayCookie = registerDisplay(investigationId, displayCode)
-        val detectiveCookie = registerDetective(owner, investigationId)
+        val detectiveCookie = registerDetective(client, owner, investigationId)
 
         val detectiveBefore = read(investigationId, detectiveCookie, Seat.DETECTIVE)
         JSONAssert.assertEquals(detectiveFile(investigationId, caseId), detectiveBefore, JSONCompareMode.LENIENT)
         assertHiddenFromDetective(detectiveBefore)
+        assertNoSolution(detectiveBefore)
         OffsetDateTime.parse(JsonPath.read<String>(detectiveBefore, "$.startedAt"))
         val displayBefore = read(investigationId, displayCookie, Seat.DISPLAY)
         JSONAssert.assertEquals(
@@ -63,7 +65,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         assertNoInternalIdentifiers(leadAfter)
 
         val detectiveAfter = read(investigationId, detectiveCookie, Seat.DETECTIVE)
-        JSONAssert.assertEquals(detectiveAfterHintFile(investigationId, caseId), detectiveAfter, JSONCompareMode.LENIENT)
+        JSONAssert.assertEquals(detectiveAfterRevealsFile(investigationId, caseId), detectiveAfter, JSONCompareMode.LENIENT)
         assertHiddenFromDetective(detectiveAfter)
         assertNoInternalIdentifiers(detectiveAfter)
     }
@@ -78,7 +80,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
         val leadCookie = registerLead(owner, investigationId)
         val displayCookie = registerDisplay(investigationId, displayCode)
-        val detectiveCookie = registerDetective(owner, investigationId)
+        val detectiveCookie = registerDetective(client, owner, investigationId)
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal").exchange().expectStatus().isNoContent
         val browser = { seat: String, path: String ->
             client.get().uri("/v1/api/investigations/$investigationId$path?seat=$seat")
@@ -126,12 +128,12 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
             "caseId" to caseId,
         )
 
-    private fun detectiveAfterHintFile(
+    private fun detectiveAfterRevealsFile(
         investigationId: String,
         caseId: String,
     ): String =
         FileLoaderForTest.load(
-            "investigation/responses/investigation-state-detective-after-hint.json",
+            "investigation/responses/investigation-state-detective-after-reveals.json",
             "investigationId" to investigationId,
             "caseId" to caseId,
             "hintId" to HINT,
@@ -150,7 +152,7 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         )
 
     private fun assertHiddenFromDetective(body: String) {
-        listOf("$..hintsUsed", "$..accusationAttemptsLeft", "$..accusationStartedAt", "$..accusedCharacters", "$..revealed", "$..solution").forEach { path ->
+        listOf("$..hintsUsed", "$..accusationAttemptsLeft", "$..accusationStartedAt", "$..accusedCharacters", "$..revealed").forEach { path ->
             assertEquals(emptyList<Any>(), JsonPath.read<List<Any>>(body, path), "a detective must not see $path")
         }
     }
@@ -191,28 +193,6 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
                 .expectBody(String::class.java)
                 .returnResult()
         return partCookieOf(result, investigationId, Seat.DISPLAY).value
-    }
-
-    private fun registerDetective(
-        owner: WebTestClient,
-        investigationId: String,
-    ): String {
-        val invite =
-            owner.post().uri("/v1/api/investigations/$investigationId/invite-code")
-                .exchange()
-                .expectStatus().isOk
-                .expectBody(String::class.java)
-                .returnResult()
-                .responseBody!!
-        val result =
-            client.post().uri("/v1/api/investigations/members/detective")
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to JsonPath.read<String>(invite, "$.code")))
-                .exchange()
-                .expectStatus().isCreated
-                .expectBody(String::class.java)
-                .returnResult()
-        return partCookieOf(result, investigationId, Seat.DETECTIVE).value
     }
 
     private companion object {

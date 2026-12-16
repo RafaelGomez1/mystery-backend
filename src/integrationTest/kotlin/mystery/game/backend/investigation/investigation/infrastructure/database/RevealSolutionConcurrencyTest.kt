@@ -18,6 +18,7 @@ import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.SearchDelayedEventsCriteria
 import mystery.game.backend.investigation.events.domain.SearchInvestigationEventsCriteria
 import mystery.game.backend.investigation.events.domain.SequenceNumberAllocator
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.StageSolutionRevealed
 import mystery.game.backend.investigation.events.mother.PageSizeMother
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommand
@@ -79,7 +80,7 @@ class RevealSolutionConcurrencyTest(
         assertEquals(setOf(stage), stored.progress.revealedSolutions)
         val recorded = storedEvents(investigation.id)
         assertEquals(listOf(1L), recorded.map { it.sequence.value })
-        assertEquals(StageSolutionRevealed(stage), recorded.single().payload)
+        assertEquals(StageSolutionRevealed(stage, StagePosition.Last), recorded.single().payload)
     }
 
     @Test
@@ -96,7 +97,7 @@ class RevealSolutionConcurrencyTest(
         assertEquals(listOf(1L, 2L), recorded.map { it.sequence.value })
         assertEquals(1, recorded.count { it.payload is PhoneMessageReceived })
         assertTrue(recorded.last().payload is PhoneMessageReceived)
-        assertEquals(1, recorded.count { it.payload == StageSolutionRevealed(stage) })
+        assertEquals(1, recorded.count { it.payload == StageSolutionRevealed(stage, StagePosition.Last) })
         assertEquals(emptyList(), pendingDelayedEvents(investigation.id))
     }
 

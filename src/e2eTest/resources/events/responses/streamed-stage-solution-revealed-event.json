@@ -2,7 +2,7 @@
   "investigationId": "{{investigationId}}",
   "sequence": {{sequence}},
   "type": "stage.solutionRevealed",
-  "audience": "DISPLAY_AND_LEAD",
+  "audience": "EVERYONE",
   "payload": { "stage": "{{stage}}" },
   "replayed": {{replayed}}
 }

@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.events.application.record
 import mystery.game.backend.investigation.events.domain.Audience
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.domain.exception.EventSequenceAlreadyRecorded
 import mystery.game.backend.investigation.events.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.events.domain.exception.InvalidUserId
@@ -81,7 +82,7 @@ class RecordInvestigationEventsTest {
     private val commandFactories: Map<KClass<out RecordInvestigationEventCommand>, CommandFactory> =
         mapOf(
             RecordStageUnlocked::class to { id -> RecordStageUnlocked(id, stage.value) },
-            RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value) },
+            RecordStageSolutionRevealed::class to { id -> RecordStageSolutionRevealed(id, stage.value, isLastStage = false) },
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString(), hintNumber.value) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
             RecordInvestigationCanceled::class to { id -> RecordInvestigationCanceled(id) },
@@ -164,17 +165,35 @@ class RecordInvestigationEventsTest {
         }
 
     @Test
-    fun `one stage solution revealed command saves the matching payload`() =
+    fun `the solution revealed on an intermediate stage is recorded for everyone`() =
         runTest {
             clock.willReturn(now)
 
             handler.handle(
-                listOf(RecordStageSolutionRevealed(investigationId.value.toString(), stage.value)),
+                listOf(RecordStageSolutionRevealed(investigationId.value.toString(), stage.value, isLastStage = false)),
                 ownerRaw,
             )
 
+            val expected = event(InvestigationEventPayloadMother.stageSolutionRevealed(stage, StagePosition.Intermediate), 1)
             repository.assertCount(1)
-            repository.assertContains(event(InvestigationEventPayloadMother.stageSolutionRevealed(stage), 1))
+            repository.assertContains(expected)
+            assertEquals(Audience.Everyone, expected.audience())
+        }
+
+    @Test
+    fun `the solution revealed on the last stage is recorded for the display and the lead`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(
+                listOf(RecordStageSolutionRevealed(investigationId.value.toString(), stage.value, isLastStage = true)),
+                ownerRaw,
+            )
+
+            val expected = event(InvestigationEventPayloadMother.stageSolutionRevealed(stage, StagePosition.Last), 1)
+            repository.assertCount(1)
+            repository.assertContains(expected)
+            assertEquals(Audience.DisplayAndLead, expected.audience())
         }
 
     @Test
@@ -384,7 +403,7 @@ class RecordInvestigationEventsTest {
             handler.handle(
                 listOf(
                     unlocked(),
-                    RecordStageSolutionRevealed(investigationId.value.toString(), otherStage.value),
+                    RecordStageSolutionRevealed(investigationId.value.toString(), otherStage.value, isLastStage = false),
                 ),
                 ownerRaw,
             )
@@ -392,7 +411,7 @@ class RecordInvestigationEventsTest {
             repository.assertCount(2)
             repository.assertContains(event(InvestigationEventPayloadMother.stageUnlocked(stage), 1))
             repository.assertContains(
-                event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage), 2),
+                event(InvestigationEventPayloadMother.stageSolutionRevealed(otherStage, StagePosition.Intermediate), 2),
             )
             allocator.assertLastAllocated(investigationId, SequenceNumberMother.of(2))
         }

@@ -9,6 +9,7 @@
     "totalStages": 2,
     "isLastStage": false,
     "challenge": { "type": "question", "text": "Who rang the bell?" },
-    "hints": []
+    "hints": [],
+    "solutionRevealed": false
   }
 }

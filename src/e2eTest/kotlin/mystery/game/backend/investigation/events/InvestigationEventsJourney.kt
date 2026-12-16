@@ -61,6 +61,29 @@ fun registerDisplay(
     return partCookieOf(result, investigationId, Seat.DISPLAY).value
 }
 
+fun registerDetective(
+    client: WebTestClient,
+    owner: WebTestClient,
+    investigationId: String,
+): String {
+    val invite =
+        owner.post().uri("/v1/api/investigations/$investigationId/invite-code")
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody!!
+    val result =
+        client.post().uri("/v1/api/investigations/members/detective")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(FileLoaderForTest.load("members/requests/register-detective.json", "inviteCode" to JsonPath.read<String>(invite, "$.code")))
+            .exchange()
+            .expectStatus().isCreated
+            .expectBody(String::class.java)
+            .returnResult()
+    return partCookieOf(result, investigationId, Seat.DETECTIVE).value
+}
+
 fun recordStageUnlocked(
     owner: WebTestClient,
     investigationId: String,

@@ -2,6 +2,7 @@ package mystery.game.backend.investigation.investigation.application.revealsolut
 
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
+import mystery.game.backend.investigation.events.domain.StagePosition
 import mystery.game.backend.investigation.events.fakes.FakeDelayedEventRepository
 import mystery.game.backend.investigation.events.mother.DelayedEventIdMother
 import mystery.game.backend.investigation.events.mother.DelayedEventMother
@@ -162,7 +163,8 @@ class RevealSolutionTest {
         investigation: Investigation,
         sequence: SequenceNumber,
         stage: StageId,
-    ) = InvestigationEvent.record(investigation.id, sequence, StageSolutionRevealed(stage), now)
+        position: StagePosition = StagePosition.Intermediate,
+    ) = InvestigationEvent.record(investigation.id, sequence, StageSolutionRevealed(stage, position), now)
 
     @Test
     fun `revealing the solution persists it for the current stage and keeps the stage`() =
@@ -177,7 +179,7 @@ class RevealSolutionTest {
         }
 
     @Test
-    fun `revealing the solution records exactly one solution revealed event for the display and the lead with the next sequence`() =
+    fun `revealing the solution of an intermediate stage records exactly one solution revealed event for everyone with the next sequence`() =
         runTest {
             val investigation = ongoing()
             allocator.startAfter(investigation.id, SequenceNumber.first())
@@ -188,8 +190,22 @@ class RevealSolutionTest {
             events.assertCount(1)
             val expected = revealedEvent(investigation, SequenceNumber.first().next(), firstStage)
             events.assertContains(expected)
-            assertEquals(Audience.DisplayAndLead, expected.payload.audience())
+            assertEquals(Audience.Everyone, expected.payload.audience())
             allocator.assertLastAllocated(investigation.id, SequenceNumber.first().next())
+        }
+
+    @Test
+    fun `revealing the solution of the last stage records the event for the display and the lead only`() =
+        runTest {
+            val investigation = ongoing(progress(currentStage = secondStage, revealedSolutions = setOf(firstStage)))
+            clock.willReturn(now, now)
+
+            handler.handle(command(investigation, stage = secondStage.value))
+
+            events.assertCount(1)
+            val expected = revealedEvent(investigation, SequenceNumber.first(), secondStage, StagePosition.Last)
+            events.assertContains(expected)
+            assertEquals(Audience.DisplayAndLead, expected.payload.audience())
         }
 
     @Test
@@ -280,7 +296,7 @@ class RevealSolutionTest {
             repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
             events.assertCount(2)
             events.assertContains(revealedEvent(investigation, SequenceNumber.first(), firstStage))
-            events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondStage))
+            events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondStage, StagePosition.Last))
         }
 
     @Test
@@ -612,7 +628,7 @@ class RevealSolutionTest {
         }
 
     @Test
-    fun `a case that is not owned is rejected and no phone event is scheduled`() =
+    fun `a case that is not owned is rejected and nothing is saved, recorded or scheduled`() =
         runTest {
             val investigation =
                 stored(InvestigationMother.ongoing(userId = owner, caseId = CaseIdMother.random(), startedAt = startedAt, since = startedAt, progress = progress()))
@@ -620,6 +636,8 @@ class RevealSolutionTest {
 
             assertFailsWith<CaseNotOwned> { handler.handle(command(investigation)) }
 
+            repository.assertContains(investigation)
+            events.assertEmpty()
             delayedEvents.assertEmpty()
         }
 
