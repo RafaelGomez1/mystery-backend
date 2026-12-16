@@ -224,6 +224,7 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             stubLatest(9)
             stubSearch(after = 7, limit = 1)
             stubSearch(after = 7, limit = 100, revealed(8, StagePosition.Last), unlocked(9))
+            stubSearch(after = 8, limit = 1, unlocked(9))
             stubSearch(after = 9, limit = 100)
 
             val event = firstEvent(stream(path, ParticipantRole.DETECTIVE, lastEventIdHeader = "7"))
