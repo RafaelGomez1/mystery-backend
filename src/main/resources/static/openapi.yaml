@@ -35,10 +35,10 @@ tags:
     description: Read the public sheet of a live catalogue case (price, genre, difficulty, players, duration and synopsis).
   - name: StoreDocument
     x-displayName: Store a document of a catalogue case
-    description: Store the cover, a character portrait, an evidence image or a phone recording of a catalogue case.
+    description: Store the cover, a character portrait, an evidence image, a phone recording or the intro video of a catalogue case.
   - name: DeleteDocument
     x-displayName: Delete a document of a catalogue case
-    description: Delete the cover, a character portrait, an evidence image or a phone recording of a catalogue case.
+    description: Delete the cover, a character portrait, an evidence image, a phone recording or the intro video of a catalogue case.
   - name: CreateInvestigation
     x-displayName: Start an investigation
     description: Start an investigation of a case, or return the active one.
@@ -575,8 +575,10 @@ paths:
         named by the `kind` and `targetId` query parameters. Needs the admin token with the scope `documents:store`.
         The documents belong to the catalogue case (`caseReference`), so they are shared by every
         purchased copy of it. `kind` is `cover` (no `targetId`), `character` (`targetId` is a character id of the case),
-        `evidence` (an evidence id of the case) or `phone` (a phone event id of the case). Storing again replaces the
-        document. Images (cover, character, evidence) are at most 10 MB; a phone recording is at most 25 MB.
+        `evidence` (an evidence id of the case), `phone` (a phone event id of the case) or `intro` (no `targetId`; an mp4
+        video, checked by its `ftyp` box, never by the content type the client declares, otherwise `INVALID_DOCUMENT`).
+        Storing again replaces the document. Images (cover, character, evidence) are at most 10 MB; a phone recording
+        is at most 25 MB; the intro video is at most 100 MB.
       x-callers: [admin]
       x-required-scopes:
         - documents:store
@@ -589,13 +591,13 @@ paths:
           required: true
           schema:
             type: string
-          description: One of `cover`, `character`, `evidence` or `phone`. Validated by the domain.
+          description: One of `cover`, `character`, `evidence`, `phone` or `intro`. Validated by the domain.
         - name: targetId
           in: query
           required: false
           schema:
             type: string
-          description: Id of the character, evidence or phone event. Absent for the cover.
+          description: Id of the character, evidence or phone event. Absent for the cover and the intro.
       requestBody:
         required: true
         content:
@@ -616,7 +618,7 @@ paths:
           description: >
             Invalid request. `INVALID_REQUEST` (`ErrorResponse`) when `kind` or the `file` part is missing or the body is malformed;
             `INVALID_CATALOGUE_CASE_ID` (`CatalogueCaseErrorResponse`), or `INVALID_DOCUMENT_KIND`, `INVALID_DOCUMENT_TARGET` or
-            `INVALID_DOCUMENT` (`DocumentErrorResponse`, an empty file) when a value is not valid.
+            `INVALID_DOCUMENT` (`DocumentErrorResponse`, an empty file, or an intro that is not an mp4) when a value is not valid.
           content:
             application/json:
               schema:
@@ -687,13 +689,13 @@ paths:
           required: true
           schema:
             type: string
-          description: One of `cover`, `character`, `evidence` or `phone`. Validated by the domain.
+          description: One of `cover`, `character`, `evidence`, `phone` or `intro`. Validated by the domain.
         - name: targetId
           in: query
           required: false
           schema:
             type: string
-          description: Id of the character, evidence or phone event. Absent for the cover.
+          description: Id of the character, evidence or phone event. Absent for the cover and the intro.
       responses:
         '204':
           description: The document is not stored (it was deleted or never existed).

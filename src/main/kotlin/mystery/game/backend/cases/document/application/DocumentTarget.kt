@@ -18,6 +18,12 @@ sealed interface DocumentTarget {
         override fun referenceIn(case: CatalogueCase) = case.coverDocument()
     }
 
+    data object ForIntro : DocumentTarget {
+        override val kind = DocumentKind.Intro
+
+        override fun referenceIn(case: CatalogueCase) = case.introDocument()
+    }
+
     data class ForCharacter(val id: CharacterId) : DocumentTarget {
         override val kind = DocumentKind.Character
 
@@ -46,6 +52,7 @@ sealed interface DocumentTarget {
                 DocumentKind.Cover -> if (rawTargetId == null) ForCover else throw onInvalid()
                 DocumentKind.Character -> ForCharacter(CharacterId.createOrElse(objectSegment(rawTargetId, onInvalid), onInvalid))
                 DocumentKind.Evidence -> ForEvidence(EvidenceId.createOrElse(objectSegment(rawTargetId, onInvalid), onInvalid))
+                DocumentKind.Intro -> if (rawTargetId == null) ForIntro else throw onInvalid()
                 DocumentKind.Phone -> ForPhone(PhoneEventId.createOrElse(objectSegment(rawTargetId, onInvalid), onInvalid))
             }
         }

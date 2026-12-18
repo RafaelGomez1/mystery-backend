@@ -60,6 +60,38 @@ class StoreDocumentControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `an intro video is stored without a target id`() =
+        runTest {
+            upload(kind = "intro", targetId = null, content = CONTENT)
+                .expectStatus().isNoContent
+                .expectBody().isEmpty
+
+            Mockito.verify(handler).handle(StoreDocumentCommand(CASE_ID, "intro", null, CONTENT))
+        }
+
+    @Test
+    fun `an intro of the video cap reaches the handler whole`() =
+        runTest {
+            val video = ByteArray(DocumentKind.VIDEO_MAX_BYTES) { it.toByte() }
+
+            upload(kind = "intro", targetId = null, content = video)
+                .expectStatus().isNoContent
+
+            Mockito.verify(handler).handle(StoreDocumentCommand(CASE_ID, "intro", null, video))
+        }
+
+    @ParameterizedTest
+    @MethodSource("documentScenarios")
+    fun `an intro failure is answered by the document handler`(scenario: DocumentErrorScenario) =
+        runTest {
+            Mockito.`when`(handler.handle(INTRO_COMMAND)).thenThrow(scenario.exception)
+
+            upload(kind = "intro", targetId = null, content = CONTENT)
+                .expectStatus().isEqualTo(scenario.status)
+                .expectBody().json(errorJson(scenario.code, scenario.error), JsonCompareMode.STRICT)
+        }
+
+    @Test
     fun `an empty file reaches the handler as an empty content`() =
         runTest {
             upload(kind = "cover", targetId = null, content = ByteArray(0))
@@ -160,9 +192,9 @@ class StoreDocumentControllerTest : AbstractControllerTest() {
 
     @Test
     fun `a file larger than the largest cap is answered with 413 INVALID_REQUEST and never reaches the handler`() {
-        val tooBig = ByteArray(DocumentKind.RECORDING_MAX_BYTES + 1)
+        val tooBig = ByteArray(DocumentKind.VIDEO_MAX_BYTES + 1)
 
-        upload(kind = "phone", targetId = TARGET_ID, content = tooBig)
+        upload(kind = "intro", targetId = null, content = tooBig)
             .expectStatus().isEqualTo(HttpStatus.CONTENT_TOO_LARGE)
             .expectBody().json(errorJson("INVALID_REQUEST", "Invalid request"), JsonCompareMode.STRICT)
 
@@ -208,6 +240,7 @@ class StoreDocumentControllerTest : AbstractControllerTest() {
         private const val TARGET_ID = "c1"
         private const val PATH = "/v1/api/catalogue/cases/$CASE_ID/documents"
         private val CONTENT = byteArrayOf(1, 2, 3, 4, 5)
+        private val INTRO_COMMAND = StoreDocumentCommand(CASE_ID, "intro", null, CONTENT)
         private val COVER_COMMAND = StoreDocumentCommand(CASE_ID, "cover", null, CONTENT)
 
         @JvmStatic

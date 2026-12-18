@@ -59,6 +59,7 @@ class DeleteDocumentTest {
             DocumentReferenceMother.character(caseReference, characters.first().id),
             DocumentReferenceMother.evidence(caseReference, stages.first().evidences.first().id),
             DocumentReferenceMother.phone(caseReference, phoneEvents.first().id),
+            DocumentReferenceMother.intro(caseReference),
         )
 
     private suspend fun assertOnlyDeleted(
@@ -106,6 +107,32 @@ class DeleteDocumentTest {
         runTest {
             val case = given()
             assertOnlyDeleted(case, case.allReferences()[3], DocumentKindMother.phone(), case.phoneRaw())
+        }
+
+    @Test
+    fun `deleting the intro removes only the intro`() =
+        runTest {
+            val case = given()
+            assertOnlyDeleted(case, case.allReferences()[4], DocumentKindMother.intro(), null)
+        }
+
+    @Test
+    fun `deleting the intro with a target id is rejected`() =
+        runTest {
+            val case = given()
+            val intro = stored(DocumentReferenceMother.intro(case.caseReference))
+
+            assertFailsWith<InvalidDocumentTarget> { handler.handle(command(case, DocumentKindMother.intro(), case.characterRaw())) }
+
+            documentClient.assertStored(intro.reference, intro.document)
+        }
+
+    @Test
+    fun `deleting the intro of an unknown case is not found`() =
+        runTest {
+            val unknown = CatalogueCaseMother.random()
+
+            assertFailsWith<CatalogueCaseNotFound> { handler.handle(command(unknown, DocumentKindMother.intro(), null)) }
         }
 
     @Test
