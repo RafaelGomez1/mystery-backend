@@ -20,6 +20,11 @@ class FakeDocumentClient : DocumentClient {
         documents[reference] = document
     }
 
+    override suspend fun exists(reference: DocumentReference): Boolean {
+        failIfRequested()
+        return reference in documents
+    }
+
     override suspend fun urlOf(reference: DocumentReference): DocumentUrl {
         if (urlDelay > Duration.ZERO) delay(urlDelay)
         failIfRequested()
@@ -66,6 +71,7 @@ class FakeDocumentClient : DocumentClient {
             val path =
                 when (reference) {
                     is DocumentReference.Cover -> "cover"
+                    is DocumentReference.Intro -> "intro"
                     is DocumentReference.Character -> "character/${reference.characterId.value}"
                     is DocumentReference.Evidence -> "evidence/${reference.evidenceId.value}"
                     is DocumentReference.Phone -> "phone/${reference.phoneEventId.value}"

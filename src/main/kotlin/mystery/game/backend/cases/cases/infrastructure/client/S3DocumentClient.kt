@@ -12,6 +12,8 @@ import software.amazon.awssdk.core.async.AsyncRequestBody
 import software.amazon.awssdk.services.s3.S3AsyncClient
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.S3Exception
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest
@@ -47,6 +49,15 @@ class S3DocumentClient(
         s3.putObject(request, AsyncRequestBody.fromBytes(document.content)).await()
     }
 
+    override suspend fun exists(reference: DocumentReference): Boolean =
+        try {
+            s3.headObject(HeadObjectRequest.builder().bucket(bucket).key(keyOf(reference)).build()).await()
+            true
+        } catch (failure: S3Exception) {
+            if (failure.statusCode() != NOT_FOUND) throw failure
+            false
+        }
+
     // Presigning is synchronous CPU work: off the caller's thread so parallel callers do not queue on one event-loop thread.
     override suspend fun urlOf(reference: DocumentReference): DocumentUrl =
         withContext(signingDispatcher) {
@@ -68,6 +79,7 @@ class S3DocumentClient(
         val prefix = reference.caseReference.value
         return when (reference) {
             is DocumentReference.Cover -> "$prefix/cover/cover.png"
+            is DocumentReference.Intro -> "$prefix/intro/intro.mp4"
             is DocumentReference.Character -> "$prefix/characters/${segment(reference.characterId.value)}.png"
             is DocumentReference.Evidence -> "$prefix/evidences/${reference.evidenceId.value}.png"
             is DocumentReference.Phone -> "$prefix/phone/${segment(reference.phoneEventId.value)}.mp3"
@@ -87,9 +99,11 @@ class S3DocumentClient(
             is DocumentReference.Evidence,
             -> "image/png"
             is DocumentReference.Phone -> "audio/mpeg"
+            is DocumentReference.Intro -> "video/mp4"
         }
 
     private companion object {
+        const val NOT_FOUND = 404
         val MAX_URL_VALIDITY: Duration = Duration.ofDays(7)
     }
 }

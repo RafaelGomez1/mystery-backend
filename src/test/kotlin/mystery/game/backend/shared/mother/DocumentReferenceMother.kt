@@ -11,6 +11,9 @@ object DocumentReferenceMother {
     fun cover(caseReference: CaseReference = CaseReferenceMother.random()): DocumentReference.Cover =
         DocumentReference.Cover(caseReference)
 
+    fun intro(caseReference: CaseReference = CaseReferenceMother.random()): DocumentReference.Intro =
+        DocumentReference.Intro(caseReference)
+
     fun character(
         caseReference: CaseReference = CaseReferenceMother.random(),
         characterId: CharacterId = CharacterIdMother.random(),
@@ -27,10 +30,11 @@ object DocumentReferenceMother {
     ): DocumentReference.Phone = DocumentReference.Phone(caseReference, phoneEventId)
 
     fun random(): DocumentReference =
-        when (TestFaker.faker.random.nextInt(0..3)) {
+        when (TestFaker.faker.random.nextInt(0..4)) {
             0 -> cover()
             1 -> character()
             2 -> evidence()
-            else -> phone()
+            3 -> phone()
+            else -> intro()
         }
 }
