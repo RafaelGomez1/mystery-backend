@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono
 class ParticipantCookieAuthenticationConverter(
     routes: List<SeatRoute>,
 ) : ServerAuthenticationConverter {
-    private val matchers = routes.map { it to PathPatternParserServerWebExchangeMatcher(it.pattern) }
+    private val matchers = routes.flatMap { route -> route.methods.map { route to PathPatternParserServerWebExchangeMatcher(route.pattern, it) } }
 
     override fun convert(exchange: ServerWebExchange): Mono<Authentication> =
         Flux.fromIterable(matchers)

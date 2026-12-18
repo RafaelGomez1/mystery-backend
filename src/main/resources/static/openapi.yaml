@@ -69,6 +69,9 @@ tags:
   - name: UnlockNextStage
     x-displayName: Unlock the next stage
     description: Unlock the stage after the current one once the current solution is revealed.
+  - name: FinishIntro
+    x-displayName: Finish the intro
+    description: Finish the intro video of an investigation from the display or lead seat and unlock stage 1.
   - name: IssueInviteCode
     x-displayName: Issue an invite code
     description: Issue the short-lived code a detective uses to join.
@@ -146,6 +149,7 @@ x-tagGroups:
       - RevealHint
       - RevealSolution
       - UnlockNextStage
+      - FinishIntro
       - IssueInviteCode
       - SearchEvidences
   - name: Members
@@ -1988,6 +1992,66 @@ paths:
           description: >
             The current time is before the date of the investigation's current status
             (`TRANSITION_DATE_BEFORE_CURRENT_STATUS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/intro/finish:
+    post:
+      tags:
+        - FinishIntro
+      operationId: finishIntro
+      summary: Finish the intro of the investigation and unlock its first stage.
+      description: >
+        Ends the intro video: the investigation moves to its first stage, the `stage.unlocked` event is recorded and the
+        phone events of the first stage are fired. The display calls it when the video ends and the lead calls it to skip
+        the video, also while the intro has not started. Once the investigation is past the intro the call changes nothing,
+        records no event and answers `204` too.
+        The caller is identified only by the per-role seat cookie `part-{investigationId}-{role}` named by the required `seat` query parameter, exactly as on the
+        event stream; the `Authorization` header is ignored. Only the display and lead seats can finish the intro: a
+        detective seat is answered `403` (`FORBIDDEN`). The investigation, its case and its owner are those of the seat, never
+        of the request. A seat exists only for an ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown investigation is answered `401`.
+        This is the one seat route that is a `POST`: the cookie is `SameSite=Lax`, so a cross-site request does not carry it.
+      x-seat-roles:
+        - DISPLAY
+        - LEAD
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+        - $ref: '#/components/parameters/SeatParam'
+      responses:
+        '204':
+          description: The intro is finished, or the investigation was already past it.
+        '401':
+          description: >
+            The `seat` parameter is missing or invalid, or the seat cookie of that role for this investigation is missing, unknown, belongs to another investigation or role, or the
+            investigation is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The seat is a detective's (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the seat's user does not own it (`INVESTIGATION_NOT_FOUND`, `CASE_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '409':
+          description: The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`).
           content:
             application/json:
               schema:
