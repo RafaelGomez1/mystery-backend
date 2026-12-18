@@ -16,6 +16,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.investigation.domain.exception.IntroNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
@@ -179,6 +180,7 @@ class SearchEvidencesControllerTest : AbstractControllerTest() {
         private val QUERY = SearchEvidencesQuery(INVESTIGATION_ID, OWNER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                IntroNotFinished::class,
                 InvestigationNotFinished::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,

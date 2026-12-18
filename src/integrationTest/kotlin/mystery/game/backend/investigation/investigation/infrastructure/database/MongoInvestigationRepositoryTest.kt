@@ -5,6 +5,7 @@ import mystery.game.backend.investigation.investigation.domain.AccusationPhase
 import mystery.game.backend.investigation.investigation.domain.ExistsInvestigationCriteria
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
@@ -14,6 +15,7 @@ import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
+import mystery.game.backend.investigation.investigation.mother.IntroPhaseMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.RevealedHintMother
@@ -312,6 +314,74 @@ class MongoInvestigationRepositoryTest(
         val investigation = InvestigationMother.ongoing()
         val document = investigation.toDocument()
         jpaRepository.save(document.copy(progress = document.progress.copy(revealedSolutions = listOf(" "))))
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
+    fun `an intro that is not started round-trips through the store`() = runTest {
+        assertIntroRoundTrip(IntroPhaseMother.notStarted())
+    }
+
+    @Test
+    fun `a started intro round-trips through the store`() = runTest {
+        assertIntroRoundTrip(IntroPhaseMother.started())
+    }
+
+    @Test
+    fun `a finished intro round-trips through the store`() = runTest {
+        assertIntroRoundTrip(IntroPhaseMother.finished())
+    }
+
+    @Test
+    fun `the intro phase is stored with its name and date`() = runTest {
+        val started = IntroPhase.Started(InvestigationMother.randomStartedAt())
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(intro = started))
+        repository.save(investigation)
+
+        assertEquals(JpaIntro("STARTED", started.at.toInstant()), stored(investigation).progress.intro)
+    }
+
+    @Test
+    fun `an intro that is not started is stored without a date`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(intro = IntroPhaseMother.notStarted()))
+        repository.save(investigation)
+
+        assertEquals(JpaIntro("NOT_STARTED", null), stored(investigation).progress.intro)
+    }
+
+    @Test
+    fun `starting the intro on a stored investigation replaces the stored phase`() = runTest {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(intro = IntroPhaseMother.notStarted()))
+        repository.save(investigation)
+        val started =
+            InvestigationMother.ongoing(
+                id = investigation.id,
+                caseId = investigation.caseId,
+                userId = investigation.userId,
+                displayCode = investigation.displayCode,
+                progress = ProgressMother.random(intro = IntroPhaseMother.started()),
+            )
+
+        repository.save(started)
+
+        assertEquals(started, repository.find(FindInvestigationCriteria.ById(investigation.id)))
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when the stored intro phase is unknown`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        jpaRepository.save(document.copy(progress = document.progress.copy(intro = JpaIntro("PAUSED", null))))
+
+        assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
+    }
+
+    @Test
+    fun `find fails with IllegalStateException when a stored started intro has no date`() = runTest {
+        val investigation = InvestigationMother.ongoing()
+        val document = investigation.toDocument()
+        jpaRepository.save(document.copy(progress = document.progress.copy(intro = JpaIntro("STARTED", null))))
 
         assertFailsWith<IllegalStateException> { repository.find(activeOf(investigation)) }
     }
@@ -880,6 +950,15 @@ class MongoInvestigationRepositoryTest(
         repository.save(investigation)
 
         assertEquals(investigation, stored(investigation).toDomain())
+    }
+
+    private suspend fun assertIntroRoundTrip(intro: IntroPhase) {
+        val investigation = InvestigationMother.ongoing(progress = ProgressMother.random(intro = intro))
+
+        repository.save(investigation)
+
+        assertEquals(intro, repository.find(FindInvestigationCriteria.ById(investigation.id))!!.progress.intro)
+        assertEquals(investigation, repository.find(activeOf(investigation)))
     }
 
     private fun activeOf(investigation: Investigation) =

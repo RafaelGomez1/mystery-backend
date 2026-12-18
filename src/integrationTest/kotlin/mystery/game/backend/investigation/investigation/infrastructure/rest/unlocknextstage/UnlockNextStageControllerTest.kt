@@ -16,6 +16,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.investigation.domain.exception.IntroNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
@@ -177,6 +178,7 @@ class UnlockNextStageControllerTest : AbstractControllerTest() {
                     "The solution of the stage is not revealed",
                 ),
                 Scenario(NoNextStage(stage), HttpStatus.CONFLICT, "NO_NEXT_STAGE", "The stage is the last one"),
+                Scenario(IntroNotFinished(id), HttpStatus.CONFLICT, "INTRO_NOT_FINISHED", "The intro is not finished"),
                 Scenario(
                     InvestigationAlreadyCanceled(id),
                     HttpStatus.CONFLICT,

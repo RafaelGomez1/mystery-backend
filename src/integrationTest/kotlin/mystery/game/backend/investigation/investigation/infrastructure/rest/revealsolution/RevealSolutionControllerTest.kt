@@ -16,6 +16,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.investigation.domain.exception.IntroNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
@@ -134,6 +135,7 @@ class RevealSolutionControllerTest : AbstractControllerTest() {
         private val COMMAND = RevealSolutionCommand(INVESTIGATION_ID, STAGE_ID, USER_ID)
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                IntroNotFinished::class,
                 InvestigationNotFinished::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,
