@@ -10,6 +10,7 @@ import mystery.game.backend.investigation.investigation.application.findintro.Fi
 import mystery.game.backend.investigation.investigation.application.finishintro.FinishIntroCommandHandler
 import mystery.game.backend.investigation.investigation.application.startintro.StartIntroCommandHandler
 import mystery.game.backend.investigation.investigation.domain.IntroDocument
+import mystery.game.backend.investigation.investigation.infrastructure.caserules.CasesIntroDocument
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommandHandler
@@ -176,6 +177,9 @@ class InvestigationDependencies {
         transactions: TransactionRunner,
         observability: InvestigationObservability,
     ): FinishIntroCommandHandler = FinishIntroCommandHandler(repository, caseRules, recordEvents, clock, transactions, observability)
+
+    @Bean
+    fun introDocument(findOutline: FindCaseOutlineQueryHandler): IntroDocument = CasesIntroDocument(findOutline)
 
     @Bean
     fun findIntroQueryHandler(

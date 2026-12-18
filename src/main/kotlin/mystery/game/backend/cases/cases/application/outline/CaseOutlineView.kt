@@ -9,6 +9,8 @@ sealed interface CaseOutlineView {
 
     data class Intro(val id: String, val title: String) : CaseOutlineView
 
+    data class IntroVideo(val url: String?) : CaseOutlineView
+
     data class Culprit(val characterId: String) : CaseOutlineView
 
     data class Reference(val caseReference: String) : CaseOutlineView

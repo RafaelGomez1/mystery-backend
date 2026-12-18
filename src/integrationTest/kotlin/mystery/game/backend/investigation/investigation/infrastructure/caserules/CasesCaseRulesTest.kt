@@ -30,6 +30,8 @@ import mystery.game.backend.investigation.investigation.mother.PhoneEventOutline
 import mystery.game.backend.investigation.investigation.mother.PhoneTriggerMother
 import mystery.game.backend.investigation.investigation.mother.SenderLabelMother
 import mystery.game.backend.shared.mother.CaseIdMother
+import mystery.game.backend.shared.mother.IntroMother
+import mystery.game.backend.investigation.investigation.mother.IntroOutlineMother
 import mystery.game.backend.shared.mother.CharacterMother
 import mystery.game.backend.shared.mother.ChallengeMother
 import mystery.game.backend.shared.mother.EvidenceIdMother as CasesEvidenceIdMother
@@ -76,6 +78,7 @@ class CasesCaseRulesTest {
     @Test
     fun `the outline of an owned case lists its stages in order with their numbered hints`() =
         runTest {
+            val intro = IntroMother.random()
             val characters = CharacterMother.distinct(2)
             val firstHints = listOf(HintIdMother.named("arrival-1"), HintIdMother.named("arrival-2"))
             val lastHints = listOf(HintIdMother.named("accusation-1"))
@@ -97,7 +100,7 @@ class CasesCaseRulesTest {
                         hints = listOf(HintMother.random(id = lastHints[0], number = HintNumberMother.of(1), text = CasesHintTextMother.of("Think of the garden"))),
                     ),
                 )
-            val case = CaseMother.random(ownerId = owner, characters = characters, stages = stages, phoneEvents = emptyList())
+            val case = CaseMother.random(ownerId = owner, intro = intro, characters = characters, stages = stages, phoneEvents = emptyList())
             repository.save(case)
 
             assertEquals(
@@ -119,9 +122,32 @@ class CasesCaseRulesTest {
                             StageHintsMother.of(listOf(HintOutlineMother.random(HintNumberMother.of(1), lastHints[0], HintTextMother.of("Think of the garden")))),
                         ),
                     ),
+                    IntroOutlineMother.random(StageIdMother.of(intro.id.value), StageTitleMother.of(intro.title.value)),
                 ),
                 rules.outline(case.id, owner),
             )
+        }
+
+    @Test
+    fun `the outline carries the real intro of the case`() =
+        runTest {
+            val intro = IntroMother.random(id = StageIdMother.of("opening"), title = CasesStageTitleMother.of("The arrival"))
+            val case = CaseMother.random(ownerId = owner, intro = intro)
+            repository.save(case)
+
+            assertEquals(
+                IntroOutlineMother.random(StageIdMother.of("opening"), StageTitleMother.of("The arrival")),
+                rules.outline(case.id, owner)!!.intro,
+            )
+        }
+
+    @Test
+    fun `the outline of a case of another owner is null`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner)
+            repository.save(case)
+
+            assertNull(rules.outline(case.id, UserIdMother.random()))
         }
 
     @Test
