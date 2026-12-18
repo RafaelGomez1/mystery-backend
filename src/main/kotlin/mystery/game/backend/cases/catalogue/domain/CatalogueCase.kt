@@ -71,6 +71,8 @@ data class CatalogueCase private constructor(
 
     fun coverDocument(): DocumentReference = DocumentReference.Cover(caseReference)
 
+    fun introDocument(): DocumentReference = DocumentReference.Intro(caseReference)
+
     fun characterDocument(characterId: CharacterId): DocumentReference {
         if (characters.none { it.id == characterId }) throw DocumentTargetNotFound(id, "character ${characterId.value}")
         return DocumentReference.Character(caseReference, characterId)

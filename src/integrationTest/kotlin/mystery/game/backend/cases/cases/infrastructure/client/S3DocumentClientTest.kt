@@ -6,6 +6,8 @@ import com.github.tomakehurst.wiremock.client.WireMock.binaryEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.matching
+import com.github.tomakehurst.wiremock.client.WireMock.head
+import com.github.tomakehurst.wiremock.client.WireMock.headRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.put
 import com.github.tomakehurst.wiremock.client.WireMock.delete
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
@@ -31,6 +33,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception
 import java.net.URI
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -95,6 +98,41 @@ class S3DocumentClientTest {
             assertEquals("AWS4-HMAC-SHA256", query["X-Amz-Algorithm"])
             assertTrue(assertNotNull(query["X-Amz-Signature"]).isNotBlank())
             assertEquals(0, server.allServeEvents.size)
+        }
+
+    @ParameterizedTest
+    @MethodSource("mystery.game.backend.cases.cases.infrastructure.client.S3TestReferences#all")
+    fun `exists should be true when a head at the key is found`(variant: DocumentVariant) =
+        runTest {
+            server.stubFor(head(urlPathEqualTo("/$BUCKET/${variant.key}")).willReturn(aResponse().withStatus(200)))
+
+            assertTrue(client().exists(variant.reference))
+
+            server.verify(
+                1,
+                headRequestedFor(urlPathEqualTo("/$BUCKET/${variant.key}"))
+                    .withHeader("Authorization", matching("AWS4-HMAC-SHA256 Credential=$ACCESS_KEY/.*Signature=[0-9a-f]{64}")),
+            )
+        }
+
+    @Test
+    fun `exists should be false when the key is not found`() =
+        runTest {
+            val reference = DocumentReferenceMother.intro()
+            server.stubFor(head(urlPathEqualTo("/$BUCKET/${reference.caseReference.value}/intro/intro.mp4")).willReturn(aResponse().withStatus(404)))
+
+            assertFalse(client().exists(reference))
+        }
+
+    @Test
+    fun `exists should surface a forbidden answer as the SDK exception`() =
+        runTest {
+            val reference = DocumentReferenceMother.intro()
+            server.stubFor(head(urlPathEqualTo("/$BUCKET/${reference.caseReference.value}/intro/intro.mp4")).willReturn(aResponse().withStatus(403)))
+
+            val failure = assertThrows<S3Exception> { client().exists(reference) }
+
+            assertEquals(403, failure.statusCode())
         }
 
     @Test

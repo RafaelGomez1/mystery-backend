@@ -26,6 +26,7 @@ object S3TestReferences {
         val prefix = caseReference.value
         return listOf(
             DocumentVariant("cover", DocumentReferenceMother.cover(caseReference), "$prefix/cover/cover.png", "image/png"),
+            DocumentVariant("intro", DocumentReferenceMother.intro(caseReference), "$prefix/intro/intro.mp4", "video/mp4"),
             DocumentVariant(
                 "character",
                 DocumentReferenceMother.character(caseReference, CharacterIdMother.of(characterId)),

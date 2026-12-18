@@ -11,7 +11,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,6 +104,21 @@ class FakeDocumentClientTest {
         }
 
     @Test
+    fun `a reference exists only after it is stored and until it is deleted`() =
+        runTest {
+            val reference = DocumentReferenceMother.intro()
+
+            assertFalse(client.exists(reference))
+
+            client.store(reference, DocumentMother.random())
+            assertTrue(client.exists(reference))
+            assertFalse(client.exists(DocumentReferenceMother.intro()))
+
+            client.delete(reference)
+            assertFalse(client.exists(reference))
+        }
+
+    @Test
     fun `the url of a reference is stable`() =
         runTest {
             val reference = DocumentReferenceMother.random()
@@ -135,6 +152,7 @@ class FakeDocumentClientTest {
             assertEquals(failure, assertThrows<IllegalStateException> { client.store(reference, DocumentMother.random()) })
             assertEquals(failure, assertThrows<IllegalStateException> { client.urlOf(reference) })
             assertEquals(failure, assertThrows<IllegalStateException> { client.delete(reference) })
+            assertEquals(failure, assertThrows<IllegalStateException> { client.exists(reference) })
             client.assertEmpty()
         }
 
