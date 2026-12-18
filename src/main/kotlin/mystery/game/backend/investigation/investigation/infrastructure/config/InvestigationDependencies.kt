@@ -6,6 +6,10 @@ import mystery.game.backend.investigation.investigation.application.create.Creat
 import mystery.game.backend.investigation.investigation.application.find.FindInvestigationQueryHandler
 import mystery.game.backend.investigation.investigation.application.findculprit.FindCulpritQueryHandler
 import mystery.game.backend.investigation.investigation.application.abandon.AbandonInvestigationCommandHandler
+import mystery.game.backend.investigation.investigation.application.findintro.FindIntroQueryHandler
+import mystery.game.backend.investigation.investigation.application.finishintro.FinishIntroCommandHandler
+import mystery.game.backend.investigation.investigation.application.startintro.StartIntroCommandHandler
+import mystery.game.backend.investigation.investigation.domain.IntroDocument
 import mystery.game.backend.investigation.investigation.application.issueinvite.IssueInviteCodeCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealhint.RevealHintCommandHandler
 import mystery.game.backend.investigation.investigation.application.revealsolution.RevealSolutionCommandHandler
@@ -152,4 +156,31 @@ class InvestigationDependencies {
         caseRules: CaseRules,
         clock: Clock,
     ): FindCulpritQueryHandler = FindCulpritQueryHandler(repository, caseRules, clock)
+
+    @Bean
+    fun startIntroCommandHandler(
+        repository: InvestigationRepository,
+        caseRules: CaseRules,
+        recordEvents: RecordInvestigationEventsCommandHandler,
+        clock: Clock,
+        transactions: TransactionRunner,
+        observability: InvestigationObservability,
+    ): StartIntroCommandHandler = StartIntroCommandHandler(repository, caseRules, recordEvents, clock, transactions, observability)
+
+    @Bean
+    fun finishIntroCommandHandler(
+        repository: InvestigationRepository,
+        caseRules: CaseRules,
+        recordEvents: RecordInvestigationEventsCommandHandler,
+        clock: Clock,
+        transactions: TransactionRunner,
+        observability: InvestigationObservability,
+    ): FinishIntroCommandHandler = FinishIntroCommandHandler(repository, caseRules, recordEvents, clock, transactions, observability)
+
+    @Bean
+    fun findIntroQueryHandler(
+        repository: InvestigationRepository,
+        introDocument: IntroDocument,
+        clock: Clock,
+    ): FindIntroQueryHandler = FindIntroQueryHandler(repository, introDocument, clock)
 }

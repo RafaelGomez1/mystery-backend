@@ -118,7 +118,7 @@ data class Investigation private constructor(
     ): Investigation {
         requireOngoing()
         checkNotBeforeCurrentStatus(at.utc())
-        return if (stage != progress.currentStage || stage in progress.revealedSolutions) {
+        return if (progress.intro !is IntroPhase.Finished || stage != progress.currentStage || stage in progress.revealedSolutions) {
             this
         } else {
             copy(progress = progress.copy(revealedSolutions = progress.revealedSolutions + stage))
