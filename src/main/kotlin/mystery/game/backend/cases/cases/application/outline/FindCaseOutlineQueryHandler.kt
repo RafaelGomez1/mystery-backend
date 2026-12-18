@@ -25,6 +25,7 @@ class FindCaseOutlineQueryHandler(
         val toFind =
             when (query) {
                 is FindCaseOutlineQuery.Stages -> OutlineToFind.Stages
+                is FindCaseOutlineQuery.Intro -> OutlineToFind.Intro
                 is FindCaseOutlineQuery.Culprit -> OutlineToFind.Culprit
                 is FindCaseOutlineQuery.Reference -> OutlineToFind.Reference
                 is FindCaseOutlineQuery.Characters -> OutlineToFind.Characters

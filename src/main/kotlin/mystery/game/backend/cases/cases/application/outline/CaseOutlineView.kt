@@ -7,6 +7,8 @@ sealed interface CaseOutlineView {
 
     data class Evidences(val evidences: List<EvidenceView>) : CaseOutlineView
 
+    data class Intro(val id: String, val title: String) : CaseOutlineView
+
     data class Culprit(val characterId: String) : CaseOutlineView
 
     data class Reference(val caseReference: String) : CaseOutlineView

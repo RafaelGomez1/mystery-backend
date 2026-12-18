@@ -5,6 +5,7 @@ import mystery.game.backend.shared.casecontent.Challenge
 import mystery.game.backend.shared.casecontent.Character
 import mystery.game.backend.shared.casecontent.EstimatedDuration
 import mystery.game.backend.shared.casecontent.Genre
+import mystery.game.backend.shared.casecontent.Intro
 import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
@@ -30,6 +31,7 @@ data class Case private constructor(
     val title: CaseTitle,
     val genre: Genre,
     val duration: EstimatedDuration,
+    val intro: Intro,
     val stages: List<Stage>,
     val characters: List<Character>,
     val phoneEvents: List<PhoneEvent>,
@@ -59,10 +61,11 @@ data class Case private constructor(
             title: CaseTitle,
             genre: Genre,
             duration: EstimatedDuration,
+            intro: Intro,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
-        ): Case = Case(id, caseReference, catalogueCaseId, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
+        ): Case = Case(id, caseReference, catalogueCaseId, ownerId, purchasedAt.utc(), title, genre, duration, intro, stages, characters, phoneEvents)
 
         fun restore(
             id: CaseId,
@@ -73,10 +76,11 @@ data class Case private constructor(
             title: CaseTitle,
             genre: Genre,
             duration: EstimatedDuration,
+            intro: Intro,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
-        ): Case = Case(id, caseReference, catalogueCaseId, ownerId, purchasedAt.utc(), title, genre, duration, stages, characters, phoneEvents)
+        ): Case = Case(id, caseReference, catalogueCaseId, ownerId, purchasedAt.utc(), title, genre, duration, intro, stages, characters, phoneEvents)
 
         private fun OffsetDateTime.utc(): OffsetDateTime = withOffsetSameInstant(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS)
     }

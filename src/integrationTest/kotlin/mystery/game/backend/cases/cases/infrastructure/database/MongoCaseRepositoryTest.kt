@@ -52,6 +52,26 @@ class MongoCaseRepositoryTest(
         }
 
     @Test
+    fun `the intro survives the round trip`() =
+        runTest {
+            val case = CaseMother.random()
+
+            repository.save(case)
+
+            assertEquals(case.intro, repository.find(ByOwnerAndCatalogueCase(case.ownerId, case.catalogueCaseId))!!.intro)
+        }
+
+    @Test
+    fun `a stored document with a blank intro title fails as a data error`() =
+        runTest {
+            val case = CaseMother.random()
+            val document = case.toDocument()
+            jpaRepository.save(document.copy(intro = document.intro.copy(title = " ")))
+
+            assertFailsWith<IllegalStateException> { repository.find(ByIdAndOwner(case.id, case.ownerId)) }
+        }
+
+    @Test
     fun `find by id and owner returns the case of its owner only`() =
         runTest {
             val case = CaseMother.random()

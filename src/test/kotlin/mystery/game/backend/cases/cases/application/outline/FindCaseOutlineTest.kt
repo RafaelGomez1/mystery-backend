@@ -40,6 +40,7 @@ import mystery.game.backend.shared.mother.StageTitleMother
 import mystery.game.backend.shared.mother.SolutionTextMother
 import mystery.game.backend.shared.mother.QuestionTextMother
 import mystery.game.backend.shared.mother.HintTextMother
+import mystery.game.backend.shared.mother.IntroMother
 import mystery.game.backend.shared.mother.TriggerMother
 import mystery.game.backend.shared.mother.CaseIdMother
 import mystery.game.backend.shared.mother.HintIdMother
@@ -157,6 +158,27 @@ class FindCaseOutlineTest {
             assertEquals(listOf("hint-arrival-b"), idsOf(phoneEventsOf(case, TriggerQuery.HintRevealed("arrival", hintB.value.toString()))))
             assertEquals(emptyList(), idsOf(phoneEventsOf(case, TriggerQuery.HintRevealed("accusation", hintA.value.toString()))))
             assertEquals(listOf("hint-accusation-c"), idsOf(phoneEventsOf(case, TriggerQuery.HintRevealed("accusation", hintC.value.toString()))))
+        }
+
+    @Test
+    fun `the intro outline carries the id and title of the intro of the case`() =
+        runTest {
+            val intro = IntroMother.random()
+            val case = CaseMother.random(ownerId = owner, intro = intro)
+            repository.elements[case.id] = case
+
+            val outline = handler.handle(FindCaseOutlineQuery.Intro(case.id.value.toString(), owner.value.toString()))
+
+            assertEquals(CaseOutlineView.Intro(intro.id.value, intro.title.value), outline)
+        }
+
+    @Test
+    fun `the intro outline of a case of another owner is null`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner)
+            repository.elements[case.id] = case
+
+            assertNull(handler.handle(FindCaseOutlineQuery.Intro(case.id.value.toString(), UserIdMother.random().value.toString())))
         }
 
     @Test

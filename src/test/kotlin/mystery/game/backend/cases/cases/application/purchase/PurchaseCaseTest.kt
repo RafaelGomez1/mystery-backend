@@ -74,6 +74,7 @@ class PurchaseCaseTest {
         title = offered.title,
         genre = offered.genre,
         duration = offered.duration,
+        intro = offered.intro,
         characters = offered.characters,
         stages = offered.stages,
         phoneEvents = offered.phoneEvents,
@@ -90,6 +91,17 @@ class PurchaseCaseTest {
             assertEquals(Purchased(CaseId.from(newId)), result)
             repository.assertContains(purchaseOf(offered))
             repository.assertCount(1)
+        }
+
+    @Test
+    fun `buying a live catalogue case copies its intro into the case`() =
+        runTest {
+            val offered = given(CatalogueCaseMother.live())
+            declareNewCase()
+
+            handler.handle(command(offered))
+
+            assertEquals(offered.intro, repository.elements.getValue(CaseId.from(newId)).intro)
         }
 
     @Test
