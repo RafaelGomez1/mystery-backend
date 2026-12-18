@@ -3680,7 +3680,7 @@ components:
             - NOT_STARTED
             - STARTED
           description: >
-            `NOT_STARTED` until the display starts the intro, `STARTED` while it plays. Once it is finished the current
+            `NOT_STARTED` until the lead starts the intro, `STARTED` while it plays. Once it is finished the current
             stage is the first stage of the case.
     CurrentStageResponse:
       type: object
