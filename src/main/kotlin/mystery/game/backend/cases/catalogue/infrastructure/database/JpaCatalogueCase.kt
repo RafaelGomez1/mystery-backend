@@ -17,6 +17,7 @@ import mystery.game.backend.shared.casecontent.CharacterName
 import mystery.game.backend.shared.casecontent.Delay
 import mystery.game.backend.shared.casecontent.EstimatedDuration
 import mystery.game.backend.shared.casecontent.Genre
+import mystery.game.backend.shared.casecontent.Intro
 import mystery.game.backend.shared.casecontent.Evidence
 import mystery.game.backend.shared.id.EvidenceId
 import mystery.game.backend.shared.casecontent.EvidenceName
@@ -57,6 +58,7 @@ data class JpaCatalogueCase(
     val players: JpaPlayers,
     val durationMinutes: Int,
     val synopsis: String,
+    val intro: JpaCatalogueIntro,
     val stages: List<JpaCatalogueStage>,
     val characters: List<JpaCatalogueCharacter>,
     val phoneEvents: List<JpaCataloguePhoneEvent>,
@@ -73,6 +75,11 @@ data class JpaPrice(
 data class JpaPlayers(
     val min: Int,
     val max: Int,
+)
+
+data class JpaCatalogueIntro(
+    val id: String,
+    val title: String,
 )
 
 data class JpaCatalogueStage(
@@ -167,6 +174,7 @@ fun CatalogueCase.toDocument(): JpaCatalogueCase =
         players = JpaPlayers(players.min, players.max),
         durationMinutes = duration.minutes,
         synopsis = synopsis.value,
+        intro = JpaCatalogueIntro(intro.id.value, intro.title.value),
         stages = stages.map { it.toDocument() },
         characters = characters.map { JpaCatalogueCharacter(it.id.value, it.name.value) },
         phoneEvents = phoneEvents.map { it.toDocument() },
@@ -323,6 +331,11 @@ fun JpaCatalogueCase.toDomain(): CatalogueCase {
         players = PlayerCount.createOrElse(players.min, players.max, invalid("players")),
         duration = EstimatedDuration.createOrElse(durationMinutes, invalid("durationMinutes")),
         synopsis = Synopsis.createOrElse(synopsis, invalid("synopsis")),
+        intro =
+            Intro(
+                id = stageId(intro.id, "intro.id"),
+                title = StageTitle.createOrElse(intro.title, invalid("intro.title")),
+            ),
         stages =
             stages.mapIndexed { index, stage ->
                 val path = "stages[$index]"

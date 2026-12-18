@@ -10,6 +10,8 @@ import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Character
 import mystery.game.backend.shared.casecontent.EstimatedDuration
 import mystery.game.backend.shared.casecontent.Genre
+import mystery.game.backend.shared.casecontent.Intro
+import mystery.game.backend.shared.mother.IntroMother
 import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
 import mystery.game.backend.shared.id.CaseReference
@@ -39,6 +41,7 @@ object CatalogueCaseMother {
         players: PlayerCount = PlayerCountMother.random(),
         duration: EstimatedDuration = EstimatedDurationMother.random(),
         synopsis: Synopsis = SynopsisMother.random(),
+        intro: Intro = IntroMother.random(),
         characters: List<Character> = CaseContentMother.characters(),
         stages: List<Stage> = CaseContentMother.stages(characters),
         phoneEvents: List<PhoneEvent> = CaseContentMother.phoneEvents(stages, characters),
@@ -55,6 +58,7 @@ object CatalogueCaseMother {
                 players = players,
                 duration = duration,
                 synopsis = synopsis,
+                intro = intro,
                 stages = stages,
                 characters = characters,
                 phoneEvents = phoneEvents,
@@ -76,10 +80,11 @@ object CatalogueCaseMother {
         players: PlayerCount = PlayerCountMother.random(),
         duration: EstimatedDuration = EstimatedDurationMother.random(),
         synopsis: Synopsis = SynopsisMother.random(),
+        intro: Intro = IntroMother.random(),
         characters: List<Character> = CaseContentMother.characters(),
         stages: List<Stage> = CaseContentMother.stages(characters),
         phoneEvents: List<PhoneEvent> = CaseContentMother.phoneEvents(stages, characters),
-    ): CatalogueCase = random(id, caseReference, price, title, genre, difficulty, players, duration, synopsis, characters, stages, phoneEvents, Availability.Draft)
+    ): CatalogueCase = random(id, caseReference, price, title, genre, difficulty, players, duration, synopsis, intro, characters, stages, phoneEvents, Availability.Draft)
 
     fun live(
         id: CatalogueCaseId = CatalogueCaseIdMother.random(),
@@ -91,11 +96,12 @@ object CatalogueCaseMother {
         players: PlayerCount = PlayerCountMother.random(),
         duration: EstimatedDuration = EstimatedDurationMother.random(),
         synopsis: Synopsis = SynopsisMother.random(),
+        intro: Intro = IntroMother.random(),
         characters: List<Character> = CaseContentMother.characters(),
         stages: List<Stage> = CaseContentMother.stages(characters),
         phoneEvents: List<PhoneEvent> = CaseContentMother.phoneEvents(stages, characters),
         since: OffsetDateTime = randomInstant(),
-    ): CatalogueCase = random(id, caseReference, price, title, genre, difficulty, players, duration, synopsis, characters, stages, phoneEvents, Availability.Live(since))
+    ): CatalogueCase = random(id, caseReference, price, title, genre, difficulty, players, duration, synopsis, intro, characters, stages, phoneEvents, Availability.Live(since))
 
     fun deleted(
         id: CatalogueCaseId = CatalogueCaseIdMother.random(),
@@ -107,11 +113,12 @@ object CatalogueCaseMother {
         players: PlayerCount = PlayerCountMother.random(),
         duration: EstimatedDuration = EstimatedDurationMother.random(),
         synopsis: Synopsis = SynopsisMother.random(),
+        intro: Intro = IntroMother.random(),
         characters: List<Character> = CaseContentMother.characters(),
         stages: List<Stage> = CaseContentMother.stages(characters),
         phoneEvents: List<PhoneEvent> = CaseContentMother.phoneEvents(stages, characters),
         at: OffsetDateTime = randomInstant(),
-    ): CatalogueCase = random(id, caseReference, price, title, genre, difficulty, players, duration, synopsis, characters, stages, phoneEvents, Availability.Deleted(at))
+    ): CatalogueCase = random(id, caseReference, price, title, genre, difficulty, players, duration, synopsis, intro, characters, stages, phoneEvents, Availability.Deleted(at))
 
     fun randomInstant(): OffsetDateTime =
         OffsetDateTime.ofInstant(

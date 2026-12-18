@@ -21,6 +21,7 @@ import mystery.game.backend.cases.catalogue.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.catalogue.domain.exception.InvalidCatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.exception.InvalidCurrency
 import mystery.game.backend.cases.catalogue.domain.exception.InvalidPrice
+import mystery.game.backend.cases.catalogue.domain.exception.IntroVideoNotStored
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownCharacter
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownHint
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownStage
@@ -60,6 +61,13 @@ object CatalogueCaseErrorScenarios {
             "CATALOGUE_CASE_NOT_FOUND",
             "Catalogue case not found",
         )
+    val introVideoNotStored =
+        CatalogueCaseErrorScenario(
+            IntroVideoNotStored(CatalogueCaseIdMother.of(CATALOGUE_CASE_ID)),
+            HttpStatus.CONFLICT,
+            "INTRO_VIDEO_NOT_STORED",
+            "The intro video is not stored",
+        )
     val documentTargetNotFound =
         CatalogueCaseErrorScenario(
             DocumentTargetNotFound(CatalogueCaseIdMother.of(CATALOGUE_CASE_ID), "character"),
@@ -78,6 +86,7 @@ object CatalogueCaseErrorScenarios {
             invalidCatalogueCaseId,
             catalogueCaseNotFound,
             documentTargetNotFound,
+            introVideoNotStored,
             CatalogueCaseErrorScenario(InvalidPrice(0), HttpStatus.BAD_REQUEST, "INVALID_PRICE", "Invalid price"),
             CatalogueCaseErrorScenario(InvalidCurrency("x"), HttpStatus.BAD_REQUEST, "INVALID_CURRENCY", "Invalid currency"),
             CatalogueCaseErrorScenario(

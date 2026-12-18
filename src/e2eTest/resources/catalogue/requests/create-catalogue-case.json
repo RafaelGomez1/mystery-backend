@@ -6,6 +6,7 @@
   "players": {"min": 2, "max": 5},
   "durationMinutes": 90,
   "synopsis": "A body in the library",
+  "intro": { "id": "intro", "title": "Opening scene" },
   "stages": [
     {
       "id": "s1",
