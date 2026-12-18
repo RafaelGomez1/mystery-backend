@@ -24,6 +24,7 @@ val SEAT_ROUTES =
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/events", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/phone", InvestigationSource.InPath, setOf(ParticipantRole.DISPLAY)),
+        SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/intro", InvestigationSource.InPath, setOf(ParticipantRole.DISPLAY)),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/evidences", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/culprit", InvestigationSource.InPath),
         SeatRoute("$API_PREFIX/investigations/{$INVESTIGATION_ID_PARAMETER}/board", InvestigationSource.InPath, setOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD)),

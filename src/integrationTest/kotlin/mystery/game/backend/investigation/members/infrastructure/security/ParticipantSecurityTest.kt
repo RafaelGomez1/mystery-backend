@@ -49,6 +49,11 @@ import mystery.game.backend.investigation.members.domain.MemberRole
 import mystery.game.backend.investigation.members.infrastructure.rest.MemberExceptionHandler
 import mystery.game.backend.investigation.members.infrastructure.rest.search.SearchMembersController
 import mystery.game.backend.investigation.members.mother.MemberMother
+import mystery.game.backend.investigation.investigation.application.findintro.FindIntroQuery
+import mystery.game.backend.investigation.investigation.application.findintro.FindIntroQueryHandler
+import mystery.game.backend.investigation.investigation.application.findintro.IntroPhaseView
+import mystery.game.backend.investigation.investigation.application.findintro.IntroView
+import mystery.game.backend.investigation.investigation.infrastructure.rest.findintro.FindIntroController
 import mystery.game.backend.investigation.phone.application.search.PhoneEntriesPage
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQuery
 import mystery.game.backend.investigation.phone.application.search.SearchPhoneEntriesQueryHandler
@@ -82,6 +87,7 @@ import kotlin.test.assertEquals
             StreamInvestigationEventsController::class,
             SearchMembersController::class,
             SearchPhoneEntriesController::class,
+            FindIntroController::class,
             SearchCharactersController::class,
             SearchBoardNotesController::class,
             AddBoardNoteController::class,
@@ -117,6 +123,9 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     @MockitoBean
     private lateinit var searchPhoneHandler: SearchPhoneEntriesQueryHandler
+
+    @MockitoBean
+    private lateinit var findIntroHandler: FindIntroQueryHandler
 
     @MockitoBean
     private lateinit var searchCharactersHandler: SearchCharactersQueryHandler
@@ -285,6 +294,44 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
             Mockito.verifyNoInteractions(searchPhoneHandler)
         }
+
+    @Test
+    fun `a valid seat cookie of the investigation reads the intro as the display`() =
+        runTest {
+            Mockito.`when`(findIntroHandler.handle(FindIntroQuery(INVESTIGATION_ID, OWNER_ID))).thenReturn(IntroView(IntroPhaseView.NOT_STARTED, null))
+            stubAuthentication(MemberMother.display(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)))
+
+            intro(cookie = DISPLAY_COOKIE to TOKEN)
+                .expectStatus().isOk
+                .expectBody().json("""{"phase": "NOT_STARTED"}""", JsonCompareMode.STRICT)
+        }
+
+    @Test
+    fun `a lead seat and a detective seat are forbidden to read the intro`() =
+        runTest {
+            listOf(
+                MemberMother.lead(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+                MemberMother.detective(investigationId = InvestigationIdMother.of(INVESTIGATION_ID)),
+            ).forEach { member ->
+                stubAuthentication(member)
+
+                intro(cookie = cookieOf(member) to TOKEN)
+                    .expectStatus().isForbidden
+                    .expectBody().json(
+                        """{"timestamp": "$NOW_JSON", "code": "FORBIDDEN", "error": "Forbidden"}""",
+                        JsonCompareMode.STRICT,
+                    )
+            }
+
+            Mockito.verifyNoInteractions(findIntroHandler)
+        }
+
+    @Test
+    fun `an intro request without the seat cookie is unauthorized`() {
+        intro(cookie = null).expectStatus().isUnauthorized.expectBody().json(UNAUTHORIZED_JSON, JsonCompareMode.STRICT)
+
+        Mockito.verifyNoInteractions(authenticateHandler, findIntroHandler)
+    }
 
     @Test
     fun `a phone request without the seat cookie is unauthorized`() {
@@ -893,6 +940,11 @@ class ParticipantSecurityTest : AbstractControllerTest() {
 
     private fun phone(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
         client.get().uri("$PHONE_PATH?seat=${seatOf(cookie)}")
+            .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
+            .exchange()
+
+    private fun intro(cookie: Pair<String, String>?): WebTestClient.ResponseSpec =
+        client.get().uri("/v1/api/investigations/$INVESTIGATION_ID/intro?seat=${seatOf(cookie)}")
             .cookies { jar -> cookie?.let { (name, value) -> jar.add(name, value) } }
             .exchange()
 

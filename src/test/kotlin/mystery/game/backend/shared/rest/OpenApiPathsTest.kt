@@ -35,6 +35,7 @@ class OpenApiPathsTest {
                 "/v1/api/investigations/{investigationId}/members/lead",
                 "/v1/api/investigations/{investigationId}/members/{memberId}",
                 "/v1/api/investigations/{investigationId}/phone",
+                "/v1/api/investigations/{investigationId}/intro",
                 "/v1/api/investigations/{investigationId}/stages/{stageId}/reveal",
                 "/v1/api/investigations/{investigationId}/stages/{stageId}/unlock",
                 "/v1/api/investigations/{investigationId}/stages/{stageId}/hints/{hintId}/reveal",
