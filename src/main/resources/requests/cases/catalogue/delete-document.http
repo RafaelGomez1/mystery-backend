@@ -17,3 +17,7 @@ Authorization: Bearer {{adminToken}}
 ### Phone recording (204)
 DELETE {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=phone&targetId=e3
 Authorization: Bearer {{adminToken}}
+
+### Intro video (204): no targetId
+DELETE {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=intro
+Authorization: Bearer {{adminToken}}

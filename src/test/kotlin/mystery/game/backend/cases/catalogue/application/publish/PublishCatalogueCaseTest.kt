@@ -98,6 +98,18 @@ class PublishCatalogueCaseTest {
         }
 
     @Test
+    fun `republishing a live case whose intro video is no longer stored changes nothing and succeeds`() =
+        runTest {
+            val live = givenWithoutVideo(CatalogueCaseMother.live(since = publishedAt))
+            clock.willReturn("2026-04-01T10:00:00Z")
+
+            handler.handle(command(live))
+
+            repository.assertContains(live)
+            assertEquals(Availability.Live(publishedAt), availabilityOf(live))
+        }
+
+    @Test
     fun `publishing twice keeps the first since`() =
         runTest {
             val draft = given(CatalogueCaseMother.draft())

@@ -14,6 +14,7 @@ import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceIdMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceNameMother
 import mystery.game.backend.investigation.investigation.mother.EvidenceOutlineMother
+import mystery.game.backend.investigation.investigation.mother.IntroOutlineMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
@@ -33,6 +34,7 @@ class SearchEvidencesTest {
     private val caseRules = FakeCaseRules()
     private val handler = SearchEvidencesQueryHandler(repository, caseRules)
 
+    private val introOutline = IntroOutlineMother.random()
     private val owner = UserIdMother.random()
     private val caseId = CaseIdMother.random()
     private val arrival = StageIdMother.of("arrival")
@@ -55,6 +57,7 @@ class SearchEvidencesTest {
                     StageOutlineMother.random(dinner, StageNumberMother.of(2)),
                     StageOutlineMother.random(accusation, StageNumberMother.of(3)),
                 ),
+                introOutline,
             ),
         )
         caseRules.withEvidences(owner, caseId, listOf(letter, map, ticket))
@@ -95,6 +98,14 @@ class SearchEvidencesTest {
             val investigation = stored(dinner)
 
             assertEquals(listOf(view(map), view(ticket), view(letter)), handler.handle(query(investigation)))
+        }
+
+    @Test
+    fun `while the intro is the current stage there is no evidence yet`() =
+        runTest {
+            val investigation = stored(introOutline.id)
+
+            assertEquals(emptyList(), handler.handle(query(investigation)))
         }
 
     @Test

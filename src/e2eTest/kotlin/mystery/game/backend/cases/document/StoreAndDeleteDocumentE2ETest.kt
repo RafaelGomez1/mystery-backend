@@ -1,43 +1,23 @@
 package mystery.game.backend.cases.document
 
-import com.github.tomakehurst.wiremock.WireMockServer
-import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.binaryEqualTo
-import com.github.tomakehurst.wiremock.client.WireMock.delete
 import com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
-import com.github.tomakehurst.wiremock.client.WireMock.put
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
-import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.createCatalogueCase
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.MediaType
 import org.springframework.http.client.MultipartBodyBuilder
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
 import org.springframework.web.reactive.function.BodyInserters
 
 class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
-    @Value("\${mystery.storage.bucket}")
-    private lateinit var bucket: String
-
-    @BeforeEach
-    fun resetStorage() {
-        storage.resetAll()
-    }
-
     @Test
     fun `a client can store the cover, a character, an evidence and a phone document of a catalogue case then delete them as an admin`() {
         val admin = clientAuthenticatedAsAdmin()
         val created = createCatalogueCase(admin, "catalogue/requests/create-catalogue-case-with-document-targets.json")
         val catalogueCaseId = created.id
         val caseReference = created.caseReference
-        storage.stubFor(put(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(200)))
-        storage.stubFor(delete(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(204)))
         val documents =
             listOf(
                 Document("cover", null, "$caseReference/cover/cover.png", byteArrayOf(1, 2, 3)),
@@ -87,12 +67,5 @@ class StoreAndDeleteDocumentE2ETest : AbstractE2ETest() {
 
     companion object {
         private const val EVIDENCE_ID = "7c2e5a10-3b4d-4e6f-8a91-0d1c2b3a4e01"
-        private val storage: WireMockServer = WireMockServer(wireMockConfig().dynamicPort()).apply { start() }
-
-        @JvmStatic
-        @DynamicPropertySource
-        fun storageEndpoint(registry: DynamicPropertyRegistry) {
-            registry.add("mystery.storage.endpoint") { storage.baseUrl() }
-        }
     }
 }

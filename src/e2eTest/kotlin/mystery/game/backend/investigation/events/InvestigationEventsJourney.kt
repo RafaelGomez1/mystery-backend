@@ -84,6 +84,20 @@ fun registerDetective(
     return partCookieOf(result, investigationId, Seat.DETECTIVE).value
 }
 
+const val FIRST_STAGE = "s1"
+
+fun finishIntro(
+    client: WebTestClient,
+    investigationId: String,
+    seat: Seat,
+    cookieValue: String,
+) {
+    client.post().uri("/v1/api/investigations/$investigationId/intro/finish?seat=${seat.role}")
+        .cookie(seat.cookieName(investigationId), cookieValue)
+        .exchange()
+        .expectStatus().isNoContent
+}
+
 fun recordStageUnlocked(
     owner: WebTestClient,
     investigationId: String,

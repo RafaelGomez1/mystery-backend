@@ -1,0 +1,36 @@
+# Start the intro video of an investigation (everyone receives investigation.introStarted). A new investigation is on its intro until it is finished.
+# Needs the access token of the investigation's owner (the lead) with the scope investigations:start-intro: accessToken in http-client.private.env.json (gitignored), taken from tools/auth0-login.
+# The investigation must be owned by that user: set investigationId in http-client.env.json to the id returned by create-investigation.http.
+# Starting an intro that is already started or finished is a no-op and the answer is still 204 (nothing recorded).
+
+### Start the intro (204)
+POST {{baseUrl}}/v1/api/investigations/{{investigationId}}/intro/start
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("204 no content", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### Not the owner or unknown investigation (404 INVESTIGATION_NOT_FOUND)
+POST {{baseUrl}}/v1/api/investigations/00000000-0000-4000-8000-000000000000/intro/start
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("404 INVESTIGATION_NOT_FOUND", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.code === "INVESTIGATION_NOT_FOUND", "Got " + response.body.code);
+    });
+%}
+
+### Invalid investigation id (400 INVALID_INVESTIGATION_ID)
+POST {{baseUrl}}/v1/api/investigations/not-a-uuid/intro/start
+Authorization: Bearer {{accessToken}}
+
+> {%
+    client.test("400 INVALID_INVESTIGATION_ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.code === "INVALID_INVESTIGATION_ID", "Got " + response.body.code);
+    });
+%}

@@ -1,9 +1,9 @@
 # kind and targetId are query parameters; the multipart body carries only the file.
-# Store a document of a catalogue case (the cover, a character portrait, an evidence image or a phone recording).
+# Store a document of a catalogue case (the cover, a character portrait, an evidence image, a phone recording or the intro video).
 # Needs the admin token with the scope documents:store (adminToken in http-client.private.env.json, see create-catalogue-case.http).
 # Pick the "local" environment (http-client.env.json); catalogueCaseId is the id returned by create-catalogue-case.http.
 # The documents belong to the catalogue case (caseReference): every copy of that case shares them.
-# Replace the path after "<" with a file on your machine. Images are at most 10 MB, a phone recording at most 25 MB.
+# Replace the path after "<" with a file on your machine. Images are at most 10 MB, a phone recording at most 25 MB, the intro video at most 100 MB.
 
 ### Cover (204)
 POST {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=cover
@@ -51,4 +51,16 @@ Content-Disposition: form-data; name="file"; filename="call.mp3"
 Content-Type: audio/mpeg
 
 < /path/to/call.mp3
+--document--
+
+### Intro video (204): no targetId; an mp4 (its ftyp box is checked); store it before publishing the case
+POST {{baseUrl}}/v1/api/catalogue/cases/{{catalogueCaseId}}/documents?kind=intro
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=document
+
+--document
+Content-Disposition: form-data; name="file"; filename="intro.mp4"
+Content-Type: video/mp4
+
+< /path/to/intro.mp4
 --document--
