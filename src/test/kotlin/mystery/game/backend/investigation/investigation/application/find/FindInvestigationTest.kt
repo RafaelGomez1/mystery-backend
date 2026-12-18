@@ -3,6 +3,7 @@ package mystery.game.backend.investigation.investigation.application.find
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.domain.DisclosedHint
+import mystery.game.backend.investigation.investigation.domain.DisclosedStage
 import mystery.game.backend.investigation.investigation.domain.HintOutline
 import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.StageHints
@@ -117,6 +118,8 @@ class FindInvestigationTest {
         revealed: Boolean,
     ) = DisclosedHint(hint.number, hint.id, hint.text, revealed)
 
+    private fun InvestigationState.challenge(): DisclosedStage.Challenge = stage as DisclosedStage.Challenge
+
     private suspend fun find(
         investigation: Investigation,
         at: OffsetDateTime = now,
@@ -137,10 +140,10 @@ class FindInvestigationTest {
             assertEquals(caseId, state.caseId)
             assertEquals(now, state.startedAt)
             assertEquals(firstStage, state.stage.id)
-            assertEquals(StageNumberMother.of(1), state.stage.number)
+            assertEquals(StageNumberMother.of(1), state.challenge().number)
             assertEquals(firstContent.title, state.stage.title)
-            assertEquals(DisclosedChallengeMother.question(question.text), state.stage.challenge)
-            assertEquals(listOf(disclosed(hintA, false), disclosed(hintB, false), disclosed(hintC, false)), state.stage.hints)
+            assertEquals(DisclosedChallengeMother.question(question.text), state.challenge().challenge)
+            assertEquals(listOf(disclosed(hintA, false), disclosed(hintB, false), disclosed(hintC, false)), state.challenge().hints)
             assertEquals(2, state.totalStages)
             assertEquals(HintCountMother.of(0), state.hintsUsed)
         }
@@ -153,7 +156,7 @@ class FindInvestigationTest {
 
             val state = find(investigation)
 
-            assertEquals(disclosed(hintA, true), state.stage.hints.first())
+            assertEquals(disclosed(hintA, true), state.challenge().hints.first())
             assertEquals(HintCountMother.of(1), state.hintsUsed)
         }
 
@@ -163,7 +166,7 @@ class FindInvestigationTest {
             givenCase(firstContent)
             val investigation = store(ongoingAt(firstStage).revealHint(firstStage, hintA.id, now))
 
-            val hints = find(investigation).stage.hints
+            val hints = find(investigation).challenge().hints
 
             assertEquals(listOf(disclosed(hintA, true), disclosed(hintB, false), disclosed(hintC, false)), hints)
         }
@@ -182,7 +185,7 @@ class FindInvestigationTest {
 
             val state = find(investigation)
 
-            assertEquals(listOf(disclosed(hintA, true), disclosed(hintB, true), disclosed(hintC, true)), state.stage.hints)
+            assertEquals(listOf(disclosed(hintA, true), disclosed(hintB, true), disclosed(hintC, true)), state.challenge().hints)
             assertEquals(HintCountMother.of(3), state.hintsUsed)
         }
 
@@ -202,7 +205,7 @@ class FindInvestigationTest {
             val state = find(investigation)
 
             assertEquals(secondStage, state.stage.id)
-            assertEquals(listOf(disclosed(otherStageHint, false)), state.stage.hints)
+            assertEquals(listOf(disclosed(otherStageHint, false)), state.challenge().hints)
         }
 
     @Test
@@ -212,8 +215,8 @@ class FindInvestigationTest {
             val hidden = store(ongoingAt(firstStage))
             val revealed = store(ongoingAt(firstStage, revealedSolutions = setOf(firstStage)))
 
-            assertEquals(DisclosedChallengeMother.question(question.text), find(hidden).stage.challenge)
-            assertEquals(DisclosedChallengeMother.question(question.text, question.solution, question.walkthrough), find(revealed).stage.challenge)
+            assertEquals(DisclosedChallengeMother.question(question.text), find(hidden).challenge().challenge)
+            assertEquals(DisclosedChallengeMother.question(question.text, question.solution, question.walkthrough), find(revealed).challenge().challenge)
         }
 
     @Test
@@ -223,8 +226,8 @@ class FindInvestigationTest {
             val hidden = store(ongoingAt(secondStage, secondHints))
             val revealed = store(ongoingAt(secondStage, secondHints, revealedSolutions = setOf(secondStage)))
 
-            assertEquals(DisclosedChallengeMother.culpritSelection(), find(hidden).stage.challenge)
-            assertEquals(DisclosedChallengeMother.culpritSelection(culpritSelection.walkthrough), find(revealed).stage.challenge)
+            assertEquals(DisclosedChallengeMother.culpritSelection(), find(hidden).challenge().challenge)
+            assertEquals(DisclosedChallengeMother.culpritSelection(culpritSelection.walkthrough), find(revealed).challenge().challenge)
         }
 
     @Test
@@ -233,7 +236,7 @@ class FindInvestigationTest {
             givenCase(firstContent, secondContent)
             val investigation = store(ongoingAt(secondStage, secondHints, revealedSolutions = setOf(firstStage)))
 
-            assertEquals(DisclosedChallengeMother.culpritSelection(), find(investigation).stage.challenge)
+            assertEquals(DisclosedChallengeMother.culpritSelection(), find(investigation).challenge().challenge)
         }
 
     @Test
@@ -456,7 +459,7 @@ class FindInvestigationTest {
         runTest {
             givenCase(firstContent, secondContent)
 
-            assertFalse(find(store(ongoingAt(firstStage))).stage.isLast)
+            assertFalse(find(store(ongoingAt(firstStage))).challenge().isLast)
         }
 
     @Test
@@ -464,7 +467,7 @@ class FindInvestigationTest {
         runTest {
             givenCase(firstContent, secondContent)
 
-            assertTrue(find(store(ongoingAt(secondStage, secondHints))).stage.isLast)
+            assertTrue(find(store(ongoingAt(secondStage, secondHints))).challenge().isLast)
         }
 
     @Test
@@ -472,7 +475,7 @@ class FindInvestigationTest {
         runTest {
             givenCase(firstContent)
 
-            assertTrue(find(store(ongoingAt(firstStage))).stage.isLast)
+            assertTrue(find(store(ongoingAt(firstStage))).challenge().isLast)
         }
 
     @Test
@@ -485,6 +488,6 @@ class FindInvestigationTest {
             val state = find(unlocked)
 
             assertEquals(secondStage, state.stage.id)
-            assertTrue(state.stage.isLast)
+            assertTrue(state.challenge().isLast)
         }
 }

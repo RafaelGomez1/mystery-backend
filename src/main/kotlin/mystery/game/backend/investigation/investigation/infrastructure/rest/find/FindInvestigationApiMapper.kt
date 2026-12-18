@@ -32,7 +32,7 @@ class FindInvestigationApiMapper {
             caseId = state.caseId.value,
             status = state.status.toApi(),
             startedAt = state.startedAt,
-            currentStage = state.stage.toResponse(state.totalStages, withProgress, withSolution = role.seesSolutionOf(state.stage)),
+            currentStage = state.stage.toResponse(state.totalStages, withProgress, role),
             hintsUsed = if (withProgress) state.hintsUsed.value else null,
             accusationAttemptsLeft = if (withProgress) state.accusationAttemptsLeft.value else null,
             accusationStartedAt = if (withProgress) (state.accusation as? AccusationPhase.Started)?.at else null,
@@ -50,6 +50,17 @@ class FindInvestigationApiMapper {
         when (this) {
             ParticipantRole.LEAD, ParticipantRole.DISPLAY -> true
             ParticipantRole.DETECTIVE -> !stage.isLast
+        }
+
+    private fun DisclosedStage.toResponse(
+        totalStages: Int,
+        withProgress: Boolean,
+        role: ParticipantRole,
+    ): CurrentStageResponse =
+        when (this) {
+            is DisclosedStage.Challenge -> toResponse(totalStages, withProgress, withSolution = role.seesSolutionOf(this))
+            // Task D-state replaces this branch with the INTRO variant of the response.
+            is DisclosedStage.Intro -> error("The intro stage is not exposed by the API yet")
         }
 
     private fun DisclosedStage.Challenge.toResponse(

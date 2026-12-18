@@ -19,6 +19,6 @@ data class InvestigationState(
     val accusationAttemptsLeft: AttemptsLeft,
     val accusation: AccusationPhase,
     val accusedCharacters: List<CharacterId>,
-    val stage: DisclosedStage.Challenge,
+    val stage: DisclosedStage,
     val totalStages: Int,
 )
