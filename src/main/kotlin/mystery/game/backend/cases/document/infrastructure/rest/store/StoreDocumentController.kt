@@ -18,7 +18,7 @@ class StoreDocumentController(
         file: Part,
         targetId: String?,
     ) {
-        val content = file.readBytes(DocumentKind.RECORDING_MAX_BYTES)
+        val content = file.readBytes(DocumentKind.VIDEO_MAX_BYTES)
         handler.handle(mapper.toCommand(catalogueCaseId, kind, targetId, content))
     }
 }

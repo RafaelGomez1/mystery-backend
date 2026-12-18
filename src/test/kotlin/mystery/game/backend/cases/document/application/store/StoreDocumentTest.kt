@@ -98,6 +98,87 @@ class StoreDocumentTest {
         }
 
     @Test
+    fun `an mp4 is stored under the intro reference of the case`() =
+        runTest {
+            val case = given()
+            val video = DocumentMother.mp4()
+
+            handler.handle(command(case, DocumentKindMother.intro(), null, video.content))
+
+            documentClient.assertStored(DocumentReferenceMother.intro(case.caseReference), video)
+        }
+
+    @Test
+    fun `an intro that is not an mp4 is invalid and nothing is stored`() =
+        runTest {
+            val case = given()
+            val notMp4 = listOf(byteArrayOf(1, 2, 3), ByteArray(16) { 1 }, "xxxxmoov".toByteArray(), "ftyp".toByteArray())
+
+            notMp4.forEach { assertFailsWith<InvalidDocument> { handler.handle(command(case, DocumentKindMother.intro(), null, it)) } }
+
+            documentClient.assertEmpty()
+        }
+
+    @Test
+    fun `only the intro is checked for its format`() =
+        runTest {
+            val case = given()
+            val notMp4 = DocumentMother.of(byteArrayOf(1, 2, 3))
+
+            handler.handle(command(case, DocumentKindMother.cover(), null, notMp4.content))
+
+            documentClient.assertStored(DocumentReferenceMother.cover(case.caseReference), notMp4)
+        }
+
+    @Test
+    fun `an intro over the video limit is too large and nothing is stored`() =
+        runTest {
+            val case = given()
+
+            assertFailsWith<DocumentTooLarge> {
+                handler.handle(command(case, DocumentKindMother.intro(), null, DocumentMother.mp4Bytes(DocumentKind.VIDEO_MAX_BYTES + 1)))
+            }
+
+            documentClient.assertEmpty()
+        }
+
+    @Test
+    fun `an intro of exactly the video limit is accepted`() =
+        runTest {
+            val case = given()
+            val video = DocumentMother.mp4(DocumentKind.VIDEO_MAX_BYTES)
+
+            handler.handle(command(case, DocumentKindMother.intro(), null, video.content))
+
+            documentClient.assertStored(DocumentReferenceMother.intro(case.caseReference), video)
+        }
+
+    @Test
+    fun `an intro with a target id is rejected`() =
+        runTest {
+            val case = given()
+
+            assertFailsWith<InvalidDocumentTarget> {
+                handler.handle(command(case, DocumentKindMother.intro(), case.characterRaw(), DocumentMother.mp4().content))
+            }
+
+            documentClient.assertEmpty()
+        }
+
+    @Test
+    fun `an unknown or deleted case has no intro to store`() =
+        runTest {
+            val unknown = CatalogueCaseMother.random()
+            val deleted = given(CatalogueCaseMother.deleted())
+            val mp4 = DocumentMother.mp4().content
+
+            assertFailsWith<CatalogueCaseNotFound> { handler.handle(command(unknown, DocumentKindMother.intro(), null, mp4)) }
+            assertFailsWith<CatalogueCaseNotFound> { handler.handle(command(deleted, DocumentKindMother.intro(), null, mp4)) }
+
+            documentClient.assertEmpty()
+        }
+
+    @Test
     fun `storing again replaces the document`() =
         runTest {
             val case = given()
@@ -321,6 +402,18 @@ class StoreDocumentTest {
             val tooBig = ByteArray(DocumentKind.RECORDING_MAX_BYTES + 1)
 
             assertFailsWith<DocumentTooLarge> { handler.handle(command(case, DocumentKindMother.phone(), case.phoneRaw(), tooBig)) }
+
+            documentClient.assertEmpty()
+        }
+
+    @Test
+    fun `a phone recording over the recording limit is too large even if an intro could be that big`() =
+        runTest {
+            val case = given()
+
+            assertFailsWith<DocumentTooLarge> {
+                handler.handle(command(case, DocumentKindMother.phone(), case.phoneRaw(), ByteArray(DocumentKind.RECORDING_MAX_BYTES + 1)))
+            }
 
             documentClient.assertEmpty()
         }

@@ -50,6 +50,16 @@ class DeleteDocumentControllerTest : AbstractControllerTest() {
             Mockito.verify(handler).handle(COVER_COMMAND)
         }
 
+    @Test
+    fun `the intro is deleted without a target id`() =
+        runTest {
+            delete("kind=intro")
+                .expectStatus().isNoContent
+                .expectBody().isEmpty
+
+            Mockito.verify(handler).handle(DeleteDocumentCommand(CASE_ID, "intro", null))
+        }
+
     @ParameterizedTest
     @MethodSource("documentScenarios")
     fun `a document failure is answered by the document handler`(scenario: DocumentErrorScenario) =

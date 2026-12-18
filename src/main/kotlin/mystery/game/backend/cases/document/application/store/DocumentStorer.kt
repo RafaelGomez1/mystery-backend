@@ -18,6 +18,7 @@ class DocumentStorer(
         document: Document,
     ) {
         target.kind.requireFits(document.content.size)
+        target.kind.requireFormat(document)
         val case = repository.find(FindCatalogueCaseCriteria.ById(catalogueCaseId)) ?: throw CatalogueCaseNotFound(catalogueCaseId)
         documentClient.store(target.referenceIn(case), document)
     }
