@@ -36,7 +36,8 @@ class CatalogueDependencies {
     fun publishCatalogueCaseCommandHandler(
         repository: CatalogueCaseRepository,
         clock: Clock,
-    ): PublishCatalogueCaseCommandHandler = PublishCatalogueCaseCommandHandler(repository, clock)
+        documentClient: DocumentClient,
+    ): PublishCatalogueCaseCommandHandler = PublishCatalogueCaseCommandHandler(repository, clock, documentClient)
 
     @Bean
     fun deleteCatalogueCaseCommandHandler(

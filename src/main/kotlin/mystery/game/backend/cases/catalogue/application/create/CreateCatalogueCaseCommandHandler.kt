@@ -40,6 +40,7 @@ class CreateCatalogueCaseCommandHandler(
             players,
             duration,
             synopsis,
+            parser.intro(command.intro),
             parser.stages(command.stages),
             parser.characters(command.characters),
             parser.phoneEvents(command.phoneEvents),

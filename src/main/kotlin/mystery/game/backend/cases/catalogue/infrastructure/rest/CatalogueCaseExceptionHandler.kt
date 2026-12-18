@@ -21,6 +21,7 @@ import mystery.game.backend.cases.catalogue.domain.exception.InvalidCaseContent
 import mystery.game.backend.cases.catalogue.domain.exception.InvalidCatalogueCaseId
 import mystery.game.backend.cases.catalogue.domain.exception.InvalidCurrency
 import mystery.game.backend.cases.catalogue.domain.exception.InvalidPrice
+import mystery.game.backend.cases.catalogue.domain.exception.IntroVideoNotStored
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownCharacter
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownHint
 import mystery.game.backend.cases.catalogue.domain.exception.PhoneEventReferencesUnknownStage
@@ -57,6 +58,8 @@ class CatalogueCaseExceptionHandler(
                 respond(HttpStatus.NOT_FOUND, CatalogueCaseErrorCode.CATALOGUE_CASE_NOT_FOUND, "Catalogue case not found")
             is DocumentTargetNotFound ->
                 respond(HttpStatus.NOT_FOUND, CatalogueCaseErrorCode.DOCUMENT_TARGET_NOT_FOUND, "Document target not found")
+            is IntroVideoNotStored ->
+                respond(HttpStatus.CONFLICT, CatalogueCaseErrorCode.INTRO_VIDEO_NOT_STORED, "The intro video is not stored")
             is CaseReferenceAlreadyTaken ->
                 respond(HttpStatus.CONFLICT, CatalogueCaseErrorCode.CASE_REFERENCE_ALREADY_TAKEN, "Case reference already taken")
             is CaseWithoutStages ->

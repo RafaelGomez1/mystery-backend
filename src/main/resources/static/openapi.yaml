@@ -230,7 +230,7 @@ paths:
         The server generates its `caseReference`, the public id of the case (8 characters, `A-Z` and `0-9`), which names
         its documents in the media storage; `id` is the identifier the catalogue operations use. `price.amountMinor` is
         the price in the minor unit of `price.currency` (an ISO 4217 code) and must be greater than zero. A case needs
-        at least one stage and one character, and its last stage, and only that one, is the culprit selection. Media
+        an `intro` (id and title), at least one stage and one character, and its last stage, and only that one, is the culprit selection. Media
         (`recording`, image and voice-note `key`) are object keys in the media storage, never URLs.
       x-callers: [admin]
       x-required-scopes:
@@ -452,7 +452,8 @@ paths:
       operationId: publishCatalogueCase
       summary: Publish a catalogue case.
       description: >
-        Makes a draft catalogue case live, so it is listed and users can get a copy. Publishing a case that is
+        Makes a draft catalogue case live, so it is listed and users can get a copy. The intro video of the case must
+        already be stored (document kind `intro`), otherwise nothing changes and the answer is `409`. Publishing a case that is
         already live changes nothing and answers `204` too. A deleted case cannot be published and is reported as not found.
       x-callers: [admin]
       x-required-scopes:
@@ -484,6 +485,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The catalogue case does not exist or is deleted (`CATALOGUE_CASE_NOT_FOUND`, `CatalogueCaseErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogueCaseErrorResponse'
+        '409':
+          description: The intro video of the case is not stored yet (`INTRO_VIDEO_NOT_STORED`, `CatalogueCaseErrorResponse`).
           content:
             application/json:
               schema:
@@ -2639,6 +2646,7 @@ components:
         - INVALID_CASE_CONTENT
         - CATALOGUE_CASE_NOT_FOUND
         - CASE_REFERENCE_ALREADY_TAKEN
+        - INTRO_VIDEO_NOT_STORED
         - DOCUMENT_TARGET_NOT_FOUND
         - CASE_WITHOUT_STAGES
         - CASE_WITHOUT_CHARACTERS
@@ -2895,6 +2903,7 @@ components:
         - players
         - durationMinutes
         - synopsis
+        - intro
         - stages
         - characters
         - phoneEvents
@@ -2918,6 +2927,8 @@ components:
         synopsis:
           type: string
           description: Public teaser of the case, 1 to 2000 characters after trimming. It must not reveal the culprit. Validated by the domain.
+        intro:
+          $ref: '#/components/schemas/CaseIntroRequest'
         stages:
           type: array
           items:
@@ -2930,6 +2941,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CasePhoneEventRequest'
+    CaseIntroRequest:
+      type: object
+      description: >
+        The opening cinematic of the case. It is not a stage: it has no number, challenge or hints, and its `id` must
+        differ from every stage id. Its video is stored apart as the document of kind `intro`.
+      required:
+        - id
+        - title
+      properties:
+        id:
+          type: string
+        title:
+          type: string
     PriceRequest:
       type: object
       required:

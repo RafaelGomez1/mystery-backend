@@ -8,6 +8,7 @@ import mystery.game.backend.shared.casecontent.Evidence
 import mystery.game.backend.shared.id.EvidenceId
 import mystery.game.backend.shared.casecontent.EvidenceName
 import mystery.game.backend.shared.casecontent.Hint
+import mystery.game.backend.shared.casecontent.Intro
 import mystery.game.backend.shared.id.HintId
 import mystery.game.backend.shared.id.HintNumber
 import mystery.game.backend.shared.casecontent.HintText
@@ -31,6 +32,12 @@ import mystery.game.backend.shared.id.StageId
 import mystery.game.backend.shared.id.StageNumber
 
 class CaseParser {
+    fun intro(raw: IntroDefinition): Intro =
+        Intro(
+            id = stageId(raw.id, "intro.id"),
+            title = StageTitle.createOrElse(raw.title) { InvalidCaseContent("intro.title") },
+        )
+
     fun stages(raw: List<StageDefinition>): List<Stage> = raw.mapIndexed { index, stage -> stage(stage, "stages[$index]") }
 
     fun characters(raw: List<CharacterDefinition>): List<Character> =

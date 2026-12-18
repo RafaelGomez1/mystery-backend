@@ -47,6 +47,7 @@ class DeleteCatalogueCaseTest {
             players = players,
             duration = duration,
             synopsis = synopsis,
+            intro = intro,
             characters = characters,
             stages = stages,
             phoneEvents = phoneEvents,

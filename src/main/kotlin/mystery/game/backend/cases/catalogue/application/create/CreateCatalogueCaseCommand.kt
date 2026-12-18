@@ -8,9 +8,15 @@ data class CreateCatalogueCaseCommand(
     val players: PlayersDefinition,
     val durationMinutes: Int,
     val synopsis: String,
+    val intro: IntroDefinition,
     val stages: List<StageDefinition>,
     val characters: List<CharacterDefinition>,
     val phoneEvents: List<PhoneEventDefinition>,
+)
+
+data class IntroDefinition(
+    val id: String,
+    val title: String,
 )
 
 data class PriceDefinition(

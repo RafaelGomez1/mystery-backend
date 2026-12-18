@@ -24,6 +24,7 @@ import mystery.game.backend.shared.mother.EvidenceIdMother
 import mystery.game.backend.shared.mother.EvidenceMother
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.HintMother
+import mystery.game.backend.shared.mother.IntroMother
 import mystery.game.backend.shared.mother.MessageContentMother
 import mystery.game.backend.shared.mother.ObjectKeyMother
 import mystery.game.backend.shared.mother.PhoneActionMother
@@ -341,6 +342,28 @@ class MongoCatalogueCaseRepositoryTest(
             jpaRepository.save(case.toDocument().copy(deletedAt = null))
 
             assertFailsWith<IllegalStateException> { repository.find(FindCatalogueCaseCriteria.ByIdIncludingDeleted(case.id)) }
+        }
+
+    @Test
+    fun `the intro survives the round trip and is stored apart from the stages`() =
+        runTest {
+            val intro = IntroMother.random()
+            val case = CatalogueCaseMother.draft(intro = intro)
+
+            repository.save(case)
+
+            assertEquals(intro, repository.find(FindCatalogueCaseCriteria.ById(case.id))?.intro)
+            assertEquals(JpaCatalogueIntro(intro.id.value, intro.title.value), stored(case).intro)
+            assertFalse(stored(case).stages.any { it.id == intro.id.value })
+        }
+
+    @Test
+    fun `a stored document with an invalid intro fails as a data error`() =
+        runTest {
+            val case = CatalogueCaseMother.draft()
+            jpaRepository.save(case.toDocument().let { it.copy(intro = it.intro.copy(title = " ")) })
+
+            assertFailsWith<IllegalStateException> { repository.find(FindCatalogueCaseCriteria.ById(case.id)) }
         }
 
     @Test
