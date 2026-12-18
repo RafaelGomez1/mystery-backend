@@ -96,6 +96,9 @@ tags:
   - name: SearchPhoneEntries
     x-displayName: List phone entries
     description: List the messages and calls the in-game phone of an investigation has received.
+  - name: FindIntro
+    x-displayName: Find the intro
+    description: Read the phase of the intro video of an investigation and, while it plays, its signed URL.
   - name: SearchEvidences
     x-displayName: List evidences
     description: List the evidences of the current stage of an investigation and of every stage before it.
@@ -159,6 +162,7 @@ x-tagGroups:
   - name: Phone
     tags:
       - SearchPhoneEntries
+      - FindIntro
   - name: Board
     tags:
       - AddBoardNote
@@ -1219,6 +1223,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PhoneErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/intro:
+    get:
+      tags:
+        - FindIntro
+      operationId: findIntro
+      summary: Read the phase of the intro video and, while it plays, its URL.
+      description: >
+        Returns the phase of the intro of the investigation: `NOT_STARTED` (the lead has not pressed the start button yet),
+        `STARTED` (the video is playing) or `FINISHED`. `url` is present only while the phase is `STARTED`: a signed URL of
+        the mp4 that is valid for 4 hours and is signed again on every read. `NOT_STARTED` and `FINISHED` answer `200`
+        without `url`. The caller is identified only by the per-role seat cookie `part-{investigationId}-{role}` named by the
+        required `seat` query parameter, exactly as on the event stream; the `Authorization` header is ignored. Only the
+        display seat can read the intro: a lead or detective seat is answered `403` (`FORBIDDEN`). A seat exists only for an
+        ongoing investigation or one finished less than 15 minutes ago, so a canceled, longer-finished or unknown
+        investigation is answered `401`.
+      x-seat-roles:
+        - DISPLAY
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+        - $ref: '#/components/parameters/SeatParam'
+      responses:
+        '200':
+          description: The phase of the intro and, only while `STARTED`, its signed URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntroResponse'
+        '400':
+          description: >
+            The investigation id or the owner of the seat is rejected by the domain (`INVALID_INVESTIGATION_ID` or
+            `INVALID_USER_ID`, `InvestigationErrorResponse`; the second comes from the seat, so a client cannot cause it).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: >
+            The `seat` parameter is missing or invalid, or the seat cookie of that role for this investigation is missing, unknown, belongs to another investigation or role, or the
+            investigation is no longer active (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The seat is not the display's (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The investigation does not exist or is not readable (`INVESTIGATION_NOT_FOUND`, `InvestigationErrorResponse`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
         '500':
           description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
           content:
@@ -3788,6 +3855,20 @@ components:
         documentUrl:
           type: string
           description: Signed URL of the document. It expires after 4 hours.
+    IntroResponse:
+      type: object
+      required:
+        - phase
+      properties:
+        phase:
+          type: string
+          enum:
+            - NOT_STARTED
+            - STARTED
+            - FINISHED
+        url:
+          type: string
+          description: Signed URL of the intro mp4, valid for 4 hours. Present only while `phase` is `STARTED`.
     PhoneEntriesResponse:
       type: object
       required:
