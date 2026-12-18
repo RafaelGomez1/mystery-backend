@@ -204,6 +204,8 @@ val integrationTestTask = tasks.register<Test>("integrationTest") {
     testClassesDirs = integrationTest.output.classesDirs
     classpath = integrationTest.runtimeClasspath
     shouldRunAfter(tasks.test)
+    // The document controller test uploads a 100 MiB video: the client body, the joined part and its copy are all on this heap.
+    maxHeapSize = "1g"
     // DUMMY OTLP header, read from the environment like in a real deployment; proves the export carries it.
     environment("OTEL_EXPORTER_OTLP_HEADERS", "api-key=dummy-test-key")
 }
