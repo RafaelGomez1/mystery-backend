@@ -40,6 +40,7 @@ class CasePurchaser(
                 title = offered.title,
                 genre = offered.genre,
                 duration = offered.duration,
+                intro = offered.intro,
                 stages = offered.stages,
                 characters = offered.characters,
                 phoneEvents = offered.phoneEvents,

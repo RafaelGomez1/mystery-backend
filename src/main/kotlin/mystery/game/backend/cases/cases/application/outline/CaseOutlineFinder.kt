@@ -27,6 +27,7 @@ class CaseOutlineFinder(
         repository.find(ByIdAndOwner(caseId, ownerId))?.let { case ->
             when (toFind) {
                 is OutlineToFind.Stages -> stages(case)
+                is OutlineToFind.Intro -> CaseOutlineView.Intro(case.intro.id.value, case.intro.title.value)
                 is OutlineToFind.Culprit -> CaseOutlineView.Culprit(case.culprit().value)
                 is OutlineToFind.Reference -> CaseOutlineView.Reference(case.caseReference.value)
                 is OutlineToFind.Characters ->
