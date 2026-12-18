@@ -86,8 +86,9 @@ class CasesCaseRules(
         caseId: CaseId,
         userId: UserId,
     ): CaseOutline? =
-        findOutline.handle(FindCaseOutlineQuery.Stages(caseId.value.toString(), userId.value.toString()))?.let { view ->
-            CaseOutline.createOrElse(PLACEHOLDER_INTRO, view.stages.map { it.toOutline() }) { CaseWithoutStages(caseId) }
+        findOutline.handle(FindCaseOutlineQuery.Stages(caseId.value.toString(), userId.value.toString()))?.let { stages ->
+            val intro = findOutline.handle(FindCaseOutlineQuery.Intro(caseId.value.toString(), userId.value.toString()))
+            intro?.let { CaseOutline.createOrElse(it.toOutline(), stages.stages.map { stage -> stage.toOutline() }) { CaseWithoutStages(caseId) } }
         }
 
     override suspend fun stageContent(
@@ -118,6 +119,12 @@ class CasesCaseRules(
             .handle(FindCaseOutlineQuery.TriggeredPhoneEvents(caseId.value.toString(), userId.value.toString(), trigger.toQuery()))
             ?.events
             ?.map { it.toOutline() }
+
+    private fun CaseOutlineView.Intro.toOutline(): IntroOutline =
+        IntroOutline(
+            StageId.createOrElse(id) { corrupt("intro id") },
+            StageTitle.createOrElse(title) { corrupt("intro title") },
+        )
 
     private fun StageOutlineView.toOutline(): StageOutline =
         StageOutline(
@@ -198,13 +205,4 @@ class CasesCaseRules(
     private fun mediaKey(raw: String): MediaKey = MediaKey.createOrElse(raw) { corrupt("mediaKey") }
 
     private fun corrupt(field: String): Throwable = IllegalStateException("The case has an invalid $field")
-
-    private companion object {
-        // The cases outline view carries no intro until task E wires it; replace this placeholder there.
-        val PLACEHOLDER_INTRO =
-            IntroOutline(
-                StageId.createOrElse("intro") { error("invalid intro id") },
-                StageTitle.createOrElse("Intro") { error("invalid intro title") },
-            )
-    }
 }

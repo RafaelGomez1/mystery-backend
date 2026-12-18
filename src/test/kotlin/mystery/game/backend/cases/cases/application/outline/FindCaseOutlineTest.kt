@@ -16,6 +16,7 @@ import mystery.game.backend.cases.cases.fakes.FakeCaseRepository
 import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
 import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.cases.cases.mother.CaseMother
+import mystery.game.backend.cases.cases.mother.DocumentMother
 import mystery.game.backend.shared.mother.CharacterIdMother
 import mystery.game.backend.shared.mother.CharacterMother
 import mystery.game.backend.shared.mother.CharacterNameMother
@@ -179,6 +180,37 @@ class FindCaseOutlineTest {
             repository.elements[case.id] = case
 
             assertNull(handler.handle(FindCaseOutlineQuery.Intro(case.id.value.toString(), UserIdMother.random().value.toString())))
+        }
+
+    @Test
+    fun `the intro video carries the signed url of the intro document of the case`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner)
+            repository.elements[case.id] = case
+            documentClient.store(DocumentReference.Intro(case.caseReference), DocumentMother.random())
+
+            val video = handler.handle(FindCaseOutlineQuery.IntroVideo(case.id.value.toString(), owner.value.toString()))
+
+            assertEquals(CaseOutlineView.IntroVideo(FakeDocumentClient.urlFor(DocumentReference.Intro(case.caseReference)).value), video)
+        }
+
+    @Test
+    fun `the intro video has no url when the video was removed`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner)
+            repository.elements[case.id] = case
+
+            assertEquals(CaseOutlineView.IntroVideo(null), handler.handle(FindCaseOutlineQuery.IntroVideo(case.id.value.toString(), owner.value.toString())))
+        }
+
+    @Test
+    fun `the intro video of a case of another owner is null`() =
+        runTest {
+            val case = CaseMother.random(ownerId = owner)
+            repository.elements[case.id] = case
+            documentClient.store(DocumentReference.Intro(case.caseReference), DocumentMother.random())
+
+            assertNull(handler.handle(FindCaseOutlineQuery.IntroVideo(case.id.value.toString(), UserIdMother.random().value.toString())))
         }
 
     @Test

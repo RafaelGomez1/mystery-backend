@@ -26,6 +26,7 @@ class FindCaseOutlineQueryHandler(
             when (query) {
                 is FindCaseOutlineQuery.Stages -> OutlineToFind.Stages
                 is FindCaseOutlineQuery.Intro -> OutlineToFind.Intro
+                is FindCaseOutlineQuery.IntroVideo -> OutlineToFind.IntroVideo
                 is FindCaseOutlineQuery.Culprit -> OutlineToFind.Culprit
                 is FindCaseOutlineQuery.Reference -> OutlineToFind.Reference
                 is FindCaseOutlineQuery.Characters -> OutlineToFind.Characters
