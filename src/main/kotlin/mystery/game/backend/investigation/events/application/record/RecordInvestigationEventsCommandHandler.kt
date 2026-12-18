@@ -12,6 +12,7 @@ import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.EventDelay
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
+import mystery.game.backend.investigation.events.domain.IntroStarted
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
 import mystery.game.backend.investigation.events.domain.MediaKey
@@ -81,6 +82,7 @@ class RecordInvestigationEventsCommandHandler(
         when (this) {
             is RecordInvestigationEnded -> EventContent.Notice(InvestigationEnded)
             is RecordInvestigationCanceled -> EventContent.Notice(InvestigationCanceled)
+            is RecordIntroStarted -> EventContent.Notice(IntroStarted)
             is RecordAccusationStarted -> EventContent.Notice(AccusationStarted)
             is RecordAccusationSucceeded -> EventContent.Notice(AccusationSucceeded(characterId(characterId)))
             is RecordAccusationFailed ->
