@@ -8,6 +8,7 @@ import mystery.game.backend.investigation.investigation.domain.InvestigationStat
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Finished
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus.Ongoing
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationNotFinished
+import mystery.game.backend.investigation.investigation.domain.exception.IntroNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
 import mystery.game.backend.investigation.investigation.domain.exception.HintNotFound
 import mystery.game.backend.investigation.investigation.domain.exception.HintOutOfOrder
@@ -124,6 +125,26 @@ data class Investigation private constructor(
         }
     }
 
+    fun startIntro(at: OffsetDateTime): Investigation {
+        requireOngoing()
+        val now = at.utc()
+        checkNotBeforeCurrentStatus(now)
+        if (progress.intro !is IntroPhase.NotStarted) return this
+        return copy(progress = progress.copy(intro = IntroPhase.Started(now)))
+    }
+
+    fun finishIntro(
+        outline: CaseOutline,
+        at: OffsetDateTime,
+    ): Investigation {
+        requireOngoing()
+        val now = at.utc()
+        checkNotBeforeCurrentStatus(now)
+        if (progress.intro is IntroPhase.Finished) return this
+        val first = outline.firstStage()
+        return copy(progress = progress.copy(currentStage = first.id, stageHints = first.hints, intro = IntroPhase.Finished(now)))
+    }
+
     fun unlockStage(
         stage: StageId,
         outline: CaseOutline,
@@ -131,6 +152,7 @@ data class Investigation private constructor(
     ): Investigation {
         requireOngoing()
         checkNotBeforeCurrentStatus(at.utc())
+        if (progress.intro !is IntroPhase.Finished) throw IntroNotFinished(id)
         if (stage != progress.currentStage) return this
         val next = outline.requireStageAfter(caseId, progress.currentStage)
         if (progress.currentStage !in progress.revealedSolutions) throw SolutionNotRevealed(id, progress.currentStage)
@@ -140,9 +162,9 @@ data class Investigation private constructor(
     fun disclose(
         content: StageContentOutline,
         outline: CaseOutline,
-    ): DisclosedStage {
+    ): DisclosedStage.Challenge {
         val solutionRevealed = content.id in progress.revealedSolutions
-        return DisclosedStage(
+        return DisclosedStage.Challenge(
             id = content.id,
             number = content.number,
             title = content.title,
@@ -164,6 +186,9 @@ data class Investigation private constructor(
                 },
         )
     }
+
+    fun discloseIntro(outline: CaseOutline): DisclosedStage.Intro =
+        DisclosedStage.Intro(outline.intro.id, outline.intro.title, progress.intro)
 
     fun inviteExpiresAt(at: OffsetDateTime): OffsetDateTime =
         when (status) {
@@ -194,11 +219,11 @@ data class Investigation private constructor(
             caseId: CaseId,
             userId: UserId,
             displayCode: DisplayCode,
-            firstStage: StageOutline,
+            intro: IntroOutline,
             at: OffsetDateTime,
         ): Investigation {
             val now = at.utc()
-            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(firstStage.id, firstStage.hints, HintCount.zero(), FailedAccusations.none()))
+            return Investigation(id, caseId, userId, displayCode, now, Ongoing(now), Progress(intro.id, StageHints.none(), HintCount.zero(), FailedAccusations.none(), IntroPhase.NotStarted))
         }
 
         fun restore(

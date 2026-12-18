@@ -13,6 +13,7 @@ import mystery.game.backend.cases.cases.application.outline.SenderView
 import mystery.game.backend.cases.cases.application.outline.StageOutlineView
 import mystery.game.backend.cases.cases.application.outline.TriggerQuery
 import mystery.game.backend.investigation.investigation.domain.CaseOutline
+import mystery.game.backend.investigation.investigation.domain.IntroOutline
 import mystery.game.backend.investigation.investigation.domain.ChallengeOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.DocumentUrl
@@ -86,7 +87,7 @@ class CasesCaseRules(
         userId: UserId,
     ): CaseOutline? =
         findOutline.handle(FindCaseOutlineQuery.Stages(caseId.value.toString(), userId.value.toString()))?.let { view ->
-            CaseOutline.createOrElse(view.stages.map { it.toOutline() }) { CaseWithoutStages(caseId) }
+            CaseOutline.createOrElse(PLACEHOLDER_INTRO, view.stages.map { it.toOutline() }) { CaseWithoutStages(caseId) }
         }
 
     override suspend fun stageContent(
@@ -197,4 +198,13 @@ class CasesCaseRules(
     private fun mediaKey(raw: String): MediaKey = MediaKey.createOrElse(raw) { corrupt("mediaKey") }
 
     private fun corrupt(field: String): Throwable = IllegalStateException("The case has an invalid $field")
+
+    private companion object {
+        // The cases outline view carries no intro until task E wires it; replace this placeholder there.
+        val PLACEHOLDER_INTRO =
+            IntroOutline(
+                StageId.createOrElse("intro") { error("invalid intro id") },
+                StageTitle.createOrElse("Intro") { error("invalid intro title") },
+            )
+    }
 }

@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.investigation.investigation.mother.IntroOutlineMother
+
 import mystery.game.backend.investigation.investigation.mother.CaseOutlineMother
 import mystery.game.backend.investigation.investigation.mother.StageHintsMother
 import mystery.game.backend.investigation.investigation.mother.StageOutlineMother
@@ -18,7 +20,7 @@ class CaseOutlineTest {
 
     @Test
     fun `an outline without stages is rejected`() {
-        assertFailsWith<IllegalArgumentException> { CaseOutline.createOrElse(emptyList()) { invalid } }
+        assertFailsWith<IllegalArgumentException> { CaseOutline.createOrElse(IntroOutlineMother.random(), emptyList()) { invalid } }
     }
 
     @Test

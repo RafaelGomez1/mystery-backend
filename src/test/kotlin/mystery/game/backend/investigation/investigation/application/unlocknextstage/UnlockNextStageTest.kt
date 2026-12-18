@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.application.unlocknextstage
 
+import mystery.game.backend.investigation.investigation.mother.IntroPhaseMother
+
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
@@ -197,7 +199,7 @@ class UnlockNextStageTest {
             revealHandler.handle(revealCommand(investigation))
             handler.handle(unlockCommand(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), IntroPhaseMother.finished(), emptySet(), setOf(firstStage))))
             repository.assertCount(1)
         }
 
@@ -306,7 +308,7 @@ class UnlockNextStageTest {
             handler.handle(unlockCommand(investigation))
             handler.handle(unlockCommand(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), IntroPhaseMother.finished(), emptySet(), setOf(firstStage))))
             events.assertCount(2)
             allocator.assertLastAllocated(investigation.id, SequenceNumber.first().next())
         }
@@ -321,7 +323,7 @@ class UnlockNextStageTest {
             handler.handle(unlockCommand(investigation))
             assertFailsWith<SolutionNotRevealed> { handler.handle(unlockCommand(investigation, stage = secondStage.value)) }
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), IntroPhaseMother.finished(), emptySet(), setOf(firstStage))))
             events.assertCount(2)
         }
 
@@ -450,7 +452,7 @@ class UnlockNextStageTest {
             revealHandler.handle(revealCommand(investigation))
             handler.handle(unlockCommand(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), IntroPhaseMother.finished(), emptySet(), setOf(firstStage))))
             events.assertContains(event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage)))
         }
 
@@ -498,7 +500,7 @@ class UnlockNextStageTest {
             revealHandler.handle(revealCommand(investigation, secondStage))
             handler.handle(unlockCommand(investigation, stage = secondStage.value))
 
-            repository.assertContains(withProgress(investigation, Progress(thirdStage, hintsOf(thirdStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
+            repository.assertContains(withProgress(investigation, Progress(thirdStage, hintsOf(thirdStage), hintsUsed, FailedAccusationsMother.none(), IntroPhaseMother.finished(), emptySet(), setOf(firstStage, secondStage))))
             events.assertCount(4)
             events.assertContains(event(investigation, SequenceNumber.first(), StageSolutionRevealed(firstStage, StagePosition.Intermediate)))
             events.assertContains(event(investigation, SequenceNumber.first().next(), StageUnlocked(secondStage)))

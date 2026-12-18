@@ -71,3 +71,6 @@ class InvalidCharacterId(characterId: String) : InvestigationException("Invalid 
 
 class InvestigationNotFinished(id: InvestigationId) :
     InvestigationException("Investigation ${id.value} is not finished")
+
+class IntroNotFinished(id: InvestigationId) :
+    InvestigationException("Intro of investigation ${id.value} is not finished")

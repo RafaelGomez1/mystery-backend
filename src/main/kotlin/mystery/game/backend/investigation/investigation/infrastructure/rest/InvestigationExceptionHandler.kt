@@ -17,6 +17,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidUserId
+import mystery.game.backend.investigation.investigation.domain.exception.IntroNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationException
@@ -75,6 +76,9 @@ class InvestigationExceptionHandler(
                     InvestigationErrorCode.INVESTIGATION_NOT_FINISHED,
                     "The investigation is not finished",
                 )
+            // STAGE_NOT_CURRENT stands in until D-state adds INTRO_NOT_FINISHED to the contract.
+            is IntroNotFinished ->
+                respond(HttpStatus.CONFLICT, InvestigationErrorCode.STAGE_NOT_CURRENT, "The intro is not finished")
             is NoNextStage -> respond(HttpStatus.CONFLICT, InvestigationErrorCode.NO_NEXT_STAGE, "The stage is the last one")
             is InvalidDisplayCode ->
                 respond(HttpStatus.BAD_REQUEST, InvestigationErrorCode.INVALID_DISPLAY_CODE, "Invalid display code")

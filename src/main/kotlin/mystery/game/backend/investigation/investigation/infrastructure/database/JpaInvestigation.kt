@@ -10,6 +10,7 @@ import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.HintCount
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
 import mystery.game.backend.investigation.investigation.domain.HintOutline
 import mystery.game.backend.investigation.investigation.domain.HintText
 import mystery.game.backend.investigation.investigation.domain.Investigation
@@ -157,6 +158,8 @@ fun JpaInvestigation.toDomain(): Investigation {
                     FailedAccusations.createOrElse(progress.failedAccusations) {
                         IllegalStateException("Stored investigation $id has an invalid failedAccusations: ${progress.failedAccusations}")
                     },
+                // The intro phase is not stored until D-state; stored investigations restore as past the intro.
+                intro = IntroPhase.Finished(startedAt.atOffset(ZoneOffset.UTC)),
                 revealedHints =
                     progress.revealedHints
                         .map {

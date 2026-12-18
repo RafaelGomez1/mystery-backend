@@ -9,6 +9,7 @@ import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.Audience
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
+import mystery.game.backend.investigation.events.domain.IntroStarted
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
@@ -45,6 +46,7 @@ class InvestigationEventResponseMapper {
             is InvestigationEnded -> ApiPayload()
             is InvestigationCanceled -> ApiPayload()
             is AccusationStarted -> ApiPayload()
+            is IntroStarted -> ApiPayload()
             is AccusationSucceeded -> ApiPayload(characterId = character.value)
             is AccusationFailed -> ApiPayload(characterId = character.value, attemptsLeft = attemptsLeft.takeIf { role.seesAttempts() }?.value)
             is AccusationAttemptsExhausted -> ApiPayload(characterId = character.value)

@@ -7,6 +7,7 @@ data class Progress(
     val stageHints: StageHints,
     val hintsUsed: HintCount,
     val failedAccusations: FailedAccusations,
+    val intro: IntroPhase,
     val revealedHints: Set<RevealedHint> = emptySet(),
     val revealedSolutions: Set<StageId> = emptySet(),
     val accusation: AccusationPhase = AccusationPhase.NotStarted,

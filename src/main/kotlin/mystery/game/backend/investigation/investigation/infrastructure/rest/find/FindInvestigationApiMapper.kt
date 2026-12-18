@@ -46,13 +46,13 @@ class FindInvestigationApiMapper {
             ParticipantRole.DETECTIVE -> false
         }
 
-    private fun ParticipantRole.seesSolutionOf(stage: DisclosedStage): Boolean =
+    private fun ParticipantRole.seesSolutionOf(stage: DisclosedStage.Challenge): Boolean =
         when (this) {
             ParticipantRole.LEAD, ParticipantRole.DISPLAY -> true
             ParticipantRole.DETECTIVE -> !stage.isLast
         }
 
-    private fun DisclosedStage.toResponse(
+    private fun DisclosedStage.Challenge.toResponse(
         totalStages: Int,
         withProgress: Boolean,
         withSolution: Boolean,
@@ -70,7 +70,7 @@ class FindInvestigationApiMapper {
             solutionRevealed = if (withSolution) challenge.solution() != null else null,
         )
 
-    private fun DisclosedStage.hintResponses(withProgress: Boolean): List<StageHintResponse> =
+    private fun DisclosedStage.Challenge.hintResponses(withProgress: Boolean): List<StageHintResponse> =
         hints
             .filter { withProgress || it.revealed }
             .map { StageHintResponse(id = it.id.value, number = it.number.value, text = it.text.value, revealed = if (withProgress) it.revealed else null) }
