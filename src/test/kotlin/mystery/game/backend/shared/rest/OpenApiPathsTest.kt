@@ -26,6 +26,7 @@ class OpenApiPathsTest {
                 "/v1/api/investigations/{investigationId}/abandon",
                 "/v1/api/investigations/{investigationId}/solve",
                 "/v1/api/investigations/{investigationId}/accusation/start",
+                "/v1/api/investigations/{investigationId}/intro/start",
                 "/v1/api/investigations/{investigationId}/events",
                 "/v1/api/investigations/{investigationId}/evidences",
                 "/v1/api/investigations/{investigationId}/invite-code",

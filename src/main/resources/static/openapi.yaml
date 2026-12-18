@@ -57,6 +57,9 @@ tags:
   - name: FindCulprit
     x-displayName: Read the culprit
     description: Read the culprit and the walkthrough once the investigation is finished; every seat role.
+  - name: StartIntro
+    x-displayName: Start the intro
+    description: Tell every seat that the lead started the intro video of the investigation.
   - name: RevealHint
     x-displayName: Reveal a hint
     description: Reveal a hint of the current stage to the display and the lead.
@@ -136,6 +139,7 @@ x-tagGroups:
       - SolveInvestigation
       - StartAccusation
       - FindCulprit
+      - StartIntro
       - RevealHint
       - RevealSolution
       - UnlockNextStage
@@ -1629,6 +1633,72 @@ paths:
                 $ref: '#/components/schemas/InvestigationErrorResponse'
         '409':
           description: The investigation is not finished yet (`INVESTIGATION_NOT_FINISHED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '500':
+          description: Unexpected failure (`INTERNAL_SERVER_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/api/investigations/{investigationId}/intro/start:
+    post:
+      tags:
+        - StartIntro
+      operationId: startIntro
+      summary: Start the intro of the investigation.
+      description: >
+        Moves the intro of the investigation from not started to started and records the `investigation.introStarted`
+        event, both in one transaction. Starting an intro that is already started or finished changes nothing and
+        records no new event. Only the user who owns the investigation (the lead) can start the intro.
+      x-required-scopes:
+        - investigations:start-intro
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/InvestigationIdPath'
+      responses:
+        '204':
+          description: The intro is started.
+        '400':
+          description: >
+            The investigation id is not valid (`INVALID_INVESTIGATION_ID`, `INVALID_USER_ID`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '401':
+          description: The access token is missing, expired or not accepted (`UNAUTHORIZED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The access token does not carry the scope the operation requires (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >
+            The investigation does not exist or the signed-in user does not own it (`INVESTIGATION_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '409':
+          description: >
+            The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationErrorResponse'
+        '422':
+          description: >
+            The current time is before the date of the investigation's current status
+            (`TRANSITION_DATE_BEFORE_CURRENT_STATUS`).
           content:
             application/json:
               schema:
