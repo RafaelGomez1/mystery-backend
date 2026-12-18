@@ -2,6 +2,7 @@
 # Needs the admin token (a user token gets 403) with the scope catalogue:create: put adminToken in http-client.private.env.json next to http-client.env.json (gitignored).
 # adminToken is the access token of the Auth0 admin application (client credentials grant for the API audience), obtained outside the repository; never store its client secret here.
 # Pick the "local" environment (http-client.env.json) in the run configuration selector.
+# The intro (id and title) is mandatory and is not a stage; its video is stored apart as document kind intro (store-document.http) and must be stored before publishing (409 INTRO_VIDEO_NOT_STORED otherwise).
 # The server generates the caseReference (8 characters, A-Z and 0-9); the response script stores it as the global createdCaseReference and the catalogue case id as createdCatalogueCaseId:
 # set catalogueCaseId (publish, purchase-case.http, delete and store-document requests) in http-client.env.json to the latter.
 # Media values are object keys of the media storage, not URLs: they do not resolve locally.
@@ -21,6 +22,7 @@ Content-Type: application/json
   "players": {"min": 2, "max": 5},
   "durationMinutes": 90,
   "synopsis": "A body in the library",
+  "intro": {"id": "a3c1e5f7-2b4d-4968-8a0c-7e1f3d5b9c20", "title": "The arrival at the manor"},
   "stages": [
     {
       "id": "6fdf0042-234d-4d64-980d-af25d2540bd9",

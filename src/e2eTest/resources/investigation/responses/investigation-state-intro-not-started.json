@@ -1,0 +1,11 @@
+{
+  "id": "{{investigationId}}",
+  "caseId": "{{caseId}}",
+  "status": "ONGOING",
+  "currentStage": {
+    "kind": "INTRO",
+    "id": "intro",
+    "title": "Opening scene",
+    "phase": "NOT_STARTED"
+  }
+}

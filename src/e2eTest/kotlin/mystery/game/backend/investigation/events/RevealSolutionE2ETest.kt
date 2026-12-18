@@ -22,9 +22,9 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, userId)
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
-        val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
-        assertEquals("s1", firstStage)
+        val firstStage = FIRST_STAGE
         val leadCookie = registerLead(owner, investigationId)
+        finishIntro(client, investigationId, Seat.LEAD, leadCookie)
         val detectiveCookie = registerDetective(client, owner, investigationId)
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$firstStage/reveal")
@@ -70,16 +70,16 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
 
         listOf(Seat.LEAD to leadCookie, Seat.DETECTIVE to detectiveCookie).forEach { (seat, cookie) ->
             val events =
-                openStream(client, investigationId, cookie, seat, lastEventId = 2, firstEventSeen = CompletableFuture(), count = 2)
+                openStream(client, investigationId, cookie, seat, lastEventId = 3, firstEventSeen = CompletableFuture(), count = 2)
                     .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
-            assertEquals(listOf("3", "5"), events.map { it.id() }, "seat=$seat")
+            assertEquals(listOf("4", "6"), events.map { it.id() }, "seat=$seat")
             assertEquals(listOf("stage.solutionRevealed", "stage.unlocked"), events.map { it.event() }, "seat=$seat")
             JSONAssert.assertEquals(
                 FileLoaderForTest.load(
                     "events/responses/streamed-stage-solution-revealed-event.json",
                     "investigationId" to investigationId,
-                    "sequence" to "3",
+                    "sequence" to "4",
                     "stage" to "s1",
                     "replayed" to "true",
                 ),
@@ -90,7 +90,7 @@ class RevealSolutionE2ETest : AbstractE2ETest() {
                 FileLoaderForTest.load(
                     "events/responses/streamed-stage-unlocked-event.json",
                     "investigationId" to investigationId,
-                    "sequence" to "5",
+                    "sequence" to "6",
                     "stage" to "s2",
                     "replayed" to "true",
                 ),

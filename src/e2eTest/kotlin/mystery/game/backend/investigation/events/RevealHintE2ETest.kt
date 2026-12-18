@@ -21,8 +21,9 @@ class RevealHintE2ETest : AbstractE2ETest() {
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
-        val stage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val stage = FIRST_STAGE
         val leadCookie = registerLead(owner, investigationId)
+        finishIntro(client, investigationId, Seat.LEAD, leadCookie)
 
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal")
             .exchange()
@@ -30,17 +31,17 @@ class RevealHintE2ETest : AbstractE2ETest() {
             .expectBody().isEmpty
 
         val events =
-            openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 1, firstEventSeen = CompletableFuture(), count = 1)
+            openStream(client, investigationId, leadCookie, Seat.LEAD, lastEventId = 2, firstEventSeen = CompletableFuture(), count = 1)
                 .get(TIMEOUT.seconds, TimeUnit.SECONDS)!!
 
         val event = events.single()
-        assertEquals("2", event.id())
+        assertEquals("3", event.id())
         assertEquals("stage.hintRevealed", event.event())
         JSONAssert.assertEquals(
             FileLoaderForTest.load(
                 "events/responses/streamed-hint-revealed-event.json",
                 "investigationId" to investigationId,
-                "sequence" to "2",
+                "sequence" to "3",
                 "stage" to stage,
                 "hint" to HINT,
                 "replayed" to "true",

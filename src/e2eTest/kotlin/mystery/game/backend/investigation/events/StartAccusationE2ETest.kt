@@ -28,8 +28,9 @@ class StartAccusationE2ETest : AbstractE2ETest() {
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, userId)
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
-        val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val firstStage = FIRST_STAGE
         val leadCookie = registerLead(owner, investigationId)
+        finishIntro(client, investigationId, Seat.LEAD, leadCookie)
         val displayCookie = registerDisplay(client, investigationId, JsonPath.read(investigation, "$.displayCode"))
         reachLastStage(owner, investigationId, firstStage)
 

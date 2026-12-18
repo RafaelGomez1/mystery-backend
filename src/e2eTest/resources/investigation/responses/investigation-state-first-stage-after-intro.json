@@ -1,0 +1,13 @@
+{
+  "id": "{{investigationId}}",
+  "caseId": "{{caseId}}",
+  "status": "ONGOING",
+  "currentStage": {
+    "kind": "CHALLENGE",
+    "id": "s1",
+    "number": 1,
+    "title": "The arrival",
+    "totalStages": 2,
+    "isLastStage": false
+  }
+}
