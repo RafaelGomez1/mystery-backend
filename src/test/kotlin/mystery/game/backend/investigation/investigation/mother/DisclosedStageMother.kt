@@ -18,7 +18,7 @@ object DisclosedStageMother {
         isLast: Boolean = TestFaker.faker.random.nextBoolean(),
         challenge: DisclosedChallenge = DisclosedChallengeMother.random(),
         hints: List<DisclosedHint> = emptyList(),
-    ): DisclosedStage = DisclosedStage(id, number, title, isLast, challenge, hints)
+    ): DisclosedStage.Challenge = DisclosedStage.Challenge(id, number, title, isLast, challenge, hints)
 
     fun question(
         id: StageId = StageIdMother.random(),
@@ -27,7 +27,7 @@ object DisclosedStageMother {
         isLast: Boolean = TestFaker.faker.random.nextBoolean(),
         challenge: DisclosedChallenge.Question = DisclosedChallengeMother.question(),
         hints: List<DisclosedHint> = emptyList(),
-    ): DisclosedStage = random(id, number, title, isLast, challenge, hints)
+    ): DisclosedStage.Challenge = random(id, number, title, isLast, challenge, hints)
 
     fun culpritSelection(
         id: StageId = StageIdMother.random(),
@@ -36,5 +36,5 @@ object DisclosedStageMother {
         isLast: Boolean = TestFaker.faker.random.nextBoolean(),
         challenge: DisclosedChallenge.CulpritSelection = DisclosedChallengeMother.culpritSelection(),
         hints: List<DisclosedHint> = emptyList(),
-    ): DisclosedStage = random(id, number, title, isLast, challenge, hints)
+    ): DisclosedStage.Challenge = random(id, number, title, isLast, challenge, hints)
 }

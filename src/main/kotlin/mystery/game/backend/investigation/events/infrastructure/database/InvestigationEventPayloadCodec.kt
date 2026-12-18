@@ -10,6 +10,7 @@ import mystery.game.backend.investigation.events.domain.DetectiveName
 import mystery.game.backend.investigation.events.domain.EventType
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
+import mystery.game.backend.investigation.events.domain.IntroStarted
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.JoinedRole
@@ -59,6 +60,7 @@ object InvestigationEventPayloadCodec {
             EventType.NoteRemoved to { fields -> NoteRemovedFromBoard(note(fields)) },
             EventType.MemberJoined to { fields -> MemberJoined(member(fields), role(fields)) },
             EventType.MemberRemoved to { fields -> MemberRemoved(member(fields)) },
+            EventType.IntroStarted to { IntroStarted },
             EventType.StageUnlocked to { fields -> StageUnlocked(stage(fields)) },
             EventType.StageSolutionRevealed to { fields -> StageSolutionRevealed(stage(fields), position(fields)) },
             EventType.HintRevealed to { fields -> HintRevealed(stage(fields), hint(fields), hintNumber(fields)) },
@@ -71,6 +73,7 @@ object InvestigationEventPayloadCodec {
             is InvestigationEnded -> payload.type() to emptyMap()
             is InvestigationCanceled -> payload.type() to emptyMap()
             is AccusationStarted -> payload.type() to emptyMap()
+            is IntroStarted -> payload.type() to emptyMap()
             is AccusationSucceeded -> payload.type() to mapOf(CHARACTER to payload.character.value)
             is AccusationFailed ->
                 payload.type() to mapOf(CHARACTER to payload.character.value, ATTEMPTS_LEFT to payload.attemptsLeft.value)

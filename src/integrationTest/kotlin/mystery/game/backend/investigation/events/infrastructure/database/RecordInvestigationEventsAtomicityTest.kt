@@ -23,6 +23,7 @@ import mystery.game.backend.investigation.events.domain.EventContent
 import mystery.game.backend.investigation.events.domain.ExistsInvestigationEventCriteria
 import mystery.game.backend.investigation.events.domain.HintRevealed
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
+import mystery.game.backend.investigation.events.domain.IntroStarted
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEvent
 import mystery.game.backend.investigation.events.domain.InvestigationEventRepository
@@ -275,6 +276,7 @@ class RecordInvestigationEventsAtomicityTest(
             is HintRevealed -> payload.stage.value
             is InvestigationEnded, is InvestigationCanceled -> error("A terminal event has no stage")
             is AccusationStarted -> error("An accusation event has no stage")
+            is IntroStarted -> error("An intro event has no stage")
             is PhoneMessageReceived, is PhoneCallReceived -> error("A phone event has no stage")
             is NoteAddedToBoard, is NoteEditedOnBoard, is NoteRemovedFromBoard -> error("A board event has no stage")
             is AccusationSucceeded, is AccusationFailed, is AccusationAttemptsExhausted -> error("An accusation event has no stage")

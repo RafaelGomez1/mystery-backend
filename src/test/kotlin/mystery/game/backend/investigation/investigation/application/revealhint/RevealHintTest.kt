@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.application.revealhint
 
+import mystery.game.backend.investigation.investigation.mother.IntroPhaseMother
+
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.domain.DelayedEvent
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
@@ -186,7 +188,7 @@ class RevealHintTest {
 
             repository.assertContains(investigation.revealHint(currentStage, hint, now))
             repository.assertContains(
-                withProgress(investigation, Progress(currentStage, stageHints, HintCount.zero().next(), FailedAccusationsMother.none(), setOf(RevealedHint(currentStage, hint)))),
+                withProgress(investigation, Progress(currentStage, stageHints, HintCount.zero().next(), FailedAccusationsMother.none(), IntroPhaseMother.finished(), setOf(RevealedHint(currentStage, hint)))),
             )
             repository.assertCount(1)
         }
@@ -224,6 +226,7 @@ class RevealHintTest {
                         stageHints,
                         HintCount.zero().next().next(),
                         FailedAccusationsMother.none(),
+                        IntroPhaseMother.finished(),
                         setOf(RevealedHint(currentStage, hint), RevealedHint(currentStage, secondHint)),
                     ),
                 ),

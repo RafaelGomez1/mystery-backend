@@ -11,14 +11,25 @@ sealed interface DisclosedChallenge {
     data class CulpritSelection(val walkthrough: WalkthroughText?) : DisclosedChallenge
 }
 
-data class DisclosedStage(
-    val id: StageId,
-    val number: StageNumber,
-    val title: StageTitle,
-    val isLast: Boolean,
-    val challenge: DisclosedChallenge,
-    val hints: List<DisclosedHint>,
-)
+sealed interface DisclosedStage {
+    val id: StageId
+    val title: StageTitle
+
+    data class Intro(
+        override val id: StageId,
+        override val title: StageTitle,
+        val phase: IntroPhase,
+    ) : DisclosedStage
+
+    data class Challenge(
+        override val id: StageId,
+        val number: StageNumber,
+        override val title: StageTitle,
+        val isLast: Boolean,
+        val challenge: DisclosedChallenge,
+        val hints: List<DisclosedHint>,
+    ) : DisclosedStage
+}
 
 data class DisclosedHint(
     val number: HintNumber,

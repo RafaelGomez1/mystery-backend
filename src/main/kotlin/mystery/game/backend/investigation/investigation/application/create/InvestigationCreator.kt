@@ -50,7 +50,7 @@ class InvestigationCreator(
                 caseId = caseId,
                 userId = userId,
                 displayCode = uniqueDisplayCode(),
-                firstStage = outline.firstStage(),
+                intro = outline.intro,
                 at = clock.now(),
             )
         transactions.inTransaction {
