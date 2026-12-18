@@ -15,8 +15,9 @@ class CatalogueCasePublisher(
 ) {
     suspend operator fun invoke(id: CatalogueCaseId) {
         val case = repository.find(FindCatalogueCaseCriteria.ById(id)) ?: throw CatalogueCaseNotFound(id)
-        if (!documentClient.exists(case.introDocument())) throw IntroVideoNotStored(id)
         val published = case.publish(clock.now())
-        if (published != case) repository.save(published)
+        if (published == case) return
+        if (!documentClient.exists(case.introDocument())) throw IntroVideoNotStored(id)
+        repository.save(published)
     }
 }
