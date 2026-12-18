@@ -10,7 +10,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
-import org.springframework.http.HttpMethod
 import org.springframework.security.authorization.AuthorizationDecision
 import org.springframework.security.authorization.ReactiveAuthorizationManager
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity
@@ -41,12 +40,7 @@ class MembersSecurityConfiguration {
         val forbidden = ForbiddenAccessDeniedHandler(clock, jsonMapper)
         val seatRequests =
             OrServerWebExchangeMatcher(
-                SEAT_ROUTES.flatMap {
-                    listOf(
-                        PathPatternParserServerWebExchangeMatcher(it.pattern, HttpMethod.GET),
-                        PathPatternParserServerWebExchangeMatcher(it.pattern, HttpMethod.HEAD),
-                    )
-                },
+                SEAT_ROUTES.flatMap { route -> route.methods.map { PathPatternParserServerWebExchangeMatcher(route.pattern, it) } },
             )
         val authentication =
             AuthenticationWebFilter(ParticipantAuthenticationManager(handler)).apply {
@@ -64,7 +58,7 @@ class MembersSecurityConfiguration {
             .exceptionHandling { it.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden) }
             .authorizeExchange { exchanges ->
                 SEAT_ROUTES.forEach { route ->
-                    listOf(HttpMethod.GET, HttpMethod.HEAD).forEach { method ->
+                    route.methods.forEach { method ->
                         exchanges.pathMatchers(method, route.pattern).access(roleIn(route.roles))
                     }
                 }
