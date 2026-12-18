@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest.fin
 
 import mystery.game.backend.infrastructure.contract.CulpritSelectionStageChallengeResponse
 import mystery.game.backend.infrastructure.contract.CurrentStageResponse
+import mystery.game.backend.infrastructure.contract.CurrentStageVariantResponse
+import mystery.game.backend.infrastructure.contract.IntroStageResponse
 import mystery.game.backend.infrastructure.contract.InvestigationStateResponse
 import mystery.game.backend.infrastructure.contract.QuestionStageChallengeResponse
 import mystery.game.backend.infrastructure.contract.StageChallengeResponse
@@ -11,6 +13,7 @@ import mystery.game.backend.investigation.investigation.application.find.Investi
 import mystery.game.backend.investigation.investigation.domain.AccusationPhase
 import mystery.game.backend.investigation.investigation.domain.DisclosedChallenge
 import mystery.game.backend.investigation.investigation.domain.DisclosedStage
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.shared.security.ParticipantAuthentication
 import mystery.game.backend.shared.security.ParticipantRole
@@ -56,12 +59,23 @@ class FindInvestigationApiMapper {
         totalStages: Int,
         withProgress: Boolean,
         role: ParticipantRole,
-    ): CurrentStageResponse =
+    ): CurrentStageVariantResponse =
         when (this) {
             is DisclosedStage.Challenge -> toResponse(totalStages, withProgress, withSolution = role.seesSolutionOf(this))
-            // Task D-state replaces this branch with the INTRO variant of the response.
-            is DisclosedStage.Intro -> error("The intro stage is not exposed by the API yet")
+            is DisclosedStage.Intro -> toResponse()
         }
+
+    private fun DisclosedStage.Intro.toResponse(): IntroStageResponse =
+        IntroStageResponse(
+            id = id.value,
+            title = title.value,
+            phase =
+                when (phase) {
+                    is IntroPhase.NotStarted -> IntroStageResponse.Phase.NOT_STARTED
+                    is IntroPhase.Started -> IntroStageResponse.Phase.STARTED
+                    is IntroPhase.Finished -> error("A finished intro is never the current stage")
+                },
+        )
 
     private fun DisclosedStage.Challenge.toResponse(
         totalStages: Int,

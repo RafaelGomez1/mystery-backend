@@ -17,6 +17,7 @@ import mystery.game.backend.investigation.investigation.domain.exception.Invalid
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidHintId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidInvestigationId
 import mystery.game.backend.investigation.investigation.domain.exception.InvalidStageId
+import mystery.game.backend.investigation.investigation.domain.exception.IntroNotFinished
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyCanceled
 import mystery.game.backend.investigation.investigation.domain.exception.InvestigationAlreadyFinished
 import mystery.game.backend.investigation.investigation.domain.exception.NoNextStage
@@ -32,12 +33,14 @@ import mystery.game.backend.investigation.investigation.domain.exception.Investi
 import mystery.game.backend.investigation.investigation.domain.exception.StageNotFound
 import mystery.game.backend.investigation.investigation.infrastructure.rest.InvestigationExceptionHandler
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
 import mystery.game.backend.investigation.investigation.mother.AccusationPhaseMother
 import mystery.game.backend.investigation.investigation.mother.AttemptsLeftMother
 import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedStageMother
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
+import mystery.game.backend.investigation.investigation.mother.IntroPhaseMother
 import mystery.game.backend.investigation.investigation.domain.DisclosedHint
 import mystery.game.backend.investigation.investigation.mother.DisclosedHintMother
 import mystery.game.backend.investigation.investigation.mother.HintTextMother
@@ -99,6 +102,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "accusationAttemptsLeft": 1,
                           "accusedCharacters": [],
                           "currentStage": {
+                            "kind": "CHALLENGE",
                             "id": "arrival",
                             "number": 2,
                             "title": "The arrival",
@@ -122,6 +126,30 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         }
 
     @Test
+    fun `an intro that is not started is returned as the INTRO stage to every role without challenge, hints or totals`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(introState(IntroPhaseMother.notStarted()))
+
+            ParticipantRole.entries.forEach { role ->
+                get(role)
+                    .expectStatus().isOk
+                    .expectBody().json(introJson(role, "NOT_STARTED"), JsonCompareMode.STRICT)
+            }
+        }
+
+    @Test
+    fun `a started intro is returned as the INTRO stage in the STARTED phase`() =
+        runTest {
+            Mockito.`when`(handler.handle(QUERY)).thenReturn(introState(IntroPhaseMother.started(STARTED_AT.plusMinutes(1))))
+
+            ParticipantRole.entries.forEach { role ->
+                get(role)
+                    .expectStatus().isOk
+                    .expectBody().json(introJson(role, "STARTED"), JsonCompareMode.STRICT)
+            }
+        }
+
+    @Test
     fun `a revealed question stage without a walkthrough has no walkthrough key`() =
         runTest {
             Mockito.`when`(handler.handle(QUERY)).thenReturn(questionState(solution = "The butler had the key", hints = emptyList(), hintsUsed = 0))
@@ -139,6 +167,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "accusationAttemptsLeft": 1,
                       "accusedCharacters": [],
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "arrival",
                         "number": 2,
                         "title": "The arrival",
@@ -171,6 +200,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "ONGOING",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "arrival",
                         "number": 2,
                         "title": "The arrival",
@@ -206,6 +236,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "ONGOING",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "arrival",
                         "number": 2,
                         "title": "The arrival",
@@ -236,6 +267,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "ONGOING",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "arrival",
                         "number": 2,
                         "title": "The arrival",
@@ -271,6 +303,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "accusationAttemptsLeft": 1,
                           "accusedCharacters": [],
                           "currentStage": {
+                            "kind": "CHALLENGE",
                             "id": "arrival",
                             "number": 2,
                             "title": "The arrival",
@@ -309,6 +342,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "accusationAttemptsLeft": 1,
                       "accusedCharacters": [],
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "arrival",
                         "number": 2,
                         "title": "The arrival",
@@ -343,6 +377,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "accusationAttemptsLeft": 1,
                           "accusedCharacters": [],
                           "currentStage": {
+                            "kind": "CHALLENGE",
                             "id": "accusation",
                             "number": 4,
                             "title": "The accusation",
@@ -369,6 +404,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "FINISHED",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "accusation",
                         "number": 4,
                         "title": "The accusation",
@@ -399,6 +435,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "ONGOING",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "accusation",
                         "number": 4,
                         "title": "The accusation",
@@ -431,6 +468,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "accusationAttemptsLeft": 1,
                       "accusedCharacters": [],
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "accusation",
                         "number": 4,
                         "title": "The accusation",
@@ -466,6 +504,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                           "accusationStartedAt": "2026-11-28T11:30:00Z",
                           "accusedCharacters": ["ada", "bob"],
                           "currentStage": {
+                            "kind": "CHALLENGE",
                             "id": "accusation",
                             "number": 4,
                             "title": "The accusation",
@@ -497,6 +536,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
                       "status": "ONGOING",
                       "startedAt": "2026-11-28T09:00:00Z",
                       "currentStage": {
+                        "kind": "CHALLENGE",
                         "id": "accusation",
                         "number": 4,
                         "title": "The accusation",
@@ -598,6 +638,44 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
             totalStages = 4,
         )
 
+    private fun introState(phase: IntroPhase): InvestigationState =
+        InvestigationStateMother.random(
+            id = InvestigationIdMother.of(INVESTIGATION_ID),
+            caseId = CaseIdMother.of(CASE_ID),
+            startedAt = STARTED_AT,
+            status = InvestigationStatusMother.ongoing(STARTED_AT),
+            hintsUsed = HintCountMother.of(0),
+            accusationAttemptsLeft = AttemptsLeftMother.after(FailedAccusations.MAX_ACCUSATION_ATTEMPTS - ATTEMPTS_LEFT),
+            accusation = AccusationPhaseMother.notStarted(),
+            accusedCharacters = emptyList(),
+            stage = DisclosedStageMother.intro(id = StageIdMother.of("intro"), title = StageTitleMother.of("The letter"), phase = phase),
+            totalStages = 4,
+        )
+
+    private fun introJson(
+        role: ParticipantRole,
+        phase: String,
+    ): String {
+        val progress =
+            if (role == ParticipantRole.DETECTIVE) {
+                ""
+            } else {
+                """
+                  "hintsUsed": 0,
+                  "accusationAttemptsLeft": 1,
+                  "accusedCharacters": [],"""
+            }
+        return """
+            {
+              "id": "$INVESTIGATION_ID",
+              "caseId": "$CASE_ID",
+              "status": "ONGOING",
+              "startedAt": "2026-11-28T09:00:00Z",$progress
+              "currentStage": {"kind": "INTRO", "id": "intro", "title": "The letter", "phase": "$phase"}
+            }
+            """.trimIndent()
+    }
+
     private fun accusationStartedState(): InvestigationState =
         InvestigationStateMother.random(
             id = InvestigationIdMother.of(INVESTIGATION_ID),
@@ -688,6 +766,7 @@ class FindInvestigationControllerTest : AbstractControllerTest() {
         private val ACCUSATION_STARTED_AT = OffsetDateTime.parse("2026-11-28T11:30:00Z")
         private val NOT_RAISED: Set<KClass<out InvestigationException>> =
             setOf(
+                IntroNotFinished::class,
                 InvestigationNotFinished::class,
                 InvalidCharacterId::class,
                 CharacterNotFound::class,

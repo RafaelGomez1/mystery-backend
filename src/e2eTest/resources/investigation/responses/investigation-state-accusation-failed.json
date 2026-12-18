@@ -6,6 +6,7 @@
   "accusationAttemptsLeft": 2,
   "accusedCharacters": ["{{characterId}}"],
   "currentStage": {
+    "kind": "CHALLENGE",
     "id": "s2",
     "number": 2,
     "title": "The accusation",

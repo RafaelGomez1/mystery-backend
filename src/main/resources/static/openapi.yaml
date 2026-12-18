@@ -1937,7 +1937,8 @@ paths:
         still `204`, as long as the investigation is still ongoing and its case is still owned by the user (a
         canceled or finished investigation answers `409`, a missing case `404` `CASE_NOT_FOUND`). For the current
         stage, its solution must have been revealed first, otherwise the answer is
-        `409` `SOLUTION_NOT_REVEALED`. On the last stage of the case there is nothing to unlock (`409`
+        `409` `SOLUTION_NOT_REVEALED`. While the intro is the current stage nothing can be unlocked (`409`
+        `INTRO_NOT_FINISHED`). On the last stage of the case there is nothing to unlock (`409`
         `NO_NEXT_STAGE`); abandoning the investigation is `/abandon`. On success the investigation moves to
         the next stage and the `stage.unlocked` event is recorded, both in one transaction. Only the user who owns
         the investigation (the lead) can unlock a stage.
@@ -1982,8 +1983,8 @@ paths:
         '409':
           description: >
             The investigation was canceled or finished (`INVESTIGATION_ALREADY_CANCELED`, `INVESTIGATION_ALREADY_FINISHED`), the solution of the current stage is not revealed
-            (`SOLUTION_NOT_REVEALED`) or the current stage is the last one
-            (`NO_NEXT_STAGE`).
+            (`SOLUTION_NOT_REVEALED`), the current stage is the last one
+            (`NO_NEXT_STAGE`) or the intro of the case is not finished (`INTRO_NOT_FINISHED`).
           content:
             application/json:
               schema:
@@ -3489,6 +3490,7 @@ components:
         - CHARACTER_ALREADY_ACCUSED
         - INVALID_CHARACTER_ID
         - TRANSITION_DATE_BEFORE_CURRENT_STATUS
+        - INTRO_NOT_FINISHED
     InvestigationErrorResponse:
       type: object
       required:
@@ -3617,7 +3619,7 @@ components:
           items:
             type: string
         currentStage:
-          $ref: '#/components/schemas/CurrentStageResponse'
+          $ref: '#/components/schemas/CurrentStageVariantResponse'
     CulpritResponse:
       type: object
       description: The character who did it and the walkthrough of the final stage.
@@ -3640,15 +3642,57 @@ components:
           description: Identifier of the character in the case.
         name:
           type: string
+    CurrentStageVariantResponse:
+      type: object
+      description: >
+        The stage the investigation is on, discriminated by `kind`: `INTRO` while the cinematic intro of the case is not
+        finished (it is not one of the stages of the case), `CHALLENGE` for a stage of the case.
+      oneOf:
+        - $ref: '#/components/schemas/IntroStageResponse'
+        - $ref: '#/components/schemas/CurrentStageResponse'
+      discriminator:
+        propertyName: kind
+        mapping:
+          INTRO: '#/components/schemas/IntroStageResponse'
+          CHALLENGE: '#/components/schemas/CurrentStageResponse'
+    IntroStageResponse:
+      type: object
+      description: >
+        The intro video of the case, the current stage of a new investigation until the intro is finished. It has no
+        challenge, hints or url: the display reads the video with the intro operation. The intro is not a stage of the case: it
+        is never counted in `totalStages` and never `isLastStage`.
+      required:
+        - kind
+        - id
+        - title
+        - phase
+      properties:
+        kind:
+          type: string
+          description: Always `INTRO`.
+        id:
+          type: string
+        title:
+          type: string
+        phase:
+          type: string
+          enum:
+            - NOT_STARTED
+            - STARTED
+          description: >
+            `NOT_STARTED` until the display starts the intro, `STARTED` while it plays. Once it is finished the current
+            stage is the first stage of the case.
     CurrentStageResponse:
       type: object
       description: >
-        The stage the investigation is on. `hints` holds every hint of the stage for the display and the lead and only the
+        The stage the investigation is on. `kind` is `CHALLENGE`; it is absent from clients written before the intro
+        existed and they can ignore it. `totalStages` counts only the real stages of the case, never the intro. `hints` holds every hint of the stage for the display and the lead and only the
         revealed ones for a detective. `solution` is absent until the lead reveals it, and `solutionRevealed` tells whether
         it was revealed. Every stage has a solution, so there is nothing else to wait for: the next stage can be unlocked
         once `solutionRevealed` is `true`. `walkthrough` follows the same visibility as `solution`. On the last stage the
         three are always absent for a detective.
       required:
+        - kind
         - id
         - number
         - title
@@ -3656,6 +3700,9 @@ components:
         - isLastStage
         - challenge
       properties:
+        kind:
+          type: string
+          description: Always `CHALLENGE`.
         id:
           type: string
         number:
@@ -4120,10 +4167,11 @@ components:
           type: string
           example: stage.unlocked
           description: >
-            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`, `investigation.canceled`,
+            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.introStarted`, `investigation.ended`, `investigation.canceled`,
             `accusation.started`, `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
+            `investigation.introStarted` is for everyone (`EVERYONE`) and has an empty payload.
             `stage.solutionRevealed` is for everyone (`EVERYONE`), except on the last stage, where it is for the display and
             the lead (`DISPLAY_AND_LEAD`).
             `phone.messageReceived`, `phone.callReceived` and `accusation.started` are for the display only (`DISPLAY_ONLY`).
@@ -4160,10 +4208,11 @@ components:
           type: string
           example: stage.unlocked
           description: >
-            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.ended`, `investigation.canceled`,
+            One of `stage.unlocked`, `stage.hintRevealed`, `stage.solutionRevealed`, `investigation.introStarted`, `investigation.ended`, `investigation.canceled`,
             `accusation.started`, `accusation.succeeded`, `accusation.failed`, `accusation.attemptsExhausted`, `phone.messageReceived`, `phone.callReceived`, `board.noteAdded`, `board.noteEdited`, `board.noteRemoved`,
             `member.joined` or `member.removed`. `accusation.attemptsExhausted` is for everyone (`EVERYONE`), like the other accusation events.
             `stage.hintRevealed` is for everyone (`EVERYONE`), detectives included.
+            `investigation.introStarted` is for everyone (`EVERYONE`) and has an empty payload.
             `stage.solutionRevealed` is for everyone (`EVERYONE`), except on the last stage, where it is for the display and
             the lead (`DISPLAY_AND_LEAD`).
             `phone.messageReceived`, `phone.callReceived` and `accusation.started` are for the display only (`DISPLAY_ONLY`).

@@ -6,6 +6,7 @@
   "accusationAttemptsLeft": 3,
   "accusedCharacters": [],
   "currentStage": {
+    "kind": "CHALLENGE",
     "id": "s1",
     "number": 1,
     "title": "The arrival",
