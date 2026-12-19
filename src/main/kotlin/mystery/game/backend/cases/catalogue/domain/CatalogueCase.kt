@@ -23,6 +23,7 @@ import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Challenge
 import mystery.game.backend.shared.casecontent.EstimatedDuration
 import mystery.game.backend.shared.casecontent.Genre
+import mystery.game.backend.shared.casecontent.Intro
 import mystery.game.backend.shared.casecontent.Character
 import mystery.game.backend.shared.casecontent.DocumentReference
 import mystery.game.backend.shared.casecontent.PhoneAction
@@ -51,6 +52,7 @@ data class CatalogueCase private constructor(
     val players: PlayerCount,
     val duration: EstimatedDuration,
     val synopsis: Synopsis,
+    val intro: Intro,
     val stages: List<Stage>,
     val characters: List<Character>,
     val phoneEvents: List<PhoneEvent>,
@@ -70,6 +72,8 @@ data class CatalogueCase private constructor(
         }
 
     fun coverDocument(): DocumentReference = DocumentReference.Cover(caseReference)
+
+    fun introDocument(): DocumentReference = DocumentReference.Intro(caseReference)
 
     fun characterDocument(characterId: CharacterId): DocumentReference {
         if (characters.none { it.id == characterId }) throw DocumentTargetNotFound(id, "character ${characterId.value}")
@@ -99,16 +103,18 @@ data class CatalogueCase private constructor(
             players: PlayerCount,
             duration: EstimatedDuration,
             synopsis: Synopsis,
+            intro: Intro,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
         ): CatalogueCase {
             requireStagesAndCharacters(stages, characters)
+            if (stages.any { it.id == intro.id }) throw DuplicateStageId(intro.id)
             val ordered = stages.orderedByNumber()
             requireChallengesConsistent(ordered, characters)
             requirePhoneEventsConsistent(phoneEvents, ordered, characters)
             return CatalogueCase(
-                id, caseReference, price, title, genre, difficulty, players, duration, synopsis,
+                id, caseReference, price, title, genre, difficulty, players, duration, synopsis, intro,
                 ordered, characters, phoneEvents, Availability.Draft,
             )
         }
@@ -123,13 +129,14 @@ data class CatalogueCase private constructor(
             players: PlayerCount,
             duration: EstimatedDuration,
             synopsis: Synopsis,
+            intro: Intro,
             stages: List<Stage>,
             characters: List<Character>,
             phoneEvents: List<PhoneEvent>,
             availability: Availability,
         ): CatalogueCase =
             CatalogueCase(
-                id, caseReference, price, title, genre, difficulty, players, duration, synopsis,
+                id, caseReference, price, title, genre, difficulty, players, duration, synopsis, intro,
                 stages.orderedByNumber(), characters, phoneEvents, availability,
             )
 

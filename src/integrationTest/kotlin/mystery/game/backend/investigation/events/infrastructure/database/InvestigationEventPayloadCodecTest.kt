@@ -38,6 +38,20 @@ class InvestigationEventPayloadCodecTest {
         assertEquals(mapOf("phoneEventId" to "event-2"), fields)
     }
 
+    @Test
+    fun `the intro started event is encoded with no fields`() {
+        val (type, fields) = InvestigationEventPayloadCodec.encode(InvestigationEventPayloadMother.introStarted())
+
+        assertEquals(EventType.IntroStarted, type)
+        assertEquals(emptyMap<String, Any>(), fields)
+    }
+
+    @Test
+    fun `the intro started event decodes back from no fields and ignores leftover fields`() {
+        assertEquals(InvestigationEventPayloadMother.introStarted(), InvestigationEventPayloadCodec.decode(EventType.IntroStarted, emptyMap<String, Any>()))
+        assertEquals(InvestigationEventPayloadMother.introStarted(), InvestigationEventPayloadCodec.decode(EventType.IntroStarted, mapOf("extra" to 1)))
+    }
+
     @ParameterizedTest
     @MethodSource("boardPayloads")
     fun `a board event is encoded with only its note id`(case: BoardCase) {

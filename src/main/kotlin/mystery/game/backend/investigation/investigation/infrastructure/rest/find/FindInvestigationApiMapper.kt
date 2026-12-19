@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.investigation.infrastructure.rest.fin
 
 import mystery.game.backend.infrastructure.contract.CulpritSelectionStageChallengeResponse
 import mystery.game.backend.infrastructure.contract.CurrentStageResponse
+import mystery.game.backend.infrastructure.contract.CurrentStageVariantResponse
+import mystery.game.backend.infrastructure.contract.IntroStageResponse
 import mystery.game.backend.infrastructure.contract.InvestigationStateResponse
 import mystery.game.backend.infrastructure.contract.QuestionStageChallengeResponse
 import mystery.game.backend.infrastructure.contract.StageChallengeResponse
@@ -11,6 +13,7 @@ import mystery.game.backend.investigation.investigation.application.find.Investi
 import mystery.game.backend.investigation.investigation.domain.AccusationPhase
 import mystery.game.backend.investigation.investigation.domain.DisclosedChallenge
 import mystery.game.backend.investigation.investigation.domain.DisclosedStage
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
 import mystery.game.backend.investigation.investigation.domain.InvestigationStatus
 import mystery.game.backend.shared.security.ParticipantAuthentication
 import mystery.game.backend.shared.security.ParticipantRole
@@ -32,7 +35,7 @@ class FindInvestigationApiMapper {
             caseId = state.caseId.value,
             status = state.status.toApi(),
             startedAt = state.startedAt,
-            currentStage = state.stage.toResponse(state.totalStages, withProgress, withSolution = role.seesSolutionOf(state.stage)),
+            currentStage = state.stage.toResponse(state.totalStages, withProgress, role),
             hintsUsed = if (withProgress) state.hintsUsed.value else null,
             accusationAttemptsLeft = if (withProgress) state.accusationAttemptsLeft.value else null,
             accusationStartedAt = if (withProgress) (state.accusation as? AccusationPhase.Started)?.at else null,
@@ -46,13 +49,35 @@ class FindInvestigationApiMapper {
             ParticipantRole.DETECTIVE -> false
         }
 
-    private fun ParticipantRole.seesSolutionOf(stage: DisclosedStage): Boolean =
+    private fun ParticipantRole.seesSolutionOf(stage: DisclosedStage.Challenge): Boolean =
         when (this) {
             ParticipantRole.LEAD, ParticipantRole.DISPLAY -> true
             ParticipantRole.DETECTIVE -> !stage.isLast
         }
 
     private fun DisclosedStage.toResponse(
+        totalStages: Int,
+        withProgress: Boolean,
+        role: ParticipantRole,
+    ): CurrentStageVariantResponse =
+        when (this) {
+            is DisclosedStage.Challenge -> toResponse(totalStages, withProgress, withSolution = role.seesSolutionOf(this))
+            is DisclosedStage.Intro -> toResponse()
+        }
+
+    private fun DisclosedStage.Intro.toResponse(): IntroStageResponse =
+        IntroStageResponse(
+            id = id.value,
+            title = title.value,
+            phase =
+                when (phase) {
+                    is IntroPhase.NotStarted -> IntroStageResponse.Phase.NOT_STARTED
+                    is IntroPhase.Started -> IntroStageResponse.Phase.STARTED
+                    is IntroPhase.Finished -> error("A finished intro is never the current stage")
+                },
+        )
+
+    private fun DisclosedStage.Challenge.toResponse(
         totalStages: Int,
         withProgress: Boolean,
         withSolution: Boolean,
@@ -70,7 +95,7 @@ class FindInvestigationApiMapper {
             solutionRevealed = if (withSolution) challenge.solution() != null else null,
         )
 
-    private fun DisclosedStage.hintResponses(withProgress: Boolean): List<StageHintResponse> =
+    private fun DisclosedStage.Challenge.hintResponses(withProgress: Boolean): List<StageHintResponse> =
         hints
             .filter { withProgress || it.revealed }
             .map { StageHintResponse(id = it.id.value, number = it.number.value, text = it.text.value, revealed = if (withProgress) it.revealed else null) }

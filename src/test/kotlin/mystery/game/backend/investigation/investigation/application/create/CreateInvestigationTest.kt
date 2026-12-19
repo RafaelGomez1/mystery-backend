@@ -1,5 +1,9 @@
 package mystery.game.backend.investigation.investigation.application.create
 
+import mystery.game.backend.investigation.investigation.domain.StageHints
+
+import mystery.game.backend.investigation.investigation.mother.IntroPhaseMother
+
 import mystery.game.backend.shared.id.InvestigationId
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.investigation.application.create.CreateInvestigationResult.Created
@@ -96,7 +100,7 @@ class CreateInvestigationTest {
     }
 
     @Test
-    fun `creating an investigation persists an ongoing one at the first stage of the case with no hints`() =
+    fun `creating an investigation persists an ongoing one at the intro of the case with no hints`() =
         runTest {
             declareNewInvestigation("12345678")
 
@@ -108,12 +112,12 @@ class CreateInvestigationTest {
                     caseId,
                     userId,
                     DisplayCodeMother.of("12345678"),
-                    outline.firstStage(),
+                    outline.intro,
                     now,
                 )
             assertEquals(Created(expected), result)
             assertEquals(Ongoing(now), result.investigation.status)
-            assertEquals(Progress(outline.firstStage().id, outline.firstStage().hints, HintCount.zero(), FailedAccusationsMother.none()), result.investigation.progress)
+            assertEquals(Progress(outline.intro.id, StageHints.none(), HintCount.zero(), FailedAccusationsMother.none(), IntroPhaseMother.notStarted()), result.investigation.progress)
             repository.assertContains(expected)
         }
 
@@ -144,7 +148,7 @@ class CreateInvestigationTest {
         }
 
     @Test
-    fun `creating an investigation holds a snapshot of the hints of the first stage only`() =
+    fun `creating an investigation holds no hints until the intro is finished, then the hints of the first stage only`() =
         runTest {
             val firstHints = StageHintsMother.consecutive(3)
             val first = StageOutlineMother.random(number = StageNumberMother.of(1), hints = firstHints)
@@ -154,12 +158,13 @@ class CreateInvestigationTest {
 
             val result = handler.handle(command)
 
-            assertEquals(firstHints, result.investigation.progress.stageHints)
+            assertEquals(StageHints.none(), result.investigation.progress.stageHints)
+            assertEquals(firstHints, result.investigation.finishIntro(CaseOutlineMother.random(listOf(second, first)), now).progress.stageHints)
             repository.assertContains(result.investigation)
         }
 
     @Test
-    fun `creating an investigation starts at the stage with the lowest number even when the outline lists it later`() =
+    fun `creating an investigation moves to the stage with the lowest number once the intro is finished even when the outline lists it later`() =
         runTest {
             val lowest = StageOutlineMother.random(number = StageNumberMother.of(1))
             val unordered = CaseOutlineMother.random(listOf(StageOutlineMother.random(number = StageNumberMother.of(2)), lowest))
@@ -168,7 +173,8 @@ class CreateInvestigationTest {
 
             val result = handler.handle(command)
 
-            assertEquals(lowest.id, result.investigation.progress.currentStage)
+            assertEquals(unordered.intro.id, result.investigation.progress.currentStage)
+            assertEquals(lowest.id, result.investigation.finishIntro(unordered, now).progress.currentStage)
         }
 
     @Test

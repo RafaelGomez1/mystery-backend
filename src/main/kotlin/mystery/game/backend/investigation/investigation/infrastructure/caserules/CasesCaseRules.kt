@@ -13,6 +13,7 @@ import mystery.game.backend.cases.cases.application.outline.SenderView
 import mystery.game.backend.cases.cases.application.outline.StageOutlineView
 import mystery.game.backend.cases.cases.application.outline.TriggerQuery
 import mystery.game.backend.investigation.investigation.domain.CaseOutline
+import mystery.game.backend.investigation.investigation.domain.IntroOutline
 import mystery.game.backend.investigation.investigation.domain.ChallengeOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
 import mystery.game.backend.investigation.investigation.domain.DocumentUrl
@@ -85,8 +86,9 @@ class CasesCaseRules(
         caseId: CaseId,
         userId: UserId,
     ): CaseOutline? =
-        findOutline.handle(FindCaseOutlineQuery.Stages(caseId.value.toString(), userId.value.toString()))?.let { view ->
-            CaseOutline.createOrElse(view.stages.map { it.toOutline() }) { CaseWithoutStages(caseId) }
+        findOutline.handle(FindCaseOutlineQuery.Stages(caseId.value.toString(), userId.value.toString()))?.let { stages ->
+            val intro = findOutline.handle(FindCaseOutlineQuery.Intro(caseId.value.toString(), userId.value.toString()))
+            intro?.let { CaseOutline.createOrElse(it.toOutline(), stages.stages.map { stage -> stage.toOutline() }) { CaseWithoutStages(caseId) } }
         }
 
     override suspend fun stageContent(
@@ -117,6 +119,12 @@ class CasesCaseRules(
             .handle(FindCaseOutlineQuery.TriggeredPhoneEvents(caseId.value.toString(), userId.value.toString(), trigger.toQuery()))
             ?.events
             ?.map { it.toOutline() }
+
+    private fun CaseOutlineView.Intro.toOutline(): IntroOutline =
+        IntroOutline(
+            StageId.createOrElse(id) { corrupt("intro id") },
+            StageTitle.createOrElse(title) { corrupt("intro title") },
+        )
 
     private fun StageOutlineView.toOutline(): StageOutline =
         StageOutline(

@@ -21,7 +21,9 @@ class EvidenceSearcher(
         val caseId = investigation.caseId
         val currentStage = investigation.progress.currentStage
         val outline = caseRules.outline(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)
-        val current = outline.stage(currentStage) ?: throw StageNotFound(caseId, currentStage)
+        val current =
+            outline.stage(currentStage)
+                ?: if (currentStage == outline.intro.id) return emptyList() else throw StageNotFound(caseId, currentStage)
         val evidences = caseRules.evidences(caseId, ownerId, current.number) ?: throw CaseNotOwned(caseId, ownerId)
         return evidences.map {
             EvidenceView(

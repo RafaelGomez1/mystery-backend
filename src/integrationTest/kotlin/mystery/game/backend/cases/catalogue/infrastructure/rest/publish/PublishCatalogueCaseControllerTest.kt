@@ -115,6 +115,10 @@ class PublishCatalogueCaseControllerTest : AbstractControllerTest() {
 
         @JvmStatic
         fun scenarios(): List<CatalogueCaseErrorScenario> =
-            listOf(CatalogueCaseErrorScenarios.invalidCatalogueCaseId, CatalogueCaseErrorScenarios.catalogueCaseNotFound)
+            listOf(
+                CatalogueCaseErrorScenarios.invalidCatalogueCaseId,
+                CatalogueCaseErrorScenarios.catalogueCaseNotFound,
+                CatalogueCaseErrorScenarios.introVideoNotStored,
+            )
     }
 }

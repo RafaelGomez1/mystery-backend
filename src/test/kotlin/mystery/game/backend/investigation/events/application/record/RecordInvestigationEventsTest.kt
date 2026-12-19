@@ -44,6 +44,7 @@ import java.time.OffsetDateTime
 import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 private typealias CommandFactory = (String) -> RecordInvestigationEventCommand
 
@@ -86,6 +87,7 @@ class RecordInvestigationEventsTest {
             RecordHintRevealed::class to { id -> RecordHintRevealed(id, stage.value, hint.value.toString(), hintNumber.value) },
             RecordInvestigationEnded::class to { id -> RecordInvestigationEnded(id) },
             RecordInvestigationCanceled::class to { id -> RecordInvestigationCanceled(id) },
+            RecordIntroStarted::class to { id -> RecordIntroStarted(id) },
             RecordAccusationStarted::class to { id -> RecordAccusationStarted(id) },
             RecordAccusationSucceeded::class to { id -> RecordAccusationSucceeded(id, "ada") },
             RecordAccusationFailed::class to { id -> RecordAccusationFailed(id, "ada", 2) },
@@ -315,6 +317,20 @@ class RecordInvestigationEventsTest {
             val expected = event(InvestigationEventPayloadMother.accusationStarted(), 1)
             repository.assertContains(expected)
             assertEquals(Audience.DisplayOnly, expected.audience())
+        }
+
+    @Test
+    fun `an intro started command saves the notice for everyone`() =
+        runTest {
+            clock.willReturn(now)
+
+            handler.handle(listOf(RecordIntroStarted(investigationId.value.toString())), ownerRaw)
+
+            repository.assertCount(1)
+            val expected = event(InvestigationEventPayloadMother.introStarted(), 1)
+            repository.assertContains(expected)
+            assertEquals(Audience.Everyone, expected.audience())
+            assertFalse(expected.isTerminal())
         }
 
     @Test

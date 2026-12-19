@@ -10,6 +10,7 @@ import mystery.game.backend.investigation.investigation.domain.CharacterId
 import mystery.game.backend.investigation.investigation.domain.DisplayCode
 import mystery.game.backend.investigation.investigation.domain.FailedAccusations
 import mystery.game.backend.investigation.investigation.domain.HintCount
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
 import mystery.game.backend.investigation.investigation.domain.HintOutline
 import mystery.game.backend.investigation.investigation.domain.HintText
 import mystery.game.backend.investigation.investigation.domain.Investigation
@@ -45,10 +46,16 @@ data class JpaProgress(
     val stageHints: List<JpaStageHint>,
     val hintsUsed: Int,
     val failedAccusations: Int,
+    val intro: JpaIntro,
     val revealedHints: List<JpaRevealedHint>,
     val revealedSolutions: List<String>,
     val accusationStartedAt: Instant? = null,
     val accusedCharacters: List<String> = emptyList(),
+)
+
+data class JpaIntro(
+    val phase: String,
+    val at: Instant?,
 )
 
 data class JpaStageHint(
@@ -68,6 +75,35 @@ internal fun activeKeyOf(
 ): String = "${userId.value}:${caseId.value}"
 
 private enum class StoredStatus { ONGOING, CANCELED, FINISHED }
+
+private enum class StoredIntroPhase { NOT_STARTED, STARTED, FINISHED }
+
+internal fun IntroPhase.toDocument(): JpaIntro =
+    when (this) {
+        is IntroPhase.NotStarted -> JpaIntro(StoredIntroPhase.NOT_STARTED.name, null)
+        is IntroPhase.Started -> JpaIntro(StoredIntroPhase.STARTED.name, at.toInstant())
+        is IntroPhase.Finished -> JpaIntro(StoredIntroPhase.FINISHED.name, at.toInstant())
+    }
+
+internal fun JpaIntro.toDomain(investigationId: String): IntroPhase {
+    val stored =
+        StoredIntroPhase.entries.firstOrNull { it.name == phase }
+            ?: throw IllegalStateException("Stored investigation $investigationId has an unknown intro phase: $phase")
+    val instant = at
+    return when (stored) {
+        StoredIntroPhase.NOT_STARTED -> IntroPhase.NotStarted
+        StoredIntroPhase.STARTED ->
+            IntroPhase.Started(
+                instant?.atOffset(ZoneOffset.UTC)
+                    ?: throw IllegalStateException("Stored investigation $investigationId has a started intro without a date"),
+            )
+        StoredIntroPhase.FINISHED ->
+            IntroPhase.Finished(
+                instant?.atOffset(ZoneOffset.UTC)
+                    ?: throw IllegalStateException("Stored investigation $investigationId has a finished intro without a date"),
+            )
+    }
+}
 
 fun Investigation.toDocument(): JpaInvestigation {
     val current = status
@@ -105,6 +141,7 @@ fun Investigation.toDocument(): JpaInvestigation {
                 stageHints = progress.stageHints.hints.map { JpaStageHint(it.number.value, it.id.value.toString(), it.text.value) },
                 hintsUsed = progress.hintsUsed.value,
                 failedAccusations = progress.failedAccusations.value,
+                intro = progress.intro.toDocument(),
                 revealedHints = progress.revealedHints.map { JpaRevealedHint(it.stage.value, it.hint.value.toString()) },
                 revealedSolutions = progress.revealedSolutions.map { it.value },
                 accusationStartedAt = (progress.accusation as? AccusationPhase.Started)?.at?.toInstant(),
@@ -157,6 +194,7 @@ fun JpaInvestigation.toDomain(): Investigation {
                     FailedAccusations.createOrElse(progress.failedAccusations) {
                         IllegalStateException("Stored investigation $id has an invalid failedAccusations: ${progress.failedAccusations}")
                     },
+                intro = progress.intro.toDomain(id),
                 revealedHints =
                     progress.revealedHints
                         .map {

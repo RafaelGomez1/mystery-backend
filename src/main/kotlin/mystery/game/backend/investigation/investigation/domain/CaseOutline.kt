@@ -12,8 +12,13 @@ data class StageOutline(
     val hints: StageHints,
 )
 
-@JvmInline
-value class CaseOutline private constructor(val stages: List<StageOutline>) {
+data class IntroOutline(
+    val id: StageId,
+    val title: StageTitle,
+)
+
+@ConsistentCopyVisibility
+data class CaseOutline private constructor(val intro: IntroOutline, val stages: List<StageOutline>) {
     fun firstStage(): StageOutline = stages.minBy { it.number }
 
     fun stage(id: StageId): StageOutline? = stages.firstOrNull { it.id == id }
@@ -30,8 +35,9 @@ value class CaseOutline private constructor(val stages: List<StageOutline>) {
 
     companion object {
         fun createOrElse(
+            intro: IntroOutline,
             stages: List<StageOutline>,
             onInvalid: () -> Throwable,
-        ): CaseOutline = if (stages.isEmpty()) throw onInvalid() else CaseOutline(stages)
+        ): CaseOutline = if (stages.isEmpty()) throw onInvalid() else CaseOutline(intro, stages)
     }
 }

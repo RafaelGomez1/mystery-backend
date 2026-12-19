@@ -24,7 +24,7 @@ object InvestigationStateMother {
         accusationAttemptsLeft: AttemptsLeft = FailedAccusationsMother.random().attemptsLeft(),
         accusation: AccusationPhase = AccusationPhaseMother.random(),
         accusedCharacters: List<CharacterId> = emptyList(),
-        stage: DisclosedStage = DisclosedStageMother.random(),
+        stage: DisclosedStage =DisclosedStageMother.random(),
         totalStages: Int = TestFaker.faker.random.nextInt(1..20),
     ): InvestigationState = InvestigationState(id, caseId, status, startedAt, hintsUsed, accusationAttemptsLeft, accusation, accusedCharacters, stage, totalStages)
 }

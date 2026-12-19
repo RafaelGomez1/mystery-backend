@@ -27,6 +27,8 @@ class CaseOutlineFinder(
         repository.find(ByIdAndOwner(caseId, ownerId))?.let { case ->
             when (toFind) {
                 is OutlineToFind.Stages -> stages(case)
+                is OutlineToFind.Intro -> CaseOutlineView.Intro(case.intro.id.value, case.intro.title.value)
+                is OutlineToFind.IntroVideo -> introVideo(case)
                 is OutlineToFind.Culprit -> CaseOutlineView.Culprit(case.culprit().value)
                 is OutlineToFind.Reference -> CaseOutlineView.Reference(case.caseReference.value)
                 is OutlineToFind.Characters ->
@@ -42,6 +44,11 @@ class CaseOutlineFinder(
         CaseOutlineView.Stages(
             case.stages.map { StageOutlineView(it.id.value, it.number.value, it.hints.map { hint -> hint.view() }) },
         )
+
+    private suspend fun introVideo(case: Case): CaseOutlineView.IntroVideo {
+        val reference = DocumentReference.Intro(case.caseReference)
+        return CaseOutlineView.IntroVideo(if (documentClient.exists(reference)) documentClient.urlOf(reference).value else null)
+    }
 
     private fun Hint.view(): HintView = HintView(id.value.toString(), number.value, text.value)
 

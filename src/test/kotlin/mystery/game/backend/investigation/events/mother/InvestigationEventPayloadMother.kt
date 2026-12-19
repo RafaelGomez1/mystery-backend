@@ -7,6 +7,7 @@ import mystery.game.backend.investigation.events.domain.AccusationSucceeded
 import mystery.game.backend.investigation.events.domain.AttemptsLeft
 import mystery.game.backend.investigation.events.domain.CharacterId
 import mystery.game.backend.investigation.events.domain.InvestigationCanceled
+import mystery.game.backend.investigation.events.domain.IntroStarted
 import mystery.game.backend.investigation.events.domain.InvestigationEnded
 import mystery.game.backend.investigation.events.domain.InvestigationEventPayload
 import mystery.game.backend.investigation.events.domain.JoinedRole
@@ -42,6 +43,7 @@ object InvestigationEventPayloadMother {
             InvestigationEnded::class to { investigationEnded() },
             InvestigationCanceled::class to { investigationCanceled() },
             AccusationStarted::class to { accusationStarted() },
+            IntroStarted::class to { introStarted() },
             AccusationSucceeded::class to { accusationSucceeded() },
             AccusationFailed::class to { accusationFailed() },
             AccusationAttemptsExhausted::class to { accusationAttemptsExhausted() },
@@ -66,6 +68,8 @@ object InvestigationEventPayloadMother {
     fun investigationCanceled(): InvestigationCanceled = InvestigationCanceled
 
     fun accusationStarted(): AccusationStarted = AccusationStarted
+
+    fun introStarted(): IntroStarted = IntroStarted
 
     fun accusationSucceeded(
         character: CharacterId = CharacterIdMother.random(),

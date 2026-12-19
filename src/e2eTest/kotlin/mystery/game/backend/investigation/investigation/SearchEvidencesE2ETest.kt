@@ -2,6 +2,8 @@ package mystery.game.backend.investigation.investigation
 
 import mystery.game.backend.investigation.members.Seat
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.events.FIRST_STAGE
+import mystery.game.backend.investigation.events.finishIntro
 import mystery.game.backend.investigation.events.registerLead
 import mystery.game.backend.investigation.events.startInvestigation
 import mystery.game.backend.shared.AbstractE2ETest
@@ -20,9 +22,9 @@ class SearchEvidencesE2ETest : AbstractE2ETest() {
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId, "catalogue/requests/create-catalogue-case-with-evidences-on-two-stages.json")
         val investigationId = JsonPath.read<String>(investigation, "$.id")
-        val firstStage = JsonPath.read<String>(investigation, "$.progress.stage")
-        assertEquals("s1", firstStage)
+        val firstStage = FIRST_STAGE
         val leadCookie = registerLead(owner, investigationId)
+        finishIntro(client, investigationId, Seat.LEAD, leadCookie)
 
         JSONAssert.assertEquals(
             FileLoaderForTest.load("investigation/responses/evidences-first-stage.json"),

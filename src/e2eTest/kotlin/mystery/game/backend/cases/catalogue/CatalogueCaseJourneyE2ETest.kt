@@ -1,29 +1,21 @@
 package mystery.game.backend.cases.catalogue
 
-import com.github.tomakehurst.wiremock.WireMockServer
-import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.binaryEqualTo
-import com.github.tomakehurst.wiremock.client.WireMock.put
 import com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
-import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.AbstractE2ETest
 import mystery.game.backend.shared.purchaseCase
 import mystery.game.backend.shared.createCatalogueCase
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import mystery.game.backend.shared.publishCatalogueCase
+import mystery.game.backend.shared.storeIntroVideo
 import net.minidev.json.JSONArray
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.MediaType
 import org.springframework.http.client.MultipartBodyBuilder
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
 import org.springframework.web.reactive.function.BodyInserters
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -31,14 +23,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
-    @Value("\${mystery.storage.bucket}")
-    private lateinit var bucket: String
-
-    @BeforeEach
-    fun resetStorage() {
-        storage.resetAll()
-    }
-
     @Test
     fun `a case goes from the catalogue draft to a copy owned by a user`() {
         val admin = clientAuthenticatedAsAdmin()
@@ -62,7 +46,6 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
 
         assertEquals(0, listedCatalogue(admin, catalogueCaseId).size, "A draft must not be listed")
 
-        storage.stubFor(put(urlPathMatching("/$bucket/$caseReference/.*")).willReturn(aResponse().withStatus(200)))
         val cover = byteArrayOf(1, 2, 3)
         admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?kind=cover")
             .contentType(MediaType.MULTIPART_FORM_DATA)
@@ -74,6 +57,7 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
             putRequestedFor(urlPathEqualTo("/$bucket/$caseReference/cover/cover.png")).withRequestBody(binaryEqualTo(cover)),
         )
 
+        storeIntroVideo(admin, catalogueCaseId)
         admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/publish").exchange().expectStatus().isNoContent
 
         val expectedListing =
@@ -163,15 +147,5 @@ class CatalogueCaseJourneyE2ETest : AbstractE2ETest() {
                 .returnResult()
                 .responseBody!!
         return JsonPath.parse(listed).read("$[?(@.id == '$catalogueCaseId')]")
-    }
-
-    companion object {
-        private val storage: WireMockServer = WireMockServer(wireMockConfig().dynamicPort()).apply { start() }
-
-        @JvmStatic
-        @DynamicPropertySource
-        fun storageEndpoint(registry: DynamicPropertyRegistry) {
-            registry.add("mystery.storage.endpoint") { storage.baseUrl() }
-        }
     }
 }

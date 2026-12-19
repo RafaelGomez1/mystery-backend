@@ -47,6 +47,18 @@ class InvestigationObservability(
         stageId: StageId,
     ) = incrementCounter(INVESTIGATION_STAGE_UNLOCKED, investigation(investigationId), user(userId), case(caseReference), stage(stageId))
 
+    fun recordIntroStarted(
+        investigationId: InvestigationId,
+        userId: UserId,
+        caseReference: CaseReference,
+    ) = incrementCounter(INVESTIGATION_INTRO_STARTED, investigation(investigationId), user(userId), case(caseReference))
+
+    fun recordIntroFinished(
+        investigationId: InvestigationId,
+        userId: UserId,
+        caseReference: CaseReference,
+    ) = incrementCounter(INVESTIGATION_INTRO_FINISHED, investigation(investigationId), user(userId), case(caseReference))
+
     fun recordInvestigationSolved(
         investigationId: InvestigationId,
         userId: UserId,
@@ -87,6 +99,8 @@ class InvestigationObservability(
         const val INVESTIGATION_HINT_USED = "mystery.investigations.hint-used"
         const val INVESTIGATION_SOLUTION_REVEALED = "mystery.investigations.solution-revealed"
         const val INVESTIGATION_STAGE_UNLOCKED = "mystery.investigations.stage-unlocked"
+        const val INVESTIGATION_INTRO_STARTED = "mystery.investigations.intro-started"
+        const val INVESTIGATION_INTRO_FINISHED = "mystery.investigations.intro-finished"
         const val INVESTIGATION_SOLVED = "mystery.investigations.solved"
         const val INVESTIGATION_NOT_SOLVED = "mystery.investigations.not-solved"
         const val INVESTIGATION_ABANDONED = "mystery.investigations.abandoned"

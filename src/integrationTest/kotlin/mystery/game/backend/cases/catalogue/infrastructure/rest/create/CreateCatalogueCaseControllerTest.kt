@@ -11,6 +11,7 @@ import mystery.game.backend.cases.catalogue.application.create.HintDefinition
 import mystery.game.backend.cases.catalogue.application.create.MessageContentDefinition
 import mystery.game.backend.cases.catalogue.application.create.PhoneActionDefinition
 import mystery.game.backend.cases.catalogue.application.create.PhoneEventDefinition
+import mystery.game.backend.cases.catalogue.application.create.IntroDefinition
 import mystery.game.backend.cases.catalogue.application.create.PlayersDefinition
 import mystery.game.backend.cases.catalogue.application.create.PriceDefinition
 import mystery.game.backend.cases.catalogue.application.create.SenderDefinition
@@ -186,6 +187,7 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
               "players": {"min": 2, "max": 5},
               "durationMinutes": 90,
               "synopsis": "A body in the library",
+              "intro": {"id": "intro", "title": "Opening scene"},
               "stages": [
                 {
                   "id": "s1", "number": 1, "title": "Stage s1",
@@ -236,6 +238,7 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
                 players = PlayersDefinition(2, 5),
                 durationMinutes = 90,
                 synopsis = "A body in the library",
+                intro = IntroDefinition("intro", "Opening scene"),
                 stages =
                     listOf(
                         StageDefinition(
@@ -315,6 +318,9 @@ class CreateCatalogueCaseControllerTest : AbstractControllerTest() {
                 REQUEST.replace("\"durationMinutes\": 90,", ""),
                 REQUEST.replace("\"durationMinutes\": 90", "\"durationMinutes\": \"long\""),
                 REQUEST.replace("\"synopsis\": \"A body in the library\",", ""),
+                REQUEST.replace("\"intro\": {\"id\": \"intro\", \"title\": \"Opening scene\"},", ""),
+                REQUEST.replace("\"id\": \"intro\", ", ""),
+                REQUEST.replace(", \"title\": \"Opening scene\"", ""),
                 REQUEST.replace("\"amountMinor\": 1999, ", ""),
                 REQUEST.replace("\"amountMinor\": 1999", "\"amountMinor\": \"cheap\""),
                 REQUEST.replace(", \"currency\": \"EUR\"", ""),

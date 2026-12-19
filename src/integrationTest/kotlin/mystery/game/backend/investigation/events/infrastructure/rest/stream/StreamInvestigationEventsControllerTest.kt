@@ -709,6 +709,27 @@ class StreamInvestigationEventsControllerTest : AbstractControllerTest() {
             }
         }
 
+    @Test
+    fun `the intro started event is streamed to every role with no payload facts`() =
+        runTest {
+            listOf(ParticipantRole.DISPLAY, ParticipantRole.LEAD, ParticipantRole.DETECTIVE).forEach { role ->
+                useANewInvestigation()
+                stubLatest(0)
+                stubSearch(after = 0, limit = 100, event(InvestigationEventPayloadMother.introStarted()), unlocked(2))
+                stubSearch(after = 2, limit = 100)
+
+                val streamed = firstEvent(stream(path, role))
+
+                assertEquals("1", streamed.id())
+                assertEquals("investigation.introStarted", streamed.event())
+                JSONAssert.assertEquals(
+                    accusationEventJson("investigation.introStarted", """"characterId": null, "attemptsLeft": null"""),
+                    streamed.data(),
+                    JSONCompareMode.STRICT,
+                )
+            }
+        }
+
     private fun failedAccusation(attemptsLeft: Int) =
         InvestigationEventPayloadMother.accusationFailed(CharacterIdMother.of("ada"), AttemptsLeftMother.of(attemptsLeft))
 

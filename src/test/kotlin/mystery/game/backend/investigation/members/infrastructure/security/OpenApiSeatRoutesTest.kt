@@ -21,7 +21,7 @@ class OpenApiSeatRoutesTest {
         val withQuery = SEAT_ROUTES.filter { it.investigationSource == InvestigationSource.InQuery }
 
         withQuery.forEach { route ->
-            val operation = ((paths[route.pattern] as Map<*, *>)["get"]) as Map<*, *>
+            val operation = ((paths[route.pattern] as Map<*, *>)[route.method.name().lowercase()]) as Map<*, *>
             val parameters = (operation["parameters"] as List<*>).map { (it as Map<*, *>)["\$ref"] }
             assertEquals(true, "#/components/parameters/InvestigationIdQuery" in parameters, "${route.pattern} does not declare the investigation query parameter")
         }
@@ -32,7 +32,7 @@ class OpenApiSeatRoutesTest {
         val paths = document()["paths"] as Map<*, *>
         val declared =
             SEAT_ROUTES.associate { route ->
-                val operation = (paths[route.pattern] as Map<*, *>)["get"] as Map<*, *>
+                val operation = (paths[route.pattern] as Map<*, *>)[route.method.name().lowercase()] as Map<*, *>
                 val roles = (operation["x-seat-roles"] as List<*>?)?.map { ParticipantRole.valueOf(it.toString()) }?.toSet()
                 route.pattern to (roles ?: ParticipantRole.entries.toSet())
             }

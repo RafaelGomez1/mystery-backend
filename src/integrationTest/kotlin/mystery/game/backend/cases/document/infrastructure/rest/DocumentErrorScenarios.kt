@@ -34,5 +34,21 @@ object DocumentErrorScenarios {
             "Document too large",
         )
 
-    fun all(): List<DocumentErrorScenario> = listOf(invalidDocumentKind, invalidDocumentTarget, invalidDocument, documentTooLarge)
+    val invalidIntroTarget =
+        DocumentErrorScenario(
+            InvalidDocumentTarget(DocumentKind.Intro),
+            HttpStatus.BAD_REQUEST,
+            "INVALID_DOCUMENT_TARGET",
+            "Invalid document target",
+        )
+    val introTooLarge =
+        DocumentErrorScenario(
+            DocumentTooLarge(DocumentKind.Intro),
+            HttpStatus.CONTENT_TOO_LARGE,
+            "DOCUMENT_TOO_LARGE",
+            "Document too large",
+        )
+
+    fun all(): List<DocumentErrorScenario> =
+        listOf(invalidDocumentKind, invalidDocumentTarget, invalidDocument, documentTooLarge, invalidIntroTarget, introTooLarge)
 }

@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.application.revealsolution
 
+import mystery.game.backend.investigation.investigation.mother.IntroPhaseMother
+
 import kotlinx.coroutines.test.runTest
 import mystery.game.backend.investigation.events.domain.PhoneMessageReceived
 import mystery.game.backend.investigation.events.domain.StagePosition
@@ -174,7 +176,7 @@ class RevealSolutionTest {
 
             handler.handle(command(investigation))
 
-            repository.assertContains(withProgress(investigation, Progress(firstStage, hintsOf(firstStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage))))
+            repository.assertContains(withProgress(investigation, Progress(firstStage, hintsOf(firstStage), hintsUsed, FailedAccusationsMother.none(), IntroPhaseMother.finished(), emptySet(), setOf(firstStage))))
             repository.assertCount(1)
         }
 
@@ -293,7 +295,7 @@ class RevealSolutionTest {
             stored(investigation.revealSolution(firstStage, now).unlockStage(firstStage, outline, now))
             handler.handle(command(investigation, stage = secondStage.value))
 
-            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), emptySet(), setOf(firstStage, secondStage))))
+            repository.assertContains(withProgress(investigation, Progress(secondStage, hintsOf(secondStage), hintsUsed, FailedAccusationsMother.none(), IntroPhaseMother.finished(), emptySet(), setOf(firstStage, secondStage))))
             events.assertCount(2)
             events.assertContains(revealedEvent(investigation, SequenceNumber.first(), firstStage))
             events.assertContains(revealedEvent(investigation, SequenceNumber.first().next(), secondStage, StagePosition.Last))

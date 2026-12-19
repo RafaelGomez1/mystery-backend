@@ -8,6 +8,10 @@ import mystery.game.backend.shared.id.StageNumber
 sealed interface OutlineToFind {
     data object Stages : OutlineToFind
 
+    data object Intro : OutlineToFind
+
+    data object IntroVideo : OutlineToFind
+
     data object Culprit : OutlineToFind
 
     data object Reference : OutlineToFind

@@ -14,6 +14,7 @@ import mystery.game.backend.shared.casecontent.CaseTitle
 import mystery.game.backend.shared.casecontent.Character
 import mystery.game.backend.shared.casecontent.EstimatedDuration
 import mystery.game.backend.shared.casecontent.Genre
+import mystery.game.backend.shared.casecontent.Intro
 import mystery.game.backend.shared.casecontent.PhoneEvent
 import mystery.game.backend.shared.casecontent.Stage
 import mystery.game.backend.shared.id.CaseReference
@@ -34,6 +35,7 @@ class CatalogueCaseCreator(
         players: PlayerCount,
         duration: EstimatedDuration,
         synopsis: Synopsis,
+        intro: Intro,
         stages: List<Stage>,
         characters: List<Character>,
         phoneEvents: List<PhoneEvent>,
@@ -49,6 +51,7 @@ class CatalogueCaseCreator(
                 players = players,
                 duration = duration,
                 synopsis = synopsis,
+                intro = intro,
                 stages = stages,
                 characters = characters,
                 phoneEvents = phoneEvents,

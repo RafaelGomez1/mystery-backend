@@ -3,7 +3,22 @@ package mystery.game.backend.shared
 import com.jayway.jsonpath.JsonPath
 import mystery.game.backend.shared.loader.FileLoaderForTest
 import org.springframework.http.MediaType
+import org.springframework.http.client.MultipartBodyBuilder
 import org.springframework.test.web.reactive.server.WebTestClient
+import org.springframework.web.reactive.function.BodyInserters
+
+val INTRO_VIDEO: ByteArray = byteArrayOf(0, 0, 0, 12, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 0, 0, 0, 0)
+
+fun storeIntroVideo(
+    admin: WebTestClient,
+    catalogueCaseId: String,
+) {
+    admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/documents?kind=intro")
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(BodyInserters.fromMultipartData(MultipartBodyBuilder().apply { part("file", INTRO_VIDEO).filename("intro.mp4") }.build()))
+        .exchange()
+        .expectStatus().isNoContent
+}
 
 data class CreatedCatalogueCase(
     val id: String,
@@ -30,6 +45,7 @@ fun publishCatalogueCase(
     admin: WebTestClient,
     catalogueCaseId: String,
 ) {
+    storeIntroVideo(admin, catalogueCaseId)
     admin.post().uri("/v1/api/catalogue/cases/$catalogueCaseId/publish")
         .exchange()
         .expectStatus().isNoContent

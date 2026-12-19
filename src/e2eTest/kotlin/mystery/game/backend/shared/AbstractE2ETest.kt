@@ -2,7 +2,11 @@ package mystery.game.backend.shared
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.delete
 import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.head
+import com.github.tomakehurst.wiremock.client.WireMock.put
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import com.nimbusds.jose.JWSAlgorithm
@@ -16,6 +20,7 @@ import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import mystery.game.backend.TestcontainersConfiguration
 import org.springframework.beans.factory.annotation.Value
+import org.junit.jupiter.api.BeforeEach
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
@@ -45,6 +50,19 @@ abstract class AbstractE2ETest {
 
     @Value("\${mystery.security.jwt.admin-client-id}")
     private lateinit var adminClientId: String
+
+    @Value("\${mystery.storage.bucket}")
+    protected lateinit var bucket: String
+
+    protected val storage: WireMockServer get() = Companion.storage
+
+    @BeforeEach
+    fun stubStorage() {
+        storage.resetAll()
+        storage.stubFor(put(urlPathMatching("/$bucket/.*")).willReturn(aResponse().withStatus(200)))
+        storage.stubFor(delete(urlPathMatching("/$bucket/.*")).willReturn(aResponse().withStatus(204)))
+        storage.stubFor(head(urlPathMatching("/$bucket/[A-Z0-9]{8}/intro/intro.mp4")).willReturn(aResponse().withStatus(200)))
+    }
 
     protected val client: WebTestClient by lazy {
         WebTestClient.bindToServer().baseUrl("http://localhost:$port").build()
@@ -146,6 +164,7 @@ abstract class AbstractE2ETest {
                 "investigations:issue-invite-code",
                 "investigations:reveal-hint",
                 "investigations:reveal-solution",
+                "investigations:start-intro",
                 "investigations:solve",
                 "investigations:start-accusation",
                 "investigations:unlock-next-stage",
@@ -153,6 +172,7 @@ abstract class AbstractE2ETest {
                 "members:remove",
             )
         private val ADMIN_SCOPES = listOf("catalogue:create", "catalogue:publish", "catalogue:delete", "catalogue:search", "documents:store", "documents:delete")
+        private val storage: WireMockServer = WireMockServer(wireMockConfig().dynamicPort()).apply { start() }
         private val signingKey: RSAKey = RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyID("e2e-key").generate()
         private val jwks: WireMockServer =
             WireMockServer(wireMockConfig().dynamicPort()).apply {
@@ -168,6 +188,7 @@ abstract class AbstractE2ETest {
         @DynamicPropertySource
         fun jwkSetUri(registry: DynamicPropertyRegistry) {
             registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri") { "${jwks.baseUrl()}/jwks.json" }
+            registry.add("mystery.storage.endpoint") { storage.baseUrl() }
         }
     }
 }

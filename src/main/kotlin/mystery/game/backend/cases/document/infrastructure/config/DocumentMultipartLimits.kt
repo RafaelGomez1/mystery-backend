@@ -11,7 +11,7 @@ class DocumentMultipartLimits : WebFluxConfigurer {
     override fun configureHttpMessageCodecs(configurer: ServerCodecConfigurer) {
         configurer.defaultCodecs().configureDefaultCodec { codec ->
             if (codec is DefaultPartHttpMessageReader) {
-                codec.setMaxDiskUsagePerPart(DocumentKind.RECORDING_MAX_BYTES.toLong())
+                codec.setMaxDiskUsagePerPart(DocumentKind.VIDEO_MAX_BYTES.toLong())
                 codec.setMaxParts(MAX_PARTS)
             }
         }

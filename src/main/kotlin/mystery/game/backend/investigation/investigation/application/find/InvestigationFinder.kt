@@ -1,6 +1,10 @@
 package mystery.game.backend.investigation.investigation.application.find
 
+import mystery.game.backend.investigation.investigation.domain.CaseOutline
 import mystery.game.backend.investigation.investigation.domain.CaseRules
+import mystery.game.backend.investigation.investigation.domain.DisclosedStage
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
+import mystery.game.backend.investigation.investigation.domain.Investigation
 import mystery.game.backend.investigation.investigation.domain.FindInvestigationCriteria.ByIdAndOwner
 import mystery.game.backend.investigation.investigation.domain.InvestigationRepository
 import mystery.game.backend.investigation.investigation.domain.exception.CaseNotOwned
@@ -22,9 +26,7 @@ class InvestigationFinder(
         val investigation = repository.find(ByIdAndOwner(id, ownerId)) ?: throw InvestigationNotFound(id)
         if (!investigation.isReadableAt(clock.now())) throw InvestigationNotFound(id)
         val caseId = investigation.caseId
-        val currentStage = investigation.progress.currentStage
         val outline = caseRules.outline(caseId, ownerId) ?: throw CaseNotOwned(caseId, ownerId)
-        val content = caseRules.stageContent(caseId, ownerId, currentStage) ?: throw StageNotFound(caseId, currentStage)
         return InvestigationState(
             id = investigation.id,
             caseId = caseId,
@@ -34,8 +36,19 @@ class InvestigationFinder(
             accusationAttemptsLeft = investigation.progress.failedAccusations.attemptsLeft(),
             accusation = investigation.progress.accusation,
             accusedCharacters = investigation.progress.accusedCharacters,
-            stage = investigation.disclose(content, outline),
+            stage = disclosedStage(investigation, outline, ownerId),
             totalStages = outline.stages.size,
         )
+    }
+
+    private suspend fun disclosedStage(
+        investigation: Investigation,
+        outline: CaseOutline,
+        ownerId: UserId,
+    ): DisclosedStage {
+        if (investigation.progress.intro !is IntroPhase.Finished) return investigation.discloseIntro(outline)
+        val currentStage = investigation.progress.currentStage
+        val content = caseRules.stageContent(investigation.caseId, ownerId, currentStage) ?: throw StageNotFound(investigation.caseId, currentStage)
+        return investigation.disclose(content, outline)
     }
 }

@@ -1,6 +1,8 @@
 package mystery.game.backend.investigation.investigation
 
 import com.jayway.jsonpath.JsonPath
+import mystery.game.backend.investigation.events.FIRST_STAGE
+import mystery.game.backend.investigation.events.finishIntro
 import mystery.game.backend.investigation.events.idOf
 import mystery.game.backend.investigation.events.registerDetective
 import mystery.game.backend.investigation.events.registerLead
@@ -26,9 +28,10 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
         val caseId = JsonPath.read<String>(investigation, "$.caseId")
-        val stage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val stage = FIRST_STAGE
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
         val leadCookie = registerLead(owner, investigationId)
+        finishIntro(client, investigationId, Seat.LEAD, leadCookie)
         val displayCookie = registerDisplay(investigationId, displayCode)
         val detectiveCookie = registerDetective(client, owner, investigationId)
 
@@ -76,9 +79,10 @@ class FindInvestigationE2ETest : AbstractE2ETest() {
         val owner = clientAuthenticatedAs(ownerId)
         val investigation = startInvestigation(clientAuthenticatedAsAdmin(), owner, ownerId)
         val investigationId = idOf(investigation)
-        val stage = JsonPath.read<String>(investigation, "$.progress.stage")
+        val stage = FIRST_STAGE
         val displayCode = JsonPath.read<String>(investigation, "$.displayCode")
         val leadCookie = registerLead(owner, investigationId)
+        finishIntro(client, investigationId, Seat.LEAD, leadCookie)
         val displayCookie = registerDisplay(investigationId, displayCode)
         val detectiveCookie = registerDetective(client, owner, investigationId)
         owner.post().uri("/v1/api/investigations/$investigationId/stages/$stage/hints/$HINT/reveal").exchange().expectStatus().isNoContent

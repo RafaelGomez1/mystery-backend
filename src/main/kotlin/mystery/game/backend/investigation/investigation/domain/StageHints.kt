@@ -11,6 +11,8 @@ data class StageHints private constructor(val hints: List<HintOutline>) {
     fun before(id: HintId): HintOutline? = hints.getOrNull(hints.indexOfFirst { it.id == id } - 1)
 
     companion object {
+        fun none(): StageHints = StageHints(emptyList())
+
         fun createOrElse(
             hints: List<HintOutline>,
             onInvalid: () -> Throwable,

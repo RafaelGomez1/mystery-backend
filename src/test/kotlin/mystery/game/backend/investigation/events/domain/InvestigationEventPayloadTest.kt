@@ -20,6 +20,7 @@ class InvestigationEventPayloadTest {
             Triple(InvestigationEventPayloadMother.investigationEnded(), "investigation.ended", Audience.Everyone),
             Triple(InvestigationEventPayloadMother.investigationCanceled(), "investigation.canceled", Audience.Everyone),
             Triple(InvestigationEventPayloadMother.accusationStarted(), "accusation.started", Audience.DisplayOnly),
+            Triple(InvestigationEventPayloadMother.introStarted(), "investigation.introStarted", Audience.Everyone),
             Triple(InvestigationEventPayloadMother.accusationSucceeded(), "accusation.succeeded", Audience.Everyone),
             Triple(InvestigationEventPayloadMother.accusationFailed(), "accusation.failed", Audience.Everyone),
             Triple(InvestigationEventPayloadMother.accusationAttemptsExhausted(), "accusation.attemptsExhausted", Audience.Everyone),

@@ -1,7 +1,10 @@
 package mystery.game.backend.cases.catalogue.application.publish
 
 import kotlinx.coroutines.test.runTest
+import mystery.game.backend.cases.cases.fakes.FakeDocumentClient
+import mystery.game.backend.cases.cases.mother.DocumentMother
 import mystery.game.backend.cases.catalogue.domain.Availability
+import mystery.game.backend.cases.catalogue.domain.exception.IntroVideoNotStored
 import mystery.game.backend.cases.catalogue.domain.CatalogueCase
 import mystery.game.backend.cases.catalogue.domain.FindCatalogueCaseCriteria
 import mystery.game.backend.cases.catalogue.domain.exception.CatalogueCaseNotFound
@@ -19,7 +22,8 @@ import kotlin.test.assertFailsWith
 class PublishCatalogueCaseTest {
     private val repository = FakeCatalogueCaseRepository()
     private val clock = FakeClock()
-    private val handler = PublishCatalogueCaseCommandHandler(repository, clock)
+    private val documentClient = FakeDocumentClient()
+    private val handler = PublishCatalogueCaseCommandHandler(repository, clock, documentClient)
 
     private val publishedAt = OffsetDateTime.parse("2026-03-01T10:00:00Z")
 
@@ -27,9 +31,13 @@ class PublishCatalogueCaseTest {
     fun setUp() {
         repository.resetFake()
         clock.resetFake()
+        documentClient.resetFake()
     }
 
-    private fun given(case: CatalogueCase): CatalogueCase = case.also { repository.elements[it.id] = it }
+    private fun givenWithoutVideo(case: CatalogueCase): CatalogueCase = case.also { repository.elements[it.id] = it }
+
+    private suspend fun given(case: CatalogueCase): CatalogueCase =
+        givenWithoutVideo(case).also { documentClient.store(it.introDocument(), DocumentMother.random()) }
 
     private fun command(case: CatalogueCase) = PublishCatalogueCaseCommand(case.id.value.toString())
 
@@ -44,6 +52,7 @@ class PublishCatalogueCaseTest {
             players = players,
             duration = duration,
             synopsis = synopsis,
+            intro = intro,
             characters = characters,
             stages = stages,
             phoneEvents = phoneEvents,
@@ -80,6 +89,18 @@ class PublishCatalogueCaseTest {
     fun `publishing a live case changes nothing and keeps its original since`() =
         runTest {
             val live = given(CatalogueCaseMother.live(since = publishedAt))
+            clock.willReturn("2026-04-01T10:00:00Z")
+
+            handler.handle(command(live))
+
+            repository.assertContains(live)
+            assertEquals(Availability.Live(publishedAt), availabilityOf(live))
+        }
+
+    @Test
+    fun `republishing a live case whose intro video is no longer stored changes nothing and succeeds`() =
+        runTest {
+            val live = givenWithoutVideo(CatalogueCaseMother.live(since = publishedAt))
             clock.willReturn("2026-04-01T10:00:00Z")
 
             handler.handle(command(live))
@@ -175,6 +196,29 @@ class PublishCatalogueCaseTest {
             clock.willReturn(publishedAt)
 
             assertFailsWith<CatalogueCaseNotFound> { handler.handle(PublishCatalogueCaseCommand(unknownId.value.toString())) }
+
+            repository.assertContains(draft)
+        }
+
+    @Test
+    fun `publishing a draft whose intro video is not stored is rejected and it stays a draft`() =
+        runTest {
+            val draft = givenWithoutVideo(CatalogueCaseMother.draft())
+            clock.willReturn(publishedAt)
+
+            assertFailsWith<IntroVideoNotStored> { handler.handle(command(draft)) }
+
+            repository.assertContains(draft)
+        }
+
+    @Test
+    fun `a failure checking the intro video propagates and the draft stays a draft`() =
+        runTest {
+            val draft = given(CatalogueCaseMother.draft())
+            clock.willReturn(publishedAt)
+            documentClient.shouldFailWith(IllegalStateException("storage down"))
+
+            assertFailsWith<IllegalStateException> { handler.handle(command(draft)) }
 
             repository.assertContains(draft)
         }

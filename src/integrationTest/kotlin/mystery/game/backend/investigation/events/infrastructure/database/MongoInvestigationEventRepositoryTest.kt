@@ -55,6 +55,15 @@ class MongoInvestigationEventRepositoryTest(
     }
 
     @Test
+    fun `an intro started event is stored and found by search with its type and everyone audience`() = runTest {
+        val investigationId = InvestigationIdMother.random()
+        val introStarted = event(investigationId, 1, InvestigationEventPayloadMother.introStarted())
+        repository.save(introStarted)
+
+        assertEquals(listOf(introStarted), searchAll(investigationId))
+    }
+
+    @Test
     fun `search respects the limit and returns the first events`() = runTest {
         val investigationId = InvestigationIdMother.random()
         val events = (1L..5L).map { event(investigationId, it) }

@@ -1,5 +1,7 @@
 package mystery.game.backend.investigation.investigation.domain
 
+import mystery.game.backend.investigation.investigation.mother.IntroPhaseMother
+
 import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.StageIdMother
 import mystery.game.backend.investigation.investigation.domain.exception.CharacterAlreadyAccused
@@ -27,6 +29,9 @@ import mystery.game.backend.investigation.investigation.mother.CharacterIdMother
 import mystery.game.backend.investigation.investigation.mother.DisclosedChallengeMother
 import mystery.game.backend.investigation.investigation.mother.DisplayCodeMother
 import mystery.game.backend.investigation.investigation.mother.FailedAccusationsMother
+import mystery.game.backend.investigation.investigation.mother.IntroOutlineMother
+import mystery.game.backend.investigation.investigation.domain.IntroPhase
+import mystery.game.backend.investigation.investigation.domain.StageHints
 import mystery.game.backend.investigation.investigation.mother.HintCountMother
 import mystery.game.backend.investigation.investigation.mother.InvestigationMother
 import mystery.game.backend.investigation.investigation.mother.ProgressMother
@@ -66,14 +71,14 @@ class InvestigationTest {
     private fun finished() = InvestigationMother.finished(startedAt = startedAt, at = stateDate, progress = progress)
 
     @Test
-    fun `starting an investigation is ongoing since the start date at the first stage holding its hints and none revealed`() {
+    fun `starting an investigation is ongoing since the start date at the intro with no hints and none revealed`() {
         val id = InvestigationIdMother.random()
         val caseId = CaseIdMother.random()
         val userId = UserIdMother.random()
         val displayCode = DisplayCodeMother.random()
-        val firstStage = StageOutlineMother.random()
+        val intro = IntroOutlineMother.random()
 
-        val investigation = Investigation.start(id, caseId, userId, displayCode, firstStage, startedAt)
+        val investigation = Investigation.start(id, caseId, userId, displayCode, intro, startedAt)
 
         assertEquals(id, investigation.id)
         assertEquals(caseId, investigation.caseId)
@@ -81,7 +86,7 @@ class InvestigationTest {
         assertEquals(displayCode, investigation.displayCode)
         assertEquals(startedAt, investigation.startedAt)
         assertEquals(Ongoing(startedAt), investigation.status)
-        assertEquals(Progress(firstStage.id, firstStage.hints, HintCountMother.of(0), FailedAccusationsMother.none()), investigation.progress)
+        assertEquals(Progress(intro.id, StageHints.none(), HintCountMother.of(0), FailedAccusationsMother.none(), IntroPhase.NotStarted), investigation.progress)
     }
 
     @Test
@@ -90,7 +95,7 @@ class InvestigationTest {
         val utc = OffsetDateTime.parse("2026-01-01T10:00:00Z")
 
         val investigation =
-            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageOutlineMother.random(), local)
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), IntroOutlineMother.random(), local)
 
         assertEquals(ZoneOffset.UTC, investigation.startedAt.offset)
         assertEquals(utc, investigation.startedAt)
@@ -146,7 +151,7 @@ class InvestigationTest {
     @Test
     fun `startedAt is unchanged after abandon`() {
         val investigation =
-            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), StageOutlineMother.random(), startedAt)
+            Investigation.start(InvestigationIdMother.random(), CaseIdMother.random(), UserIdMother.random(), DisplayCodeMother.random(), IntroOutlineMother.random(), startedAt)
 
         assertEquals(startedAt, investigation.abandon(transitionDate).startedAt)
     }
@@ -200,7 +205,7 @@ class InvestigationTest {
 
         val revealed = investigation.revealHint(stage, hint, transitionDate)
 
-        assertEquals(Progress(stage, snapshot, HintCountMother.of(3), FailedAccusationsMother.none(), setOf(RevealedHint(stage, hint))), revealed.progress)
+        assertEquals(Progress(stage, snapshot, HintCountMother.of(3), FailedAccusationsMother.none(), IntroPhaseMother.finished(), setOf(RevealedHint(stage, hint))), revealed.progress)
         assertEquals(progress, investigation.progress)
     }
 

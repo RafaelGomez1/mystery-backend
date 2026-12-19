@@ -69,3 +69,6 @@ class PhoneEventReferencesUnknownCharacter(event: PhoneEventId, character: Chara
     CatalogueCaseException("Phone event ${event.value} references unknown character ${character.value}")
 
 class CaseWithoutCulpritSelection : CatalogueCaseException("The last stage of a case must be the culprit selection")
+
+class IntroVideoNotStored(catalogueCaseId: CatalogueCaseId) :
+    CatalogueCaseException("The intro video of catalogue case ${catalogueCaseId.value} is not stored")

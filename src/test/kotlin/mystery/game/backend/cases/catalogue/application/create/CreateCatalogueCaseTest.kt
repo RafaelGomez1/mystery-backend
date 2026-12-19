@@ -52,6 +52,7 @@ import mystery.game.backend.shared.mother.HintIdMother
 import mystery.game.backend.shared.mother.HintMother
 import mystery.game.backend.shared.mother.HintNumberMother
 import mystery.game.backend.shared.mother.HintTextMother
+import mystery.game.backend.shared.mother.IntroMother
 import mystery.game.backend.shared.mother.MessageContentMother
 import mystery.game.backend.shared.mother.MessageTextMother
 import mystery.game.backend.shared.mother.ObjectKeyMother
@@ -144,10 +145,11 @@ class CreateCatalogueCaseTest {
         players: PlayersDefinition = PlayersDefinition(2, 5),
         durationMinutes: Int = 90,
         synopsis: String = "A body in the library",
+        intro: IntroDefinition = IntroDefinition("intro", "Opening scene"),
         stages: List<StageDefinition> = listOf(stage("s1"), culpritStage("s2")),
         characters: List<CharacterDefinition> = listOf(character("c1"), character("c2")),
         phoneEvents: List<PhoneEventDefinition> = emptyList(),
-    ) = CreateCatalogueCaseCommand(title, price, genre, difficulty, players, durationMinutes, synopsis, stages, characters, phoneEvents)
+    ) = CreateCatalogueCaseCommand(title, price, genre, difficulty, players, durationMinutes, synopsis, intro, stages, characters, phoneEvents)
 
     private suspend fun created(command: CreateCatalogueCaseCommand = command()): CatalogueCase {
         declareNewCase()
@@ -222,6 +224,7 @@ class CreateCatalogueCaseTest {
                     players = PlayerCountMother.of(2, 5),
                     duration = EstimatedDurationMother.of(90),
                     synopsis = SynopsisMother.of("A body in the library"),
+                    intro = IntroMother.random(StageIdMother.of("intro"), StageTitleMother.of("Opening scene")),
                     characters =
                         listOf(
                             CharacterMother.random(CharacterIdMother.of("c1"), CharacterNameMother.of("Name c1")),
@@ -496,6 +499,8 @@ class CreateCatalogueCaseTest {
             val cases =
                 mapOf(
                     "stages[1].title" to command(stages = listOf(stage("s1"), stage("s2").copy(title = ""))),
+                    "intro.id" to command(intro = IntroDefinition(" ", "Opening scene")),
+                    "intro.title" to command(intro = IntroDefinition("intro", "  ")),
                     "stages[0].id" to command(stages = listOf(stage(" "))),
                     "stages[0].number" to command(stages = listOf(stage("s1", number = 0))),
                     "stages[0].challenge.text" to command(stages = listOf(stage("s1", ChallengeDefinition.Question("", "x", null)))),
@@ -553,6 +558,21 @@ class CreateCatalogueCaseTest {
     fun `two stages with the same id are rejected`() =
         runTest {
             assertRejected<DuplicateStageId>(command(stages = listOf(stage("s1", number = 1), culpritStage("s1", number = 2))))
+        }
+
+    @Test
+    fun `an intro whose id is the id of a stage is rejected`() =
+        runTest {
+            assertRejected<DuplicateStageId>(command(intro = IntroDefinition("s2", "Opening scene")))
+        }
+
+    @Test
+    fun `the intro is saved with the case and is not one of its stages`() =
+        runTest {
+            val case = created(command(intro = IntroDefinition("prologue", "The prologue")))
+
+            assertEquals(IntroMother.random(StageIdMother.of("prologue"), StageTitleMother.of("The prologue")), case.intro)
+            assertEquals(2, case.stages.size)
         }
 
     @Test
